@@ -8,7 +8,7 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 
 - [x] Decyzje ludzi DEC-01, 02, 03, 11, 12, 13, 17 (D-019)
 - [x] Decyzje ludzi DEC-04…10 i DEC-14…16 (D-020)
-- [x] Szkic architektury i formatu scenariuszy (F1-04, przyjęty; poprawki F1-04a w toku)
+- [x] Szkic architektury i formatu scenariuszy (F1-04, F1-04a, przyjęte)
 - [ ] Decyzja ludzi: obiekt dalej niż 200 m i lista z samymi niepoprawnymi obiektami (Q-007)
 - [x] Szkic ARXML interfejsów (F1-06, przyjęty)
 - [ ] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, zlecone)
@@ -73,7 +73,7 @@ Developerzy i Tester: bez zadań w F0.
 - F1-07, Integrator CAPI (zlecone, M-027): próba ara-gen i przesłania kontraktu, wdrożenie SOME/IP w config/.
 - Do ustalenia przed zamrożeniem: odbiorca DriverWarning, który dostanie poziom spoza 0–3, traktuje go jak `kUnavailable` (propozycja Architekta, model/README.md 2.2).
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
-- F1-04a, Architekt (w toku, M-026): błąd scenariusza z numerem wiersza, poprawki redakcyjne REQ-14, REQ-24 i znacznik REQ-12.
+- F1-04a, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, sens wymagań bez zmian): architektura v0.2, wymagania v0.1.7, format scenariuszy v0.2. Błąd pliku scenariusza niesie numer wiersza aż do logu. Po odpowiedzi na Q-007 Architekt uaktualni REQ-10, REQ-12, tabelę błędów i format scenariuszy.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.
 

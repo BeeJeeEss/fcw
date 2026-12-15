@@ -2,15 +2,15 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Wersja formatu | 1 |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-05 |
+| Zlecenie | F1-04, F1-04a, F1-05 |
 | Korzystają | `radar_provider` (odczyt), Data engineer (tworzenie), Tester (oczekiwane wyniki) |
 | Powiązane | `docs/requirements.md` (REQ-13, REQ-19, REQ-27), `docs/architecture.md` |
 
-Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–5 i 7.
+Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–5 i 7. Reguła REQ-12 „wszystkie obiekty niepoprawne = lista odrzucona” czeka na decyzję ludzi. Od niej zależą: wiersz 150 ms w przykładzie (sekcje 1 i 6), przerwa w danych (sekcja 3) i granica 200 m (sekcja 7.3).
 
 ## 1. Skrót
 
@@ -125,6 +125,8 @@ Provider czyta i sprawdza **cały plik przed `OfferService()`**.
 | wartość poprawna składniowo, ale zła dla FCW (NaN, −5 m, jakość 101) | publikowana bez zmian (REQ-13) |
 | koniec pliku po poprawnej ramce | Provider przestaje publikować, dalej oferuje usługę, wpis Info „koniec scenariusza” (DEC-17) |
 
+Wiersze liczymy od 1, razem z nagłówkiem. Zgłaszany jest pierwszy błąd w pliku. Kody błędów: `docs/architecture.md`, sekcja 2.2.
+
 Nie pomijamy pojedynczych błędnych wierszy: test na po cichu skróconych danych mógłby przejść bez powodu.
 
 ## 6. Oczekiwane wyniki
@@ -209,5 +211,6 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 | Wersja | Data | Zmiana |
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), format w wersji 1. Nie zamrożony |
+| 0.2 | 2026-12-15 | F1-04a: liczenie wierszy i odnośnik do kodów błędów; wskazane miejsca zależne od otwartej reguły REQ-12. Format bez zmian, nadal wersja 1. Nie zamrożony |
 
 Zmiana reguł składni lub znaczenia kolumn po zamrożeniu = nowy numer `fcw_scenario_version`, za zgodą ludzi.

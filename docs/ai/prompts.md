@@ -829,3 +829,5 @@ Kryteria akceptacji: build z -Werror bez ostrzeżeń; skrypt w scripts/ powtarza
 W odpowiedzi: wynik każdego punktu, komendy i ścieżki logów, zmienione pliki, czego nie sprawdzono, zmiany potrzebne w model/.
 REQ: 04, 09, 12, 13, 20, 23, 24, 26.
 ```
+
+Wynik F1-04a (M-026): przyjęte, bez dalszych poprawek. Reguła listy i obiekty dalej niż 200 m czekają na ludzi (Q-007).

@@ -2,17 +2,17 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-05, F1-06 |
-| Wymagania | `docs/requirements.md` DRAFT v0.1.6 |
+| Zlecenie | F1-04, F1-04a, F1-05, F1-06 |
+| Wymagania | `docs/requirements.md` DRAFT v0.1.7 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
 
 - Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery.
-- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje. Lista: sekcja 10.
+- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje i której ludzie jeszcze nie potwierdzili. Najważniejsze: sekcja 10.
 - **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
 - Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
 
@@ -40,7 +40,7 @@ flowchart LR
 | `radar_provider` | wczytanie i sprawdzenie całego pliku scenariusza, publikację jednej ObjectList na cykl, `timestamp_ns` | nie filtruje wartości (REQ-13), nie liczy TTC |
 | `fcw_consumer` | wyszukanie usługi, odbiór, zegar, publikację DriverWarning, logi, zamianę typów i błędów | nie zawiera reguł FCW |
 | `fcw_core` | TTC, walidację obiektów i list, wybór obiektu, poziomy z histerezą, logikę timeoutu | nie zna `ara::`, nie czyta zegara, nie loguje, nie tworzy wątków |
-| `scenario_reader` [PROPOZYCJA – poza DEC] | zamianę pliku na listę ramek albo błąd z numerem wiersza | nie zna `ara::`, nie publikuje |
+| `scenario_reader` (D-021) | zamianę pliku na listę ramek albo błąd z kodem i numerem wiersza | nie zna `ara::`, nie publikuje |
 
 ### 2.1 Granica `fcw_core`
 
@@ -49,21 +49,30 @@ flowchart LR
 | Element | Wejście | Wynik | REQ |
 |---|---|---|---|
 | `ComputeTtc` | odległość, prędkość względna | `Ttc`: znacznik „jest TTC” i wartość w sekundach (bez `std::optional`, bo to C++17) | 01–03 |
-| `ValidateObject` | jeden obiekt | `Expected<void>` z rodzajem błędu | 10, 11 |
-| `WarningLogic::ProcessList` | lista obiektów, czas bieżący | `Expected<WarningDecision>` | 04–12, 15 |
+| `ValidateObject` | jeden obiekt | `Expected<void, FcwError>` | 10, 11 |
+| `WarningLogic::ProcessList` | lista obiektów, czas bieżący | `Expected<WarningDecision, FcwError>` | 04–12, 15 |
 | `WarningLogic::CheckTimeout` | czas bieżący | czy system jest w degradacji i czy właśnie w nią wszedł | 14, 15 |
 
 `WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy oraz liczbę pominiętych obiektów według rodzaju błędu. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
 
 `WarningLogic` pamięta: poprzedni poziom, `timestamp_ns` ostatniej przyjętej listy, czas jej przyjęcia i stan degradacji. Lista odrzucona nie zmienia żadnego z tych pól (REQ-12). Po starcie logika jest w degradacji (REQ-15).
 
-### 2.2 Błędy: `fcw_core` a `ara::core::Result`
+### 2.2 Błędy: biblioteki bez `ara::` a `ara::core::Result`
 
-Sprzeczność w AGENTS.md („błędy zwracamy przez `ara::core::Result`” i „`fcw_core` nie zależy od `ara::`”) rozwiązuje DEC-14:
+Aplikacje zwracają błędy przez `ara::core::Result`, a biblioteki bez `ara::` przez własny typ (DEC-14, AGENTS.md):
 
-1. `fcw_core` zwraca własny szablon `Expected<T>`: albo wartość, albo kod `FcwError`. Nie rzuca wyjątków. Odczyt wartości bez sprawdzenia to błąd programisty i kończy się asercją.
-2. `fcw_consumer` zamienia kod `FcwError` 1:1 na kod domeny `FcwErrorDomain` i dalej używa `ara::core::Result<T>` (REQ-16, REQ-18).
-3. Zamiana jest w jednym pliku Consumera (`type_conversion.cc`), jako `switch` bez gałęzi `default`, żeby kompilator ostrzegł o brakującym kodzie.
+1. `fcw_core` udostępnia szablon `Expected<T, E>` (`expected.h`): albo wartość `T`, albo błąd `E`. Nie rzuca wyjątków. Odczyt wartości bez sprawdzenia to błąd programisty i kończy się asercją.
+2. `fcw_core` zwraca `Expected<T, FcwError>`. `FcwError` to enum: sam kod.
+3. `scenario_reader` zwraca `Expected<Scenario, ScenarioError>`. `ScenarioError` to struktura: kod i numer wiersza. `Scenario` to lista ramek.
+4. Każda aplikacja zamienia błąd swojej biblioteki na `FcwErrorDomain` w jednym miejscu i dalej używa `ara::core::Result<T>` (REQ-16, REQ-18). Zamiana kodu to `switch` bez gałęzi `default`, żeby kompilator ostrzegł o brakującym kodzie.
+
+```mermaid
+flowchart LR
+    FC["fcw_core<br/>Expected&lt;T, FcwError&gt;"] -- "type_conversion (fcw_consumer)" --> D["FcwErrorDomain<br/>ara::core::Result&lt;T&gt;"]
+    SR["scenario_reader<br/>Expected&lt;Scenario, ScenarioError&gt;"] -- "error_conversion (radar_provider)" --> D
+```
+
+**Błędy `fcw_core`** (`FcwError`):
 
 | `FcwError` | Kiedy | Skutek |
 |---|---|---|
@@ -73,13 +82,61 @@ Sprzeczność w AGENTS.md („błędy zwracamy przez `ara::core::Result`” i �
 | `kLowQuality` | `quality_pct` < `kMinQualityPct` | obiekt pominięty |
 | `kTooManyObjects` | więcej niż `kMaxObjects` obiektów | lista odrzucona |
 | `kStaleTimestamp` | `timestamp_ns` nie większy niż w ostatniej przyjętej liście | lista odrzucona |
-| `kAllObjectsInvalid` | co najmniej 1 obiekt i wszystkie pominięte | lista odrzucona |
+| `kAllObjectsInvalid` [PROPOZYCJA – poza DEC] | co najmniej 1 obiekt i wszystkie pominięte | lista odrzucona |
 
-Kolejność sprawdzania jest taka jak w tabeli, osobno dla obiektu i dla listy; zwracany jest pierwszy błąd. Dzięki temu test ma jeden oczekiwany wynik.
+Kolejność sprawdzania jest taka jak w tabeli, osobno dla obiektu i dla listy; zwracany jest pierwszy błąd. Dzięki temu test ma jeden oczekiwany wynik. Reguła `kAllObjectsInvalid` (REQ-12) czeka na decyzję ludzi.
 
-**Domena błędów.** Klasa bazowa `ara::core::ErrorDomain` (`core/src/core-types/include/ara/core/error_domain.h`) wymaga metody `ThrowAsException`. REQ-17 zabrania `throw`, więc w `FcwErrorDomain` ta metoda woła `ara::core::Abort` (`core/src/core-types/include/ara/core/abort.h:90`). Nasz kod nigdy jej nie woła. Wzorzec domeny: `com/com/src/com/include/ara/com/com_error_domain.h:101-207`. Numer domeny nie może powtarzać numerów CAPI (np. `com_error_domain.h:105`, `core_error_domain.h:94`); reguła, że własne numery mają wyzerowany najwyższy bit, jest [NIEPEWNE]. `FcwErrorDomain` zawiera też błędy aplikacji: nie da się otworzyć scenariusza, błąd składni scenariusza, brak argumentu.
+**Błędy pliku scenariusza** (`ScenarioError`). Pola: `code` (`ScenarioErrorCode`) i `line` (numer wiersza pliku od 1, razem z nagłówkiem; 0 = błąd nie dotyczy wiersza). Reguły: `model/scenario_format.md`.
 
-**Proponowane zdanie do AGENTS.md** (plik prowadzi Orkiestrator): „Aplikacje zwracają błędy przez `ara::core::Result` z domeną błędów FCW. `fcw_core` i inne biblioteki bez `ara::` zwracają własny typ wynik albo błąd; zamiana jest na granicy aplikacji.”
+| `ScenarioErrorCode` | Kiedy | `line` |
+|---|---|---|
+| `kFileOpenFailed` | pliku nie da się otworzyć | 0 |
+| `kFileReadFailed` | błąd odczytu w trakcie | 0 |
+| `kInvalidText` | BOM, znak CR, brak LF na końcu ostatniego wiersza | ten wiersz |
+| `kInvalidHeader` | klucz nieznany, powtórzony, w złym miejscu albo ze złą wartością (także inna wersja formatu i inny cykl); brak wymaganego klucza | ten wiersz; przy braku klucza: wiersz nazw kolumn |
+| `kInvalidColumns` | wiersz nazw kolumn inny niż wymagany albo go brak | ten wiersz; przy braku: ostatni wiersz pliku, w pustym pliku 0 |
+| `kInvalidRow` | zła liczba pól, pusty wiersz, komentarz między danymi, część pól pusta, pusta lista razem z obiektami w jednej ramce | ten wiersz |
+| `kInvalidNumber` | pole nie pasuje do zapisu liczby albo wykracza poza zakres typu (np. `1e999`, `quality_pct` = 256) | ten wiersz |
+| `kInvalidFrameTime` | pierwsza ramka nie ma `time_ms` = 0 albo krok jest inny niż 50 ms | ten wiersz |
+| `kRowCountMismatch` | liczba wierszy danych inna niż `row_count` | wiersz z `row_count` |
+| `kNoFrames` | `row_count` = 0 i brak wierszy danych | wiersz nazw kolumn |
+
+Plik jest czytany od początku; zwracany jest pierwszy napotkany błąd. W jednym wierszu obowiązuje kolejność z tabeli. Dwa ostatnie kody są sprawdzane po przeczytaniu całego pliku.
+
+**Zamiana w `radar_provider`** (`error_conversion.{h,cc}`):
+
+| Z `scenario_reader` | Do `ara::core::ErrorCode` |
+|---|---|
+| `code` | kod `FcwErrc` o tej samej nazwie z przedrostkiem `kScenario`, np. `kInvalidRow` → `kScenarioInvalidRow` |
+| `line` | `SupportData` (typ `std::int32_t`, `core/src/core-types/include/ara/core/error_domain.h:70`) |
+
+```mermaid
+sequenceDiagram
+    participant M as main.cc
+    participant A as provider_app
+    participant E as error_conversion
+    participant S as scenario_reader
+    M->>A: wczytaj scenariusz (ścieżka)
+    A->>S: ReadScenario(ścieżka)
+    S-->>A: ScenarioError {kInvalidRow, 12}
+    A->>E: zamień błąd
+    E-->>A: ErrorCode {kScenarioInvalidRow, SupportData 12}
+    A-->>M: ara::core::Result z błędem
+    M->>M: Error: ścieżka, wiersz 12, powód z Message()
+    M->>M: Deinitialize, EXIT_FAILURE
+```
+
+Numer wiersza dociera więc do logu bez osobnego kanału (REQ-27). Powód jest stałym tekstem z `FcwErrorDomain::Message()`. Treści wiersza nie logujemy.
+
+**Domena błędów.** `FcwErrorDomain` zależy tylko od `ara::core`. Jej kody `FcwErrc` to:
+
+| Grupa | Kody |
+|---|---|
+| z `fcw_core` | te same nazwy co w `FcwError` |
+| z pliku scenariusza | nazwy z `ScenarioErrorCode` z przedrostkiem `kScenario` |
+| własne aplikacji | `kMissingArgument`, `kInvalidArgument` |
+
+Klasa bazowa `ara::core::ErrorDomain` (`core/src/core-types/include/ara/core/error_domain.h`) wymaga metody `ThrowAsException`. REQ-17 zabrania `throw`, więc w `FcwErrorDomain` ta metoda woła `ara::core::Abort` (`core/src/core-types/include/ara/core/abort.h:90`). Nasz kod nigdy jej nie woła. Wzorzec domeny: `com/com/src/com/include/ara/com/com_error_domain.h:101-207`. Numer domeny nie może powtarzać numerów CAPI (np. `com_error_domain.h:105`, `core_error_domain.h:94`); reguła, że własne numery mają wyzerowany najwyższy bit, jest [NIEPEWNE].
 
 ### 2.3 Pliki i D-017
 
@@ -90,6 +147,7 @@ D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
 | `apps/radar_provider/` | `main.cc` | `Initialize`/`Deinitialize`, logger, handler SIGTERM, argumenty, kod wyjścia |
 | | `provider_app.{h,cc}` | Skeleton, `kRunning`, pętla odtwarzania, zatrzymanie |
 | | `frame_conversion.{h,cc}` | ramka scenariusza → typ z `ara-gen` |
+| | `error_conversion.{h,cc}` | `ScenarioError` → `FcwErrorDomain` |
 | `apps/fcw_consumer/` | `main.cc` | jak wyżej |
 | | `consumer_app.{h,cc}` | pętla główna, timeout, kolejność startu i zatrzymania |
 | | `object_list_receiver.{h,cc}` | wyszukanie usługi, proxy, subskrypcja, pobranie próbek |
@@ -97,10 +155,10 @@ D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
 | | `type_conversion.{h,cc}` | typy z `ara-gen` ↔ `fcw_core`, `FcwError` → `FcwErrorDomain` |
 | | `rate_limited_log.{h,cc}` | najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS` (DEC-16) |
 | `libs/fcw_core/` | `expected.h`, `types.h`, `constants.h`, `ttc.{h,cc}`, `object_validator.{h,cc}`, `warning_logic.{h,cc}` | sekcja 2.1 |
-| `libs/scenario_reader/` [PROPOZYCJA – poza DEC] | `scenario_reader.{h,cc}` | parser formatu z `model/scenario_format.md`; zwraca `Expected` z `fcw_core` |
-| `libs/fcw_error_domain/` [PROPOZYCJA – poza DEC] | `fcw_error_domain.h` | `FcwErrorDomain` wspólna dla obu aplikacji |
+| `libs/scenario_reader/` (D-021) | `scenario_reader.{h,cc}`, `scenario_error.h` | parser formatu z `model/scenario_format.md`; używa `expected.h` z `fcw_core` |
+| `libs/fcw_error_domain/` (D-021) | `fcw_error_domain.h` | `FcwErrorDomain` wspólna dla obu aplikacji |
 
-Dwa nowe katalogi w `libs/` nie mają jeszcze właściciela w AGENTS.md.
+Właściciele (AGENTS.md): `libs/scenario_reader/` – Developer Provider; `libs/fcw_core/` i `libs/fcw_error_domain/` – Developer Consumer.
 
 ## 3. Interfejsy
 
@@ -192,7 +250,7 @@ sequenceDiagram
     P->>P: Initialize, logger, handler SIGTERM
     P->>P: wczytanie i sprawdzenie całego pliku
     alt plik błędny
-        P->>P: wpis Error, Deinitialize
+        P->>P: wpis Error z numerem wiersza, Deinitialize
         P-->>EM: EXIT_FAILURE, nic nie opublikowano
     else plik poprawny
         P->>C: OfferService ObjectList
@@ -206,7 +264,7 @@ sequenceDiagram
 
 - Kolejność startu procesów jest dowolna (REQ-23).
 - Odwrotna kolejność `kRunning` i sprawdzenia pliku ukryłaby błąd scenariusza przed `emd`. Jak `emd` reaguje na wyjście procesu przed `kRunning`: [NIEPEWNE].
-- **Opóźnienie startu odtwarzania** `kStartDelayMs` [PROPOZYCJA – poza DEC]: Skeleton nie daje Providerowi informacji o subskrybentach (w `P/skeleton/` nie ma takiej funkcji), a próbki wysłane przed subskrypcją przepadają. W F0-06 (przebieg 2) subskrypcja przyszła ok. 1,3 s po pierwszym `Update`, w F1-01 przyjęto 8 s (`apps/f0_smoke/probe_provider/src/latency_provider.cc:27`). Proponujemy 3000 ms, podawane argumentem. Bez tego test „N ramek → N list” (REQ-27) będzie czasem gubił początek.
+- **Opóźnienie startu odtwarzania** `kStartDelayMs` = 3000 ms, zmieniane argumentem (D-021). Powód: Skeleton nie daje Providerowi informacji o subskrybentach (w `P/skeleton/` nie ma takiej funkcji), a próbki wysłane przed subskrypcją przepadają. W F0-06 (przebieg 2) subskrypcja przyszła ok. 1,3 s po pierwszym `Update`, w F1-01 przyjęto 8 s (`apps/f0_smoke/probe_provider/src/latency_provider.cc:27`). Bez opóźnienia test „N ramek → N list” (REQ-27) będzie czasem gubił początek.
 
 ### 4.2 Normalny cykl
 
@@ -413,11 +471,19 @@ Do decyzji ludzi (poza DEC, szczegóły i rekomendacje przekazuje Orkiestrator):
 
 | Nr | Sprawa | Propozycja |
 |---|---|---|
-| 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, podawane argumentem |
-| 2 | Parser scenariusza jako osobna biblioteka bez `ara::` (2.3) | tak, testy błędnych wierszy na hoście |
 | 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku |
 | 4 | Open ACC 0,1 s a cykl 50 ms (`model/scenario_format.md`, sekcja 7) | interpolacja liniowa w generatorze |
 | 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | przyjąć 1e-9, 10 ms, 99 %, 60 s |
+| 6 | Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) i obiekty dalej niż 200 m | pytanie u ludzi; do decyzji obowiązuje obecna treść REQ-10 i REQ-12 |
+
+Punkty 3–5 ludzie zatwierdzają razem z zamrożeniem kontraktów.
+
+Ustalone (D-021):
+
+| Nr | Sprawa | Ustalenie |
+|---|---|---|
+| 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, zmieniane argumentem |
+| 2 | Parser scenariusza i wspólna domena błędów (2.2, 2.3) | osobne biblioteki `libs/scenario_reader` (bez `ara::`) i `libs/fcw_error_domain` |
 
 Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), reakcja `emd` na wyjście przed `kRunning` (4.1), czekanie z zegarem monotonicznym w GCC 9 (5).
 
@@ -426,3 +492,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | Wersja | Data | Zmiana |
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), na 17 zatwierdzonych decyzjach DEC (D-019, D-020); nazwy typów wspólne z ARXML (F1-06). Nie zamrożony |
+| 0.2 | 2026-12-15 | F1-04a: `Expected<T, E>`, błędy pliku scenariusza i ich zamiana na `FcwErrorDomain` (2.2); ustalenia D-021 (2.3, 4.1, 10); `kAllObjectsInvalid` oznaczone [PROPOZYCJA – poza DEC]. Nie zamrożony |
