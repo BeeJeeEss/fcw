@@ -72,3 +72,68 @@ Funkcje `ara::` zwracają `ara::core::Result`: wartość albo błąd. Najpierw s
 4. Dlaczego poziom ostrzeżenia lepiej pasuje do fieldu niż do eventu?
 5. Co się stanie, gdy aplikacja zignoruje SIGTERM?
 6. Lider jedzie 20 m/s, my 25 m/s, odstęp to 30 m. Ile wynosi `rel_speed_mps`, a ile TTC? (−5 m/s, 6 s)
+
+## F1 – wymagania i kontrakty
+
+Bramka F1 przeszła 2026-12-16: kontrakt v1.0 zamrożony (D-023, tag `contract-v1.0`). Pliki: `docs/requirements.md`, `docs/architecture.md`, `model/`.
+
+### 1. Po co zamrażamy kontrakt
+
+W F2 cztery osoby (agenci) piszą kod jednocześnie: Provider, Consumer, Tester i Data engineer. Każda z nich opiera się na tych samych nazwach pól, typach, jednostkach i formacie pliku. Gdyby to zmieniało się w trakcie, części nie pasowałyby do siebie. Dlatego zmiana po zamrożeniu wymaga zgody ludzi i przechodzi tylko przez Architekta.
+
+Kontrakt to trzy rzeczy:
+
+| Część | Plik | Co ustala |
+|---|---|---|
+| Interfejsy i typy | `model/fcw_types.arxml`, `model/fcw_service_interfaces.arxml` | jakie dane płyną: ObjectList (event) i DriverWarning (field) |
+| Format scenariusza | `model/scenario_format.md` | jak wygląda plik CSV, który odtwarza Provider |
+| Wymagania | `docs/requirements.md` (27 REQ) | co system musi robić i jak to sprawdzimy |
+
+Identyfikatory SOME/IP i porty (`config/someip/`) to wdrożenie, nie kontrakt: zmieniają się bez zmiany kodu aplikacji.
+
+### 2. Wymaganie a decyzja
+
+- **REQ** mówi, co system musi zrobić, i ma sposób sprawdzenia (unit, integration, review). Wymaganie bez sposobu sprawdzenia to życzenie.
+- **DEC** to wybór, którego nie rozstrzyga norma ani technika, np. próg 4,0 s. Takie wybory należą do ludzi (D-019, D-020, D-022). Agent może tylko zaproponować i uzasadnić.
+- Skutki decyzji trzeba pokazać przed zgodą. Reguła o obiektach dalej niż 200 m wyszła dopiero przy szkicu architektury i wróciła do ludzi jako osobne pytanie (D-022).
+
+### 3. Logika FCW w liczbach
+
+| Stała | Wartość | Po co |
+|---|---|---|
+| `kPreliminaryTtcS`, `kCollisionTtcS` | 4,0 s i 3,0 s | progi ostrzeżenia wstępnego i kolizyjnego |
+| `kTtcHysteresisS` | 0,5 s | ostrzeżenie nie miga, gdy TTC drga przy progu |
+| `kMaxDistanceM` | 200 m | dalszy, poprawny obiekt jest „poza zasięgiem”, a nie błędny |
+| `kMinQualityPct` | 50 % | niższa jakość = obiekt niepoprawny |
+| `kDataTimeoutMs` | 150 ms | brak poprawnej listy przez 3 cykle → `kUnavailable` |
+
+Najważniejsza zasada bezpieczeństwa: **brak danych albo złe dane nigdy nie mogą wyglądać jak „brak zagrożenia”**. Stąd `kUnavailable` przy timeoucie, odrzucenie listy z samymi złymi obiektami i traktowanie nieznanego poziomu jak `kUnavailable`.
+
+### 4. Logika bez `ara::`
+
+`fcw_core` i `scenario_reader` nie znają `ara::`, nie czytają zegara i nie tworzą wątków (`docs/architecture.md`, 2.1). Dzięki temu da się je testować na zwykłym komputerze, bez CAPI, z czasem podawanym przez test. Aplikacje tylko łączą tę logikę z platformą i zamieniają błędy bibliotek na `ara::core::Result` (2.2).
+
+### 5. Sprawdzić kontrakt, zanim się go zamrozi
+
+Próba F1-07 wygenerowała kod z naszego ARXML i przesłała dane między dwoma procesami. Wyszły z niej rzeczy, których nie było widać na papierze:
+
+- Lista z 33 obiektami przechodzi przez `ara::com` bez błędu. Limit 32 musi więc pilnować aplikacja (REQ-12), nie platforma.
+- `ara::com` nie sprawdza, czy wartość enuma mieści się w zakresie. Odbiorca musi to zrobić sam.
+- Wygenerowane struktury nie mają wartości początkowych, więc w kodzie piszemy `ObjectListType list{};`.
+
+### 6. Platforma też ma błędy
+
+F1-09 sprawdziło `StartFindService`, czyli szukanie usługi z powiadomieniem zamiast odpytywania w pętli. Działa, ale `StopFindService` przy zamykaniu może się zakleszczyć z wątkiem CAPI, a wtedy `emd` zabija proces po limicie czasu. Przyczynę znaleziono w kodzie CAPI (`nsomeip_runtime.cpp`), a nie zgadując. Obejście: zatrzymać szukanie zaraz po znalezieniu usługi (`docs/architecture.md`, 4.1). Lekcja: błąd widoczny raz na wiele prób trzeba wywołać celowo (tu 150 cykli zamknięcia), inaczej nie wiadomo, czy poprawka działa.
+
+### 7. Dwa wątki w Consumerze
+
+Handler odbioru danych i handler `StartFindService` działają w wątku CAPI, a nie w `main`. Pętla główna pilnuje timeoutu, bo gdy Provider milczy, żaden handler się nie wywoła. Wspólne dane (ostatnia lista, czas, poziom) chroni mutex (`docs/architecture.md`, sekcja 5).
+
+### Sprawdź się
+
+1. Dlaczego zmiana portu SOME/IP nie jest zmianą kontraktu, a zmiana typu `distance_m` jest?
+2. Jedyny obiekt jest 250 m przed nami i ma poprawne dane. Jaki poziom zgłosi system? A gdy ma jakość 30 %?
+3. Poziom to `kCollision`, a TTC rośnie do 3,4 s. Co zgłosi system i dlaczego?
+4. Provider przestaje wysyłać dane. Najpóźniej po ilu ms od ostatniej poprawnej listy pojawi się `kUnavailable`? (150 ms + jeden cykl 50 ms = 200 ms, REQ-14)
+5. Dlaczego `fcw_core` nie może sam czytać zegara?
+6. Czemu nie wystarczy, że próba przeszła raz, gdy szukamy błędu przy zamykaniu?
