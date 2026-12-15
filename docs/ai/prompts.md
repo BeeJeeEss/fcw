@@ -903,3 +903,27 @@ Dozwolone pliki: apps/f1_contract_probe/, scripts/, .claude/skills/capi-integrat
 W odpowiedzi: wynik każdego punktu, ścieżki logów, zmienione pliki, czego nie sprawdzono.
 REQ: 15, 23, 26.
 ```
+
+## P-012 · 2026-12-16 · Ludzie → Orkiestrator · Zamrożenie kontraktu
+
+> A
+
+Odpowiedź na Q-008 (A: zgoda na całość; B: zgoda ze zmianą; C: jeszcze nie) → D-023. Warunki: F1-09 PASS i poprawka REQ-13 (F1-10).
+
+## M-031 · 2026-12-16 · Orkiestrator → Architekt · F1-10 poprawka REQ-13
+
+```text
+Zadanie F1-10: poprawka słów w REQ-13 przed zamrożeniem (D-023, punkt E1 z Twojego raportu F1-08). Repo: /home/borys/OpenBot/Shared/fcw.
+
+Ludzie zgodzili się na zamrożenie kontraktu w wersjach z F1-08, razem z propozycjami B1–B12 i tą poprawką (D-023). Samo zamrożenie zrobimy po wyniku F1-09 u Integratora, osobnym zleceniem.
+
+1. docs/requirements.md, REQ-13: w treści i w weryfikacji (2) zamień „plik, którego nie da się sparsować składniowo” / „plik niepoprawny składniowo” na plik niezgodny z `model/scenario_format.md` (format w wersji 1), z odnośnikiem do tabeli błędów pliku scenariusza w docs/architecture.md. Sens bez zmian: wartości obiektów (NaN, ±∞, ujemne) nadal przechodzą bez filtrowania.
+2. Sprawdź, czy REQ-27, tabela testów w 3.10 i model/scenario_format.md mówią o odrzucaniu pliku tymi samymi słowami. Popraw tylko tam, gdzie brzmienie przeczy nowemu REQ-13.
+3. Wersja: docs/requirements.md v0.3.1, wpis w historii zmian z odwołaniem do D-023. Statusu „zamrożone” jeszcze nie wpisuj.
+
+Kryteria akceptacji: 27 REQ, 17 DEC; `git diff --check` bez uwag; w docs/requirements.md 0 wystąpień „składniow” poza historią zmian; pliki .arxml bez zmian.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/scenario_format.md. Plików .arxml i model/README.md nie ruszasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: zmienione miejsca, dowody z kryteriów, czego nie zmieniłeś i dlaczego.
+REQ: 13, 27.
+```
+

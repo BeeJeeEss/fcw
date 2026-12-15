@@ -1,6 +1,6 @@
 # Status projektu FCW
 
-Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
+Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-16.
 
 ## Faza bieżąca: F1 – projekt i kontrakty
 
@@ -15,7 +15,9 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, PASS)
 - [x] Ostatnie poprawki i przegląd spójności przed zamrożeniem (F1-08, przyjęte)
 - [ ] `StartFindService` na Machine1 i powtórka próby kontraktu (F1-09, zlecone)
-- [ ] Zgoda ludzi na zamrożenie (Q-008, zapytane 2026-12-15)
+- [x] Zgoda ludzi na zamrożenie (Q-008 → D-023, 2026-12-16; warunek: F1-09 PASS i F1-10)
+- [ ] Poprawka słów w REQ-13 (F1-10, zlecone)
+- [ ] Zamrożenie: wersje i znaczniki w plikach, commit (po F1-09 i F1-10)
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
 
@@ -54,7 +56,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
-Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg propozycji w `reports/static-analysis.md`, sekcja 5 (dziś pominęłaby je po cichu); reguły D-017 i D-018 w zleceniach Developerów; każdy cel musi mieć `fcw_target_defaults`, bez niego `analyze` tylko ostrzega; proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
+Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg propozycji w `reports/static-analysis.md`, sekcja 5 (dziś pominęłaby je po cichu); reguły D-017 i D-018 w zleceniach Developerów; każdy cel musi mieć `fcw_target_defaults`, bez niego `analyze` tylko ostrzega; proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007). Z F1-08 (E2): w teście REQ-21 Tester sprawdza tylko dolny próg 190 publikacji, bez górnego (przy samych złych listach w degradacji mogą być do 2 publikacji na 50 ms).
 
 Developerzy i Tester: bez zadań w F0.
 
@@ -101,7 +103,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Q-008: zgoda na zamrożenie wymagań, ARXML i formatu scenariuszy, razem z propozycjami spoza DEC (`docs/architecture.md`, sekcja 10, punkty 3–5 i 7–9) i poprawką słów w REQ-13.
+- Brak.
 
 
-Rozstrzygnięte: Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
+Rozstrzygnięte: Q-008 → D-023, Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
