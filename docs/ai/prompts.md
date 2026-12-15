@@ -633,6 +633,8 @@ Dozwolone katalogi i ograniczenia jak w poprzednim zleceniu.
 
 Wynik F1-01: przyjęty (12000 z 12000 próbek; percentyle przeliczone niezależnie, `ci` → exit 0).
 
+Wynik F0-12a (M-019): przyjęty, 4 z 4 miejsc wyjaśnione; diff to same komentarze, `bash -n` i `ci` → exit 0.
+
 ## M-020 · 2026-12-15 · Orkiestrator → Architekt · F1-02 wynik pomiaru do wymagań
 
 ```text
