@@ -25,7 +25,8 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-07 | Integrator CAPI | Uruchomienie bramki F0: recreate kontenera + SDK (D-007), (A) klient helloworld-cm na Machine1, (B) para f0_smoke przez ara::com; logi w ~/OpenBot/Shared/fcw_logs/f0/ | zrobione, przyjęte; bramka F0 PASS (logi sprawdzone przez Orkiestratora). 14 z 15 [NIEPEWNE] wyjaśnione, otwarte: zmienna `proxy=` ze STARTUP-CONFIG sampla |
-| F0-06 | Integrator CAPI | Test w działaniu: (1) bity double z NaN/±inf/-0.0/subnormalną przez SOME/IP (REQ-13); (2) field notifier+getter: Update przed Offer, kolejne Update, późny subskrybent, Get (REQ-24, DEC-12) | wysłane 2026-12-15, czeka na raport |
+| F0-06 | Integrator CAPI | Test w działaniu: (1) bity double z NaN/±inf/-0.0/subnormalną przez SOME/IP (REQ-13); (2) field notifier+getter: Update przed Offer, kolejne Update, późny subskrybent, Get (REQ-24, DEC-12) | zrobione, przyjęte (logi sprawdzone przez Orkiestratora): REQ-13 PASS (11 wartości bit w bit, 4/4), DEC-12 (c) PASS a–d (4/4). Finding: event subskrybowany przed fieldem gubi wartość początkową fieldu → reguła: fieldy przed eventami + Get() po Subscribe |
+| F0-08 | Architekt | Wyniki F0-06 do docs/requirements.md (DRAFT v0.1.3): REQ-13 bez [ZALEŻY OD WERYFIKACJI CAPI], DEC-12 (c) potwierdzony, reguła subskrypcji | wysłane 2026-12-15, czeka na raport |
 | F0-04c | Build & Quality | Potwierdzenie gen/ w komentarzach i raporcie; fcw_quality.py pomija ukryte katalogi i drzewa buildu (ci wracał 1 po buildzie F0) | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora) |
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
@@ -52,7 +53,7 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Jeśli test F0-06 nie przejdzie, DEC-12 wraca do eventu.
+- Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Test F0-06 przeszedł (field działa w CAPI), więc rekomendacja (c) jest technicznie potwierdzona; decyzja nadal należy do ludzi.
 
 
 Rozstrzygnięte: Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

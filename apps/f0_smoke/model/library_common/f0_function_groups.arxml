@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F0 smoke: function group F0Group (Off = initial, Running).
+  FCW F0 smoke: function group F0Group (Off = initial, Running = smoke F0,
+  Probe = testy F0-06: f0_probe_provider, f0_probe_consumer, f0_probe_late).
   Wzorzec: samples/helloworld-cm/model/library_common/function_groups.arxml
-  Uruchomienie: sudo ${ARA_SYSROOT}/run.sh -c F0Group.Running
+  Uruchomienie: sudo ${ARA_SYSROOT}/run.sh -c F0Group.Running (albo F0Group.Probe)
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
   <AR-PACKAGES>
@@ -21,6 +22,9 @@
                 </MODE-DECLARATION>
                 <MODE-DECLARATION>
                   <SHORT-NAME>Running</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Probe</SHORT-NAME>
                 </MODE-DECLARATION>
               </MODE-DECLARATIONS>
             </MODE-DECLARATION-GROUP>

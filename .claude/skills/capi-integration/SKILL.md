@@ -168,6 +168,8 @@ Format: objaw → przyczyna → poprawka → źródło. Wszystko z lektury; po p
 | `GetNewSamples` co poll zwraca `ComError:2` „Application holds more SamplePtrs than commited in Subscribe()” | binding nsomeip zwraca `ComErrc::kMaxSamplesReached` także przy **pustej** kolejce („no new samples”) | traktuj `kMaxSamplesReached` przy pollingu jako brak próbek (consumer F0); CAPI i tak loguje własne Warn „no new samples” | `com/com/src/nsomeip/include/ara/com/internal/nsomeip/proxy/nsomeip_event.h:308-314`, `com_error_domain.h:59` |
 | Po `config.sh` innej aplikacji znika poprzednia (np. `CMDemo_client`) | configMachine czyści katalog `swcls/` w sysroot i wdraża tylko podane `-a` | po zmianie aplikacji zawsze `config.sh` od nowa; na raz jedna aplikacja | `B2_f0_config.log:309` („cleanDir, entry:<DirEntry 'CMDemo_client'> is removed”) |
 | Proces zabity SIGKILL przy zmianie FG na Off | nie zakończył się w `ExitTimeout` (domyślnie 5 s, `DefaultExitTimeout: 5`) | obsłuż SIGTERM i wyjdź z pętli; nie blokuj na `future.get()` bez timeoutu | `A4_hw_ara_loader.log` |
+| Field: pierwsza próbka u subskrybenta to dopiero następny `Update`, brak wartości bieżącej | ten sam proxy subskrybuje **najpierw event, potem field** (dwa `Subscribe` tuż po sobie): initial value fieldu nie przychodzi (2/2 przebiegi). Field subskrybowany sam (4/4) albo przed eventem (2/2): wartość bieżąca po ~22 ms | subskrybuj fieldy **przed** eventami; po `Subscribe` zrób raz `Get()` jako zabezpieczenie | F0-06 [ZAOBSERWOWANE]; przyczyna [NIEPEWNE]: logika initial events w `isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575` (jedno initial na komunikat SD, PRS_SOMEIPSD_00571/572) |
+| `ParseError: not well-formed` w ARXML z komentarzem | `--` (np. `--late`) jest niedozwolone w komentarzu XML | nie pisz `--` w `<!-- -->` | XML 1.0; F0-06 |
 | Brak grantów IAM | na Machine1 egzekwowanie IAM jest wyłączone, więc brak grantu nie blokuje; F0 i tak deklaruje granty (offer/find/event) na przyszłość | – | `isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/iam.arxml:38-39`; `isoft/ara-gen/generator/parser/iam_builder.py:79-95,292-313` |
 
 ## h) F0 smoke: para `f0_provider` / `f0_consumer` (`apps/f0_smoke/`)
@@ -180,7 +182,7 @@ Układ (ścieżki względem repo FCW):
 |----------------|------|
 | `apps/f0_smoke/model/library_common/f0_service_interfaces.arxml` | `/F0Smoke/Interfaces/F0CounterService`, namespace `fcw::f0`, event `counter` typu `/AUTOSAR/StdTypes/uint32_t` |
 | `.../library_common/f0_service_interfaces_someip_deployments.arxml` | SERVICE-INTERFACE-ID 3001, event 0x0001 (UDP), eventgroup 1 |
-| `.../library_common/f0_function_groups.arxml` | FG `F0Group`: `Off` (initial), `Running` |
+| `.../library_common/f0_function_groups.arxml` | FG `F0Group`: `Off` (initial), `Running` (smoke), `Probe` (F0-06) |
 | `.../app/f0_{provider,consumer}_design.arxml` | exe `/F0ProviderApp/exe/f0_provider` (SWC `provider`, P-PORT `counter_PPort`), `/F0ConsumerApp/exe/f0_consumer` (SWC `consumer`, R-PORT `counter_RPort`) |
 | `.../library_for_machine1_integration/f0_{provider,consumer}_deployment.arxml` | PROCESS w `F0Group.Running`, STARTUP-CONFIG, mapowanie na Machine1, DLT, port UDP providera 5101 |
 | `.../library_for_machine1_integration/f0_service_instances_someip_deployments.arxml` | instancja 1 (provided/required) |
@@ -189,6 +191,9 @@ Układ (ścieżki względem repo FCW):
 | `.../library_for_machine1_integration/f0_machine_extension.arxml` | LOG-AND-TRACE dla `F0PR` / `F0CO` |
 | `apps/f0_smoke/CMakeLists.txt` | osobny projekt (nie w głównym CMake FCW); instaluje `model/` do `share/samples/f0_smoke/model` |
 | `apps/f0_smoke/{provider,consumer}/` | `CMakeLists.txt`, `files/aragen-helper.cmake` (kopia wzorca sampla z innym FQN), `src/main.cc` |
+| `.../library_common/f0_probe_service_interfaces{,_someip_deployments}.arxml` | F0-06: `/F0Smoke/Interfaces/F0ProbeService` (ID 3002): event `value_f64` (double, 0x0001, eventgroup 1), field `warning` typu struct `fcw::f0::F0WarningType {uint32_t level; uint64_t source_timestamp_ns}` (getter METHOD-ID 16, notifier EVENT-ID 2, eventgroup 2, bez settera) |
+| `.../app/f0_probe_{provider,consumer}_design.arxml`, `.../f0_probe_{provider,consumer}_deployment.arxml`, `.../f0_probe_service_instances_someip_deployments.arxml` | F0-06: exe `f0_probe_provider` (UDP 5102), `f0_probe_consumer` w **dwóch procesach** (`f0_probe_consumer_process`, `f0_probe_late_process` z argumentem `--late`), wszystkie w `F0Group.Probe`; APPID `F0PP`/`F0PC`/`F0PL` |
+| `apps/f0_smoke/probe_{provider,consumer}/` | F0-06: testy REQ-13 i DEC-12 (c); `scripts/f0_probe_run.sh` |
 | `apps/f0_smoke/cmake/f0_smoke_warnings.cmake` | C++14, `-Wall -Wextra -Wpedantic [-Werror]`, gen jako SYSTEM |
 
 Kontrakt instance specifier: `<exe>/<root SWC prototype>/<port>` → `f0_provider/provider/counter_PPort`, `f0_consumer/consumer/counter_RPort`.
@@ -205,6 +210,8 @@ scripts/f0_stop.sh                            # sprzątanie, gdy f0_run.sh --kee
 
 Kryterium PASS (`f0_run.sh`): consumer zalogował `F0 consumer received counter= <n>` (ze spacją) dla ≥ 5 różnych n w ciągu 15 s. Logi w `apps/f0_smoke/.run/` (`build.log`, `config.log`, `ara_loader.log`, `fg.log`, `collected.log`); `.build/` i `.run/` są w `.gitignore`. Pierwsza wartość (`counter= 0`) zwykle ginie: provider wysyła ją przed subskrypcją consumera.
 
+F0-06 (testy przed zamrożeniem kontraktu F1): `scripts/f0_probe_run.sh` (domyślnie 25 s, stan `F0Group.Probe`, logi `.run/probe_*.log`), wyniki w sekcji i. Smoke `f0_run.sh` nie widzi procesów probe (inny stan FG) i nadal daje rc=0 [ZAOBSERWOWANE].
+
 Kontrole statyczne na hoście (dozwolone bez kontenera):
 
 ```bash
@@ -212,3 +219,21 @@ for f in scripts/*.sh scripts/lib/*.sh; do bash -n "$f"; done
 python3 -I -c "import sys,xml.dom.minidom; [xml.dom.minidom.parse(f) for f in sys.argv[1:]]" $(find apps/f0_smoke/model -name '*.arxml')   # brak xmllint na hoście
 V=~/OpenBot/Shared/fcw_tools/venv/bin; $V/clang-format --dry-run --Werror apps/f0_smoke/*/src/main.cc; $V/cpplint apps/f0_smoke/*/src/main.cc
 ```
+
+## i) ara::com: double i field na Machine1 (F0-06, 2026-12-15)
+
+Wszystko [ZAOBSERWOWANE] w 4 przebiegach `scripts/f0_probe_run.sh` (logi `~/OpenBot/Shared/fcw_logs/f0/F06_*`), lokalnie na Machine1 przez SOME/IP (nsomeip).
+
+**double (REQ-13):** event typu `/AUTOSAR/StdTypes/double` przenosi 64 bity bez zmian dla: `0.0`, `-0.0`, `1.5`, `-123.25`, `DBL_MAX`, `DBL_MIN`, `denorm_min` (`0x0000000000000001`), `+inf`, `-inf`, quiet NaN (`0x7ff8000000000000`) i NaN z payloadem `0x7ff8000000000abc`. Bity porównywane przez `memcpy` do `uint64_t`; ara::log nie ma publicznego hex dla 64 bitów, formatujemy ręcznie.
+
+**Field z notifierem i getterem, bez settera (DEC-12 wariant c, REQ-24):**
+- ARXML: `<FIELD>` z `HAS-GETTER true`, `HAS-NOTIFIER true`, `HAS-SETTER false` (wzorzec `ucm/service_interface/package_management.arxml:56-64`); w deploymencie `SOMEIP-FIELD-DEPLOYMENT` z `<GET>` (METHOD-ID) i `<NOTIFIER>` (EVENT-ID), eventgroup wskazuje `.../<deployment>/<field>/<field>_notifier` (`service_interface_someip/package_management.arxml:38-53,159-167`).
+- `OfferService()` bez wcześniejszego `Update()` zwraca `ComError:6:Field Value is not valid` (`ComErrc::kFieldValueIsNotValid`, `com_error_domain.h:63`); źródło: wygenerowany `OfferService` woła `EnsureAvailable()` (`ara-gen templates/service/skeleton_service_h.j2:110-121`, `skeleton/field.h:958-977`).
+- `Update(initial)` **przed** `OfferService()` zwraca sukces, potem `OfferService()` OK.
+- Każdy `Update` po subskrypcji dociera do subskrybenta (w ciągu ~20 ms).
+- Spóźniony subskrybent (Subscribe ~6,2 s po ostatnim `Update`, 4/4 przebiegi) dostaje wartość bieżącą ~22 ms po `Subscribe` (initial event SOME/IP SD).
+- `Get()` (proxy, `Future<T>`, `proxy/field.h:762`) zwraca wartość bieżącą bez `RegisterGetHandler` po stronie skeletonu (CAPI odpowiada z ostatniej wartości, `skeleton/field.h:1030`).
+- **Pułapka:** gdy proxy subskrybuje event i zaraz potem field, initial value fieldu nie przychodzi (sekcja g). Reguła: fieldy subskrybuj przed eventami, a po `Subscribe` wywołaj raz `Get()`.
+- Typ struct: `impl_type_<nazwa_lowercase>.h` w `gen/<exe>/includes/<namespace>/`, pola jak SHORT-NAME elementów (`level`, `source_timestamp_ns`); nagłówek proxy/skeleton włącza go sam.
+
+**Dwa procesy z jednego exe:** dwa PROCESS z tym samym `EXECUTABLE-REF`, osobne STARTUP-CONFIG (drugi z `<PROCESS-ARGUMENTS><PROCESS-ARGUMENT><ARGUMENT>--late</ARGUMENT>`, wzorzec `ucmmd/integration/process.arxml:78-85`), osobne mapowania `SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING` i DLT; jeden `SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING` na instancję. W `manifest.json` procesu: `"processArgument": ["--late"]`.

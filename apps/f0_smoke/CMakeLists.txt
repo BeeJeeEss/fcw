@@ -9,6 +9,9 @@ include(GNUInstallDirs)
 
 add_subdirectory(provider)
 add_subdirectory(consumer)
+# F0-06: testy REQ-13 (bity double) i DEC-12 (c) (field notifier + getter).
+add_subdirectory(probe_provider)
+add_subdirectory(probe_consumer)
 
 # Kopia modelu do <sysroot>/ara/framework/<ver>/share/samples/f0_smoke/model.
 # Daje tez katalog share/samples, ktorego wymaga config.sh (ara-config.sh:103-107).

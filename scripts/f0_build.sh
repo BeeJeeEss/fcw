@@ -96,11 +96,16 @@ check_newer() {
 
 check_newer "${app_dir}/.build/provider/src/f0_provider"
 check_newer "${app_dir}/.build/consumer/src/f0_consumer"
+# F0-06: para probe (REQ-13, DEC-12 (c)).
+check_newer "${app_dir}/.build/probe_provider/src/f0_probe_provider"
+check_newer "${app_dir}/.build/probe_consumer/src/f0_probe_consumer"
 
 # ara-gen-helper-base.cmake:131-153 -> ${HOME}/.isoft/tmp/ara_binout/<FQN>/<SDK>/
 binout="${HOME}/.isoft/tmp/ara_binout"
 shopt -s nullglob
-for exe in F0ProviderApp/exe/f0_provider F0ConsumerApp/exe/f0_consumer; do
+for exe in F0ProviderApp/exe/f0_provider F0ConsumerApp/exe/f0_consumer \
+  F0ProbeProviderApp/exe/f0_probe_provider \
+  F0ProbeConsumerApp/exe/f0_probe_consumer; do
   matches=("${binout}/${exe}"/*/"$(basename "${exe}")")
   if [[ ${#matches[@]} -eq 0 ]]; then
     warn "brak zainstalowanego ${binout}/${exe}/<SDK>/$(basename "${exe}")"

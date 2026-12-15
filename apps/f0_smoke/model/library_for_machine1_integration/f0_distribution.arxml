@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F0 smoke: software cluster F0Smoke (oba exe i oba procesy, FG F0Group).
+  FCW F0 smoke: software cluster F0Smoke (exe i procesy smoke F0 oraz testow F0-06, FG F0Group).
   Wzorzec: samples/helloworld-cm/model/library_for_machine1_integration/client_distribution.arxml
   UUID pakietu VER_100 skopiowany ze wzorca (ten sam pakiet, scalany z platforma);
   UUID klastra nowy (uuidgen).
@@ -28,10 +28,15 @@
                       <CONTAINED-AR-ELEMENT-REFS>
                         <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ProviderApp/exe/f0_provider</CONTAINED-AR-ELEMENT-REF>
                         <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ConsumerApp/exe/f0_consumer</CONTAINED-AR-ELEMENT-REF>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ProbeProviderApp/exe/f0_probe_provider</CONTAINED-AR-ELEMENT-REF>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ProbeConsumerApp/exe/f0_probe_consumer</CONTAINED-AR-ELEMENT-REF>
                       </CONTAINED-AR-ELEMENT-REFS>
                       <CONTAINED-PROCESS-REFS>
                         <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ProviderDeployment/f0_provider_process</CONTAINED-PROCESS-REF>
                         <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ProbeProviderDeployment/f0_probe_provider_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ProbeConsumerDeployment/f0_probe_consumer_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ProbeConsumerDeployment/f0_probe_late_process</CONTAINED-PROCESS-REF>
                       </CONTAINED-PROCESS-REFS>
                       <TYPE-APPROVAL>e1*2024/123*4567*89</TYPE-APPROVAL>
                       <VENDOR-ID>1</VENDOR-ID>

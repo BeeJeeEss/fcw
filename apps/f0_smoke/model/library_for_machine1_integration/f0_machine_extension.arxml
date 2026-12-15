@@ -3,7 +3,7 @@
   FCW F0 smoke: rozszerzenie MACHINE Machine1 o instancje logowania (DLT) obu procesow.
   Wzorzec: samples/helloworld-cm/model/library_for_machine1_integration/machine_extension.arxml
   Kanaly default/#DFT, com/#COM, nai/#NAI jak we wzorcu; kod loguje w kontekscie "#COM"
-  (jak samples/helloworld-cm/server/src/main.cpp:111). APPLICATION-ID: F0PR / F0CO.
+  (jak samples/helloworld-cm/server/src/main.cpp:111). APPLICATION-ID: F0PR / F0CO (smoke), F0PP / F0PC / F0PL (F0-06: probe provider, consumer, late).
   Granty IAM: f0_iam_grants.arxml.
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
@@ -88,6 +88,129 @@
                     <DLT-LOG-CHANNEL>
                       <SHORT-NAME>nai</SHORT-NAME>
                       <APPLICATION-ID>F0CO</APPLICATION-ID>
+                      <CONTEXT-ID>#NAI</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                  </DLT-LOG-CHANNELS>
+                </LOG-AND-TRACE-INSTANTIATION>
+                <LOG-AND-TRACE-INSTANTIATION>
+                  <SHORT-NAME>f0_probe_provider_log</SHORT-NAME>
+                  <DLT-LOG-CHANNELS>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>default</SHORT-NAME>
+                      <APPLICATION-ID>F0PP</APPLICATION-ID>
+                      <CONTEXT-ID>#DFT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>com</SHORT-NAME>
+                      <APPLICATION-ID>F0PP</APPLICATION-ID>
+                      <CONTEXT-ID>#COM</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>nai</SHORT-NAME>
+                      <APPLICATION-ID>F0PP</APPLICATION-ID>
+                      <CONTEXT-ID>#NAI</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                  </DLT-LOG-CHANNELS>
+                </LOG-AND-TRACE-INSTANTIATION>
+                <LOG-AND-TRACE-INSTANTIATION>
+                  <SHORT-NAME>f0_probe_consumer_log</SHORT-NAME>
+                  <DLT-LOG-CHANNELS>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>default</SHORT-NAME>
+                      <APPLICATION-ID>F0PC</APPLICATION-ID>
+                      <CONTEXT-ID>#DFT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>com</SHORT-NAME>
+                      <APPLICATION-ID>F0PC</APPLICATION-ID>
+                      <CONTEXT-ID>#COM</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>nai</SHORT-NAME>
+                      <APPLICATION-ID>F0PC</APPLICATION-ID>
+                      <CONTEXT-ID>#NAI</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                  </DLT-LOG-CHANNELS>
+                </LOG-AND-TRACE-INSTANTIATION>
+                <LOG-AND-TRACE-INSTANTIATION>
+                  <SHORT-NAME>f0_probe_late_log</SHORT-NAME>
+                  <DLT-LOG-CHANNELS>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>default</SHORT-NAME>
+                      <APPLICATION-ID>F0PL</APPLICATION-ID>
+                      <CONTEXT-ID>#DFT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>com</SHORT-NAME>
+                      <APPLICATION-ID>F0PL</APPLICATION-ID>
+                      <CONTEXT-ID>#COM</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>nai</SHORT-NAME>
+                      <APPLICATION-ID>F0PL</APPLICATION-ID>
                       <CONTEXT-ID>#NAI</CONTEXT-ID>
                       <LOG-TRACE-DEFAULT-LOG-LEVEL>DEBUG</LOG-TRACE-DEFAULT-LOG-LEVEL>
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>

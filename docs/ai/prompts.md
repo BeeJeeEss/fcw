@@ -478,3 +478,31 @@ Zasady:
 Dozwolone katalogi do zapisu: apps/f0_smoke/, scripts/, .claude/skills/capi-integration/, ~/OpenBot/Shared/fcw_logs/f0/. Bez commitów.
 REQ: REQ-13, REQ-24, DEC-12.
 ```
+
+Wynik F0-06: REQ-13 PASS (11 wartości double bit w bit, 4/4), DEC-12 (c) PASS a–d (4/4); finding o kolejności subskrypcji event/field. Sprawdzone przez Orkiestratora w ~/OpenBot/Shared/fcw_logs/f0/F06_*.
+
+## M-013 · 2026-12-15 · Orkiestrator → Architekt · F0-08 wyniki F0-06 do wymagań
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-08: wpisz wyniki testu F0-06 do docs/requirements.md (nowa wersja DRAFT v0.1.3). Nie zamrażamy jeszcze kontraktów: to robimy w F1, po zgodzie ludzi. model/ nie ruszasz.
+
+Wejście (sprawdzone przez Orkiestratora w logach ~/OpenBot/Shared/fcw_logs/f0/F06_*; opis w .claude/skills/capi-integration/SKILL.md, sekcje g, h, i):
+1. REQ-13: PASS. 11 wartości double przechodzi przez ara::com SOME/IP bit w bit, w 4 z 4 przebiegów: 0.0, -0.0, 1.5, -123.25, DBL_MAX, DBL_MIN, subnormalna, +inf, -inf, quiet NaN i NaN z payloadem 0x7ff8000000000abc. Oznaczenie [ZALEŻY OD WERYFIKACJI CAPI] można zdjąć. Źródło: test F0-06.
+2. DEC-12 wariant (c), field z notifierem i getterem: PASS, 4 z 4 przebiegów.
+   a. OfferService bez Update zwraca kFieldValueIsNotValid („ComError:6”), com_error_domain.h:63.
+   b. Każdy Update po Subscribe dochodzi w około 20 ms.
+   c. Spóźniony subskrybent dostaje bieżącą wartość po 21–23 ms.
+   d. Get zwraca bieżącą wartość, bez RegisterGetHandler (skeleton/field.h:1030).
+3. FINDING: gdy proxy subskrybuje najpierw event, a zaraz potem field, wartość początkowa fieldu nie przychodzi (2 z 2 przebiegów). Gdy field subskrybowany jest sam albo przed eventem, przychodzi. Przyczyna nie jest pewna: nsomeip, nsi_service.c:2502-2575. Proponowana reguła integracji: subskrybować fieldy przed eventami, a po Subscribe wywołać raz Get().
+
+Wyjście:
+- REQ-13 bez oznaczenia weryfikacji, ze źródłem „test F0-06”.
+- REQ-24 i DEC-12: wariant (c) potwierdzony w działaniu; reguła z pkt 3 jako treść wymagania albo uwaga dla odbiorcy DriverWarning (Tester, ewentualny HMI). Wybór uzasadnij.
+- Rekomendacja DEC-12 dalej czeka na decyzję ludzi (Q-004). Nie oznaczaj jej jako zatwierdzonej.
+- Wpis w historii wersji 0.1.3.
+
+Kryterium akceptacji: `grep -c "ZALEŻY OD WERYFIKACJI CAPI" docs/requirements.md` pokazuje o 1 mniej niż teraz (lub 0, jeśli REQ-13 było jedynym), liczba REQ i DEC się nie zmienia, wersja to DRAFT v0.1.3.
+Dozwolone pliki: docs/requirements.md. Zgłoś mi wynik.
+```
