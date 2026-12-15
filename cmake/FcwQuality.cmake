@@ -12,8 +12,9 @@
 # z instrukcją, co doinstalować.
 include_guard(GLOBAL)
 
-find_program(FCW_CLANG_FORMAT_EXE NAMES clang-format-18 clang-format)
-find_program(FCW_CLANG_TIDY_EXE NAMES clang-tidy-18 clang-tidy)
+# Wersja 19 wymagana przez ExcludeHeaderFilterRegex w .clang-tidy.
+find_program(FCW_CLANG_FORMAT_EXE NAMES clang-format-19 clang-format)
+find_program(FCW_CLANG_TIDY_EXE NAMES clang-tidy-19 clang-tidy)
 find_program(FCW_CPPLINT_EXE NAMES cpplint)
 # Python 3 jest w kontenerze CAPI (Dockerfile) i na hoście.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

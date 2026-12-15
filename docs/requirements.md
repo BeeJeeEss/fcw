@@ -2,7 +2,7 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
+| Status | **DRAFT v0.1.1** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
 | Zlecenie | F0-02 |
@@ -14,7 +14,7 @@
 - Każde wymaganie ma: ID `REQ-xx`, tytuł, treść, uzasadnienie, sposób weryfikacji, źródło.
 - Sposoby weryfikacji: **unit** (test jednostkowy `fcw_core`, bez CAPI), **integration** (test na Machine1 z CAPI, Provider + Consumer), **review** (przegląd kodu/konfiguracji, także automatyczny: grep, clang-tidy), **analysis** (obliczenie lub pomiar z logów).
 - Każda liczba ma źródło albo oznaczenie **[PROPOZYCJA – decyzja ludzi]** z odsyłaczem do sekcji 4 (`DEC-xx`). Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
-- **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna.
+- **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna. **[ZALEŻY OD WERYFIKACJI CAPI]** = wymaga uruchomienia CAPI, odpowiedź po buildzie.
 - Nazwy pól i typów są robocze. Ostateczne nazwy, typy i jednostki ustala kontrakt (ARXML w `model/`, format scenariuszy) w F1.
 
 ### 1.1 Konwencja znaku prędkości względnej
@@ -148,12 +148,12 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Weryfikacja:** unit – lista 33 obiektów; powtórzony i cofnięty `timestamp_ns`; lista 2 obiektów z NaN → odrzucona. integration – scenariusz z samymi uszkodzonymi danymi dłużej niż `kDataTimeoutMs` kończy się `kUnavailable`.
 - **Źródło:** Analiza; `kMaxObjects` [PROPOZYCJA – decyzja ludzi], DEC-09; reguła „wszystkie niepoprawne = lista niepoprawna” [PROPOZYCJA – decyzja ludzi], DEC-08.
 
-#### REQ-13 – Provider nie filtruje danych
+#### REQ-13 – Provider nie filtruje danych [ZALEŻY OD WERYFIKACJI CAPI]
 
 - **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik, którego nie da się sparsować składniowo.
 - **Uzasadnienie:** Walidacja należy do Consumera (REQ-10–REQ-12); tylko tak da się ją przetestować przez `ara::com`.
 - **Weryfikacja:** integration – scenariusz z NaN w `distance_m`; log Consumera pokazuje odrzucenie obiektu wg REQ-10.
-- **Źródło:** Analiza (testowalność); **[NIEPEWNE]** czy serializacja SOME/IP w CAPI przenosi NaN/∞ bez zmian – do sprawdzenia przez Integratora w F0/F1.
+- **Źródło:** Analiza (testowalność); **[ZALEŻY OD WERYFIKACJI CAPI]** czy serializacja `ara::com` w CAPI przenosi NaN/±∞ bez zmian – pytanie do Integratora, odpowiedź po buildzie CAPI. Jeżeli nie przenosi, przypadki NaN/±∞ testujemy tylko jednostkowo (REQ-10), a REQ-13 zawęża się do wartości skończonych.
 
 ### 3.5 Timeout danych i stan degradacji
 
@@ -184,7 +184,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 - **Treść:** Kod projektu (`apps/`, `libs/`) nie może zawierać `throw`, `try`, `catch` ani wywołań API, które zgłaszają wyjątek przy błędzie (np. `ValueOrThrow`).
 - **Uzasadnienie:** Wymóg projektu; przewidywalny przepływ sterowania.
-- **Weryfikacja:** review – automatyczne wyszukiwanie wzorców w celu `lint` (Build & Quality). **[NIEPEWNE]** czy CAPI pozwala budować aplikacje z `-fno-exceptions`; dlatego wymaganie dotyczy kodu, nie flag kompilatora.
+- **Weryfikacja:** review – automatyczne wyszukiwanie wzorców w celu `lint` (Build & Quality). Kod CAPI kompiluje się bez wyjątków (`isoft-cmake-common.cmake`), ale nagłówki `ara::core` zawierają `throw`, dlatego `-fno-exceptions` jest wymuszone tylko dla `fcw_core` (ustalenie Build & Quality); w aplikacjach wymaganie dotyczy kodu, nie flag kompilatora.
 - **Źródło:** AGENTS.md (Zasady: „Bez wyjątków”).
 
 #### REQ-18 – Niezależność `fcw_core` od `ara::`
@@ -400,3 +400,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | Wersja | Data | Zmiana |
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F0-02) |
+| 0.1.1 | 2026-12-15 | REQ-13 oznaczone [ZALEŻY OD WERYFIKACJI CAPI]; REQ-17 uzupełnione o ustalenie o `-fno-exceptions` (tylko `fcw_core`) |

@@ -23,10 +23,12 @@ Checks: >
 WarningsAsErrors: '*'
 # Analizujemy nagłówki tylko z naszych katalogów. Nagłówki CAPI/ara::,
 # GoogleTest (build/_deps) i systemowe są poza zakresem.
-# TODO(Build & Quality): po ustaleniu katalogu kodu z ara-gen (Integrator)
-# dopisać jego wykluczenie (clang-tidy 18 nie ma ExcludeHeaderFilterRegex;
-# pliki .cc z kodu generowanego wyklucza cmake/fcw_quality.py).
 HeaderFilterRegex: '.*/(libs|apps|tests)/.*'
+# Kod z ara-gen: ${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}
+# (.claude/skills/capi-integration/SKILL.md, sekcja e). Leży w build/.../apps/...,
+# więc bez tego wykluczenia pasowałby do HeaderFilterRegex. Wymaga
+# clang-tidy >= 19. Pliki .cc/.cpp z gen/ wyklucza cmake/fcw_quality.py.
+ExcludeHeaderFilterRegex: '.*/gen/.*'
 FormatStyle: file
 CheckOptions:
   # Google Style: TODO(nazwa lub zgłoszenie): opis.

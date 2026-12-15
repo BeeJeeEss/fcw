@@ -20,10 +20,21 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-01 | Integrator CAPI | Rozpoznanie CAPI (tylko czytanie), szkic skilla capi-integration, propozycja montowania repo w kontenerze, plan pustych aplikacji | zrobione, przyjęte (SKILL.md, f0_plan.md) |
 | F0-05 | Integrator CAPI | Przygotowanie smoke F0 w apps/f0_smoke/ + scripts/ (bez uruchamiania) | wysłane 2026-12-15, czeka na raport |
 | F0-02 | Architekt | Szkic wymagań REQ-xx w docs/requirements.md (bez ARXML) | zrobione: DRAFT v0.1, 27 REQ, 17 decyzji DEC-01…17 dla ludzi |
-| F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | wysłane 2026-12-15, czeka na raport |
-| F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | wysłane 2026-12-15, czeka na raport |
+| F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | w toku: pobrane Casale i AstaZero (~110 MB), reszta w tle |
+| F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
+| F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
+
+Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
+
+Przekazania na F2: proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
 
 Developerzy, Tester i Audytor: bez zadań w F0.
+
+## Otwarte pytania między agentami
+
+- Architekt → Integrator (kopia: Orkiestrator), 2026-12-15: (a) NaN/±inf w serializacji ara::com (REQ-13, po buildzie), (b) kTerminating przy SIGTERM (REQ-26), (c) field vs event dla DriverWarning (DEC-12).
+
+- Build & Quality → Integrator (kopia: Orkiestrator), 2026-12-15: tryb z CAPI – (a) `build.sh -i` czy bezpośredni cmake, (b) f0_smoke jako osobny projekt czy przez główny CMakeLists, (c) pip z narzędziami jakości w kontenerze, (d) potwierdzenie ścieżki `gen/` po pierwszym buildzie.
 
 ## Blokady
 
@@ -33,4 +44,5 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 - Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 dodaje pole `source_timestamp_ns` do DriverWarning (poza pierwotnym profilem kontraktu).
 
-Rozstrzygnięte: Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15.
+
+Rozstrzygnięte: Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

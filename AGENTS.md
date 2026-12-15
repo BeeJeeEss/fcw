@@ -63,6 +63,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 ## Zasady
 
 - **Styl:** Google C++ Style Guide. Pliki `snake_case.h` / `snake_case.cc`, typy i funkcje `PascalCase`, zmienne `snake_case`, pola klas z `_` na końcu, stałe `kNazwa`, jednostki w nazwach (`distance_m`, `rel_speed_mps`), bez `using namespace`.
+- **Copyright** (D-012): pierwsza linia każdego pliku źródłowego (`.h`, `.cc`, `.py`, `.sh`, `CMakeLists.txt`): `// Copyright 2026 Borys Strzeboński, Konrad Sawina` (w plikach z komentarzem `#` – `# Copyright …`; w skryptach z shebangiem linia zaraz po nim). Wymaga tego cpplint (`legal/copyright`).
 - **Bez wyjątków.** Błędy zwracamy przez `ara::core::Result` (i własną domenę błędów FCW). `fcw_core` nie zależy od `ara::`.
 - **Nie zgadujemy API `ara::`.** Sprawdzamy w nagłówkach CAPI (`~/merit/capi`) i w `.claude/skills/capi-integration/SKILL.md`. Niepewne rzeczy oznaczamy wprost: **[NIEPEWNE]**.
 - Kod z `ara-gen` i nazwy API `ara::` zostają bez zmian. Kod generowany regenerujemy, nie edytujemy; jest wyłączony z lintera.
@@ -79,10 +80,14 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 
 | Cel | Komenda |
 |---|---|
-| Build bez CAPI (fcw_core + testy jednostkowe) | TODO (Build & Quality, F0) |
-| Build z CAPI | TODO (Integrator + Build & Quality) |
-| Testy (`ctest`) | TODO |
-| Format / lint / analiza | TODO (cele `format-check`, `lint`, `analyze`) |
+| Narzędzia na hoście (cmake, ninja, clang-format, clang-tidy, cpplint) | `export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH` (venv, `cmake/quality-tools-requirements.txt`) |
+| Build bez CAPI + `ctest` (szybka pętla, host) | `cmake --workflow --preset debug` |
+| Pełna kontrola: build + `ctest` + format-check + lint + analyze (host) | `cmake --workflow --preset ci` |
+| Sanitizery (ASan, UBSan) | `cmake --workflow --preset sanitizers` |
+| Pojedyncze kontrole | `cmake --build --preset debug --target format-check` (także `lint`, `analyze`) |
+| Dodanie testu jednostkowego | `fcw_add_unit_test(<nazwa> SOURCES ... LIBS fcw::core)` |
+| Build z CAPI | TODO (Integrator + Build & Quality; kontener ma CMake 3.16, bez presetów) |
+| Szczegóły | `reports/build.md` |
 | Generowanie kodu `ara-gen` | TODO (Integrator) |
 | Uruchomienie / zatrzymanie aplikacji | TODO (`scripts/`, Integrator) |
 

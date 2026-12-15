@@ -12,8 +12,8 @@ Stan: F0-04 (2026-12-15), szkielet bez kodu produkcyjnego.
 | Standard C++ | C++14 (wymuszony przez nas) | C++14 | `isoft-cmake-common.cmake`: `BUILD_WITH_CXX17` = OFF; `CMakeCache.txt` SDK |
 | CMake | 3.28.4 (venv) | 3.16.3 | `CMakeCache.txt` (`/usr/bin/cmake`), `CMakeFiles/3.16.3` |
 | Ninja | 1.11.1 (venv) | brak (Make) | Dockerfile |
-| clang-format | 18.1.8 (venv) | brak | Dockerfile nie instaluje |
-| clang-tidy | 18.1.8 (venv) | brak | Dockerfile nie instaluje |
+| clang-format | 19.1.7 (venv) | brak | Dockerfile nie instaluje |
+| clang-tidy | 19.1.0 (venv) | brak | Dockerfile nie instaluje |
 | cpplint | 2.0.2 (venv) | brak | Dockerfile nie instaluje |
 | GCC `-fanalyzer` | dostępny (GCC 13) | niedostępny (od GCC 10) | dokumentacja GCC |
 | Python | 3.12.3 | 3 (z Dockerfile) | Dockerfile (`python3-pip`) |
@@ -33,14 +33,21 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 |---|---|---|
 | clang-format | `.clang-format` | `BasedOnStyle: Google`, `Standard: c++14`, jawnie `PointerAlignment: Left` (bez zgadywania z pliku) |
 | cpplint | `CPPLINT.cfg` | `set noparent`, `linelength=80`, `extensions=h,cc`, `headers=h`, bez własnych filtrów |
-| clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/` |
+| clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/`; `ExcludeHeaderFilterRegex: '.*/gen/.*'` (wymaga clang-tidy >= 19) |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
 | GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer` + flagi z `compile_commands.json`, jednostki z `libs/`, `apps/` |
 | Sanitizery | `cmake/FcwSanitizers.cmake` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` |
 
 Zakres: `libs/`, `apps/`, `tests/`. Poza zakresem: kod generowany przez
-ara-gen (wzorzec `FCW_GENERATED_DIR_REGEX`, domyślnie katalogi `gen/`,
-`generated/`, `ara_gen/`, `ara-gen/`), nagłówki CAPI, GoogleTest.
+ara-gen (wzorzec `FCW_GENERATED_DIR_REGEX` = `/gen/`; ara-gen zapisuje do
+`${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}` według
+`.claude/skills/capi-integration/SKILL.md`, sekcja e, do potwierdzenia po
+pierwszym buildzie w kontenerze), nagłówki CAPI, GoogleTest.
+
+Wersja clang 19 (a nie 18 z Ubuntu 24.04): `ExcludeHeaderFilterRegex` jest
+dopiero od LLVM 19, a regex POSIX w `HeaderFilterRegex` nie potrafi wykluczyć
+`/gen/` (brak lookahead). Kod generowany leży w `build/.../apps/...`, więc bez
+wykluczenia pasowałby do filtra nagłówków.
 
 Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
 `lint` (= cpplint + clang-tidy), `analyze`.
@@ -96,8 +103,9 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
-- Katalog wyjściowy ara-gen: do ustalenia z Integratorem CAPI, potem dopasować
-  `FCW_GENERATED_DIR_REGEX` i `HeaderFilterRegex`.
+- Katalog wyjściowy ara-gen (`/gen/`): Integrator potwierdzi po pierwszym
+  buildzie w kontenerze. W trybie CAPI include'y `gen/<exe>/includes` są
+  zwykłym `-I` – do przestawienia na SYSTEM (plan w `cmake/FcwCapi.cmake`).
 - Tryb z CAPI: `toolchain.cmake` dodaje `-I${SYSROOT}/usr/include` jako
   zwykłe `-I`; trzeba to przestawić na `-isystem`, inaczej ostrzeżenia z
   nagłówków CAPI złamią `-Werror`.

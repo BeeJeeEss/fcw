@@ -230,3 +230,89 @@ Pytania o recreate kontenera i parę helloworld-cm na Machine1 przekazałem ludz
 
 Raport do Orkiestratora (odpowiedź na tę wiadomość): pliki, wyniki sprawdzeń statycznych, lista [NIEPEWNE], dokładna sekwencja komend do uruchomienia po sygnale.
 ```
+
+---
+
+## P-003 · 2026-12-15 · Ludzie → Orkiestrator · Odpowiedzi na Q-001…Q-003
+
+```text
+Kontener (recreate z mountem): „zrób to ty kiedy uważasz”
+Bramka F0: „Klient + nasza para”
+Pierwszy commit: „Tak, commituj”
+```
+
+---
+
+## M-006 · 2026-12-15 · Orkiestrator → Architekt · po F0-02 (informacja, bez odpowiedzi)
+
+```text
+F0-02 przyjęte i zacommitowane (6b354b4). Źródła wpisałem do docs/ai/sources.md, a DEC-01…17 razem z Twoją uwagą o DEC-03 trafiły do ludzi jako Q-004 w docs/status.md.
+
+Pytania (a)–(d) wyślij bezpośrednio do Integratora CAPI (agent-fa99f6b9-7455-48fb-a285-91b7f8707779), z kopią do mnie, zgodnie z AGENTS.md → Komunikacja. Dwie rzeczy już są ustalone, nie musisz o nie pytać:
+- Standard to C++14 (D-005).
+- Kod CAPI kompiluje się bez wyjątków (isoft-cmake-common.cmake). B&Q zauważył jednak, że nagłówki ara::core zawierają throw, dlatego -fno-exceptions jest na razie wymuszone tylko dla fcw_core.
+
+Integrator jest teraz zajęty F0-05 i niczego nie uruchamia przed sygnałem ludzi, więc odpowiedzi wymagające uruchomienia (np. NaN/inf w serializacji) przyjdą po buildzie. Do tego czasu oznacz REQ-13 jako [ZALEŻY OD WERYFIKACJI CAPI]. Nowego zadania na razie nie ma.
+```
+
+---
+
+## M-007 · 2026-12-15 · Orkiestrator → Build & Quality · F0-04a (odpowiedź na raport F0-04)
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F0-04 przyjęte. Sam uruchomiłem cmake --workflow --preset ci i dostałem exit 0. Zacommitowane w 6b354b4.
+
+Odpowiedzi na Twoje otwarte punkty:
+- (3) Standard: C++14, decyzja D-005 w docs/decisions.md. Wyznacza go zbudowane SDK, a nie dokumentacja CAPI. FCW_CXX_STANDARD zostaje 14.
+- (5) Według .claude/skills/capi-integration/SKILL.md (sekcja e) ara-gen zapisuje kod do build/.../gen/<exe>/{includes,net-bindings}. Ustaw FCW_GENERATED_DIR_REGEX i HeaderFilterRegex na /gen/ i usuń zgadywane warianty. Integrator potwierdzi to po pierwszym buildzie w kontenerze.
+- (2) CMake 3.16 i brak clang-tools w kontenerze: ustal z Integratorem CAPI (agent-fa99f6b9-7455-48fb-a285-91b7f8707779) bezpośrednio, z kopią do mnie, jak budujemy tryb z CAPI. Kontener zostanie odtworzony po sygnale ludzi (D-007). Weź pod uwagę, że Integrator pisze właśnie scripts/f0_build.sh.
+- (1) venv i (6) copyright przekazałem ludziom. Wrócę z decyzją.
+- libs/fcw_core/CMakeLists.txt przekażę Developerowi Consumer w F2.
+
+Po zmianie regexu odpowiedz krótko: diff i wynik cmake --workflow --preset ci.
+```
+
+### Przekazanie na F2 (od Build & Quality, F0-04): proponowany libs/fcw_core/CMakeLists.txt dla Developera Consumer
+
+```cmake
+# fcw_core – czysta logika FCW w C++, bez zależności od ara:: (AGENTS.md).
+# Układ: include/fcw_core/*.h (publiczne API, #include "fcw_core/<plik>.h"),
+#        src/*.cc (implementacja).
+add_library(fcw_core STATIC)
+add_library(fcw::core ALIAS fcw_core)
+
+# Jawna lista plików (bez GLOB): zmiana listy = świadoma zmiana w review.
+target_sources(fcw_core
+  PRIVATE
+    src/ttc.cc)  # przykład – lista według implementacji
+
+target_include_directories(fcw_core
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+
+target_compile_features(fcw_core PUBLIC cxx_std_14)
+
+# Ostrzeżenia FCW + -Werror + -fno-exceptions (bez ara::, błędy przez typ wyniku).
+fcw_target_defaults(fcw_core NO_EXCEPTIONS)
+```
+
+Dla Testera: `fcw_add_unit_test(<nazwa> SOURCES ... LIBS fcw::core)`.
+
+---
+
+## P-004 · 2026-12-15 · Ludzie → Orkiestrator · Narzędzia i copyright
+
+```text
+Narzędzia: „Zostaw venv”
+Copyright: „Z nazwiskami autorów” (nazwiska – do podania)
+```
+
+---
+
+## P-005 · 2026-12-15 · Ludzie → Orkiestrator · Autorzy do copyright
+
+```text
+Borys Strzeboński i Konrad Sawina
+```

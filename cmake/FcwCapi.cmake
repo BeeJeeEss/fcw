@@ -17,7 +17,10 @@
 #  1. Konfiguracja z -DCMAKE_TOOLCHAIN_FILE=<SDK>/toolchain.cmake w kontenerze.
 #  2. find_package() komponentów ara (nazwy celów według SKILL.md, nie zgadujemy).
 #  3. Zamiana -I${SYSROOT}/usr/include w CMAKE_CXX_FLAGS na -isystem.
-#  4. Kod z ara-gen: fcw_mark_generated_sources() + FCW_GENERATED_DIR_REGEX.
+#  4. Kod z ara-gen (${PROJECT_BINARY_DIR}/gen/<exe>): include'y biblioteki
+#     <exe>-build-helper-library są zwykłym -I (SKILL.md, sekcja c) –
+#     przestawić je na SYSTEM (INTERFACE_SYSTEM_INCLUDE_DIRECTORIES, jak dla
+#     GoogleTest), żeby -Werror i clang-tidy nie łapały kodu generowanego.
 #  5. Presety "capi-*" albo instrukcja bez presetów (CMake 3.16 nie obsługuje
 #     CMakePresets.json).
 include_guard(GLOBAL)

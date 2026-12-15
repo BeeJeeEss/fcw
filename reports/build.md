@@ -49,7 +49,7 @@ cmake --build build/manual
 | `FCW_SANITIZERS` | puste | `address;undefined` |
 | `FCW_GTEST_PROVIDER` | FETCH | `FETCH` (v1.14.0 + SHA256) albo `PACKAGE` |
 | `FCW_CXX_STANDARD` | 14 | Zgodnie z toolchainem CAPI |
-| `FCW_GENERATED_DIR_REGEX` | `(^\|/)(gen\|generated\|ara_gen\|ara-gen)/` | Kod ara-gen poza jakością |
+| `FCW_GENERATED_DIR_REGEX` | `/gen/` | Kod ara-gen poza jakością |
 
 ## Kontrakt dla podkatalogów
 
