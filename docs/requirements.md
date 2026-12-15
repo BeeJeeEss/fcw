@@ -1,0 +1,402 @@
+# Wymagania systemu FCW
+
+| Pole | Wartość |
+|---|---|
+| Status | **DRAFT v0.1** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
+| Właściciel | Architekt |
+| Data | 2026-12-15 |
+| Zlecenie | F0-02 |
+| Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
+
+## 1. Konwencje
+
+- **„System musi…”** = wymaganie obowiązkowe (odpowiednik *shall*).
+- Każde wymaganie ma: ID `REQ-xx`, tytuł, treść, uzasadnienie, sposób weryfikacji, źródło.
+- Sposoby weryfikacji: **unit** (test jednostkowy `fcw_core`, bez CAPI), **integration** (test na Machine1 z CAPI, Provider + Consumer), **review** (przegląd kodu/konfiguracji, także automatyczny: grep, clang-tidy), **analysis** (obliczenie lub pomiar z logów).
+- Każda liczba ma źródło albo oznaczenie **[PROPOZYCJA – decyzja ludzi]** z odsyłaczem do sekcji 4 (`DEC-xx`). Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
+- **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna.
+- Nazwy pól i typów są robocze. Ostateczne nazwy, typy i jednostki ustala kontrakt (ARXML w `model/`, format scenariuszy) w F1.
+
+### 1.1 Konwencja znaku prędkości względnej
+
+Za ISO 15623:2013, 3.16: `rel_speed_mps = v_TV − v_SV` (prędkość obiektu minus prędkość pojazdu własnego).
+**Wartość ujemna = zbliżanie się**, dodatnia = oddalanie. Patrz DEC-01.
+
+### 1.2 Stałe użyte w wymaganiach
+
+| Stała | Wartość robocza | Status |
+|---|---|---|
+| `kPreliminaryTtcS` | 4.0 s | [PROPOZYCJA – decyzja ludzi], DEC-03 |
+| `kCollisionTtcS` | 3.0 s | [PROPOZYCJA – decyzja ludzi], DEC-03 |
+| `kTtcHysteresisS` | 0.5 s | [PROPOZYCJA – decyzja ludzi], DEC-04 |
+| `kMinClosingSpeedMps` | 0.1 m/s | [PROPOZYCJA – decyzja ludzi], DEC-05; ISO 15623 5.3.2 wymaga ≤ 4.2 m/s |
+| `kMaxDistanceM` | 200 m | [PROPOZYCJA – decyzja ludzi], DEC-07 |
+| `kMaxRelSpeedMps` | 50 m/s | [PROPOZYCJA – decyzja ludzi], DEC-07; ISO 15623 5.3.2 wymaga ≥ 20 m/s |
+| `kMinQualityPct` | 50 % | [PROPOZYCJA – decyzja ludzi], DEC-08 |
+| `kMaxObjects` | 32 | [PROPOZYCJA – decyzja ludzi], DEC-09 |
+| `kCyclePeriodMs` | 50 ms (20 Hz) | [PROPOZYCJA – decyzja ludzi], DEC-10 |
+| `kDataTimeoutMs` | 150 ms (3 × cykl) | [PROPOZYCJA – decyzja ludzi], DEC-11 |
+| `kMaxLatencyMs` | 20 ms | [PROPOZYCJA – decyzja ludzi], DEC-12 |
+| `kShutdownTimeoutMs` | 1000 ms | [PROPOZYCJA – decyzja ludzi], DEC-15 |
+| `kLogRateLimitS` | 1 s | [PROPOZYCJA – decyzja ludzi], DEC-16 |
+
+## 2. Kontekst (skrót)
+
+```mermaid
+flowchart LR
+    S[(Plik scenariusza)] --> P[radar_provider]
+    P -- "ara::com: ObjectList (event)" --> C[fcw_consumer]
+    C --> L[[libs/fcw_core<br/>bez ara::]]
+    C -- "ara::com: DriverWarning" --> T[Odbiorca / test]
+    EM[ara::exec: emd] -. start/stop .-> P
+    EM -. start/stop .-> C
+```
+
+Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
+
+## 3. Wymagania
+
+### 3.1 Liczenie TTC
+
+#### REQ-01 – TTC przy zbliżaniu
+
+- **Treść:** Dla obiektu z `distance_m > 0` i `rel_speed_mps < −kMinClosingSpeedMps` system musi wyznaczyć `ttc_s = distance_m / (−rel_speed_mps)`, z błędem względnym ≤ 1e-9 względem tego wzoru (arytmetyka `double`; tolerancja [PROPOZYCJA – decyzja ludzi]).
+- **Uzasadnienie:** Definicja TTC przy stałej prędkości względnej; podstawa poziomów ostrzeżeń.
+- **Weryfikacja:** unit – tabela przypadków, np. 40 m / −10 m/s → 4.0 s; 30 m / −20 m/s → 1.5 s.
+- **Źródło:** ISO 15623:2013, 3.20 (`TTC = −x_c(t) / v_r(t)`); Euro NCAP AEB C2C Test Protocol v4.3, 2.1 (definicja TTC).
+
+#### REQ-02 – Brak TTC przy oddalaniu i zerowej prędkości względnej
+
+- **Treść:** Dla obiektu z `distance_m > 0` i `rel_speed_mps ≥ −kMinClosingSpeedMps` (oddalanie, zerowa lub pomijalnie mała prędkość zbliżania) system musi zwrócić wynik „brak TTC” (kolizja nieprzewidywana), a nie wartość liczbową, i nie może dzielić przez zero. Na potrzeby porównań z progami „brak TTC” jest traktowany jak TTC = +∞.
+- **Uzasadnienie:** Wzór z REQ-01 daje dla `rel_speed_mps → 0` dzielenie przez zero, a dla wartości dodatnich ujemny TTC bez sensu fizycznego.
+- **Weryfikacja:** unit – przypadki: `rel_speed_mps` = +5.0, 0.0, −0.05, −0.1 (granica: brak TTC), −0.1001 (TTC liczony).
+- **Źródło:** ISO 15623:2013, 3.16 (znak prędkości względnej), 5.3.2 (`Vrel_min` ≤ 4.2 m/s, więc próg musi być ≤ 4.2 m/s); `kMinClosingSpeedMps` [PROPOZYCJA – decyzja ludzi], DEC-05.
+
+#### REQ-03 – TTC przy odległości zero
+
+- **Treść:** Dla obiektu z `distance_m == 0` i `rel_speed_mps ≤ 0` system musi przyjąć `ttc_s = 0`. Dla `distance_m == 0` i `rel_speed_mps > 0` system musi zwrócić „brak TTC”.
+- **Uzasadnienie:** Zerowa odległość oznacza kontakt; wzór z REQ-01 przy `rel_speed_mps == 0` dałby 0/0.
+- **Weryfikacja:** unit – (0 m, −5 m/s) → 0 s; (0 m, 0 m/s) → 0 s; (0 m, +5 m/s) → brak TTC.
+- **Źródło:** Analiza wzoru ISO 15623:2013, 3.20; reguła [PROPOZYCJA – decyzja ludzi], DEC-06.
+
+### 3.2 Poziomy ostrzeżeń, progi i histereza
+
+#### REQ-04 – Zbiór poziomów ostrzeżenia
+
+- **Treść:** System musi wyznaczać dokładnie jeden z poziomów: `kNone` (brak ostrzeżenia), `kPreliminary` (ostrzeżenie wstępne), `kCollision` (ostrzeżenie kolizyjne), `kUnavailable` (funkcja niedostępna, stan degradacji). Porządek ważności: `kNone < kPreliminary < kCollision`; `kUnavailable` jest poza tym porządkiem.
+- **Uzasadnienie:** ISO 15623 rozróżnia ostrzeżenie wstępne i kolizyjne; `kUnavailable` informuje odbiorcę, że brak ostrzeżenia nie oznacza braku zagrożenia.
+- **Weryfikacja:** review – typ wyliczeniowy w `fcw_core` i w kontrakcie `DriverWarning` ma te 4 wartości.
+- **Źródło:** ISO 15623:2013, 3.1 (*collision warning*), 3.6 (*preliminary collision warning*); liczba poziomów i sposób kodowania `kUnavailable` [PROPOZYCJA – decyzja ludzi], DEC-02.
+
+#### REQ-05 – Progi wejścia na poziom (eskalacja)
+
+- **Treść:** Niech `t` = TTC najgroźniejszego obiektu (REQ-08), +∞ gdy brak. Poziom „surowy” to: `kCollision` gdy `t ≤ kCollisionTtcS`; inaczej `kPreliminary` gdy `t ≤ kPreliminaryTtcS`; inaczej `kNone`. Jeżeli poziom surowy jest wyższy lub równy poprzedniemu, system musi przyjąć go w tym samym cyklu przetwarzania (bez opóźnienia, także z pominięciem poziomu, np. `kNone → kCollision`).
+- **Uzasadnienie:** Ostrzeżenie o rosnącym zagrożeniu nie może czekać; histereza dotyczy tylko wygaszania.
+- **Weryfikacja:** unit – sekwencje TTC: 5.0 → 4.0 daje `kPreliminary` (granica włącznie), 5.0 → 3.0 daje `kCollision`, 5.0 → 2.0 daje `kCollision` w pierwszym kroku.
+- **Źródło:** Progi [PROPOZYCJA – decyzja ludzi], DEC-03 (wyprowadzenie z modelu kierowcy Euro NCAP AEB C2C Test Protocol v4.3, Annex A.3.2 i A.4).
+
+#### REQ-06 – Histereza przy wygaszaniu (deeskalacja)
+
+- **Treść:** Jeżeli poziom surowy (REQ-05) jest niższy niż poprzedni, system musi wyznaczyć poziom z progów przesuniętych o `kTtcHysteresisS`: `kCollision` gdy `t ≤ kCollisionTtcS + kTtcHysteresisS`; inaczej `kPreliminary` gdy `t ≤ kPreliminaryTtcS + kTtcHysteresisS`; inaczej `kNone`. Wynikiem jest mniejszy z: poziomu poprzedniego i poziomu z progów przesuniętych.
+- **Uzasadnienie:** Bez histerezy szum TTC wokół progu powoduje migotanie ostrzeżenia (fałszywe i uciążliwe alarmy, ISO 15623 5.1).
+- **Weryfikacja:** unit – przy progach 4.0/3.0 i histerezie 0.5: z `kCollision` przy TTC 3.4 → zostaje `kCollision`; TTC 3.6 → `kPreliminary`; z `kPreliminary` przy TTC 4.5 → zostaje (granica włącznie), 4.51 → `kNone`; „brak TTC” → `kNone` od razu.
+- **Źródło:** ISO 15623:2013, 5.1 (unikanie alarmów uciążliwych/fałszywych), 5.3.1.2 (histereza w przejściach stanów); `kTtcHysteresisS` [PROPOZYCJA – decyzja ludzi], DEC-04.
+
+#### REQ-07 – Stan początkowy logiki poziomów
+
+- **Treść:** Po starcie i po wyjściu ze stanu degradacji (REQ-15) system musi przyjąć jako poziom poprzedni `kNone`, tak że pierwszy wynik zależy wyłącznie od progów REQ-05.
+- **Uzasadnienie:** Jednoznaczne oczekiwane wyniki dla Testera i Data engineera.
+- **Weryfikacja:** unit – nowy obiekt logiki, TTC 3.4 → `kPreliminary` (nie `kCollision`).
+- **Źródło:** Analiza (deterministyczność testów).
+
+### 3.3 Wybór najgroźniejszego obiektu
+
+#### REQ-08 – Kryterium wyboru
+
+- **Treść:** Spośród obiektów poprawnych (REQ-10, REQ-11) z jednej listy system musi wybrać obiekt o najmniejszym TTC. Przy równym TTC wygrywa mniejsze `distance_m`, a przy dalszym remisie mniejsze `id`. Jeżeli żaden obiekt nie ma TTC, najgroźniejszego obiektu nie ma (`t` = +∞).
+- **Uzasadnienie:** Poziom ostrzeżenia ma odpowiadać najpilniejszemu zagrożeniu; reguła remisów daje wynik deterministyczny.
+- **Weryfikacja:** unit – lista {id 1: 50 m / −10 m/s (5.0 s), id 2: 20 m / −2 m/s (10.0 s), id 3: 30 m / −10 m/s (3.0 s)} → id 3; remis TTC → mniejsza odległość; remis pełny → mniejsze id.
+- **Źródło:** ISO 15623:2013, 3.19 (TV = najbliższy pojazd w torze jazdy); wybór „min TTC” zamiast „najbliższy” [PROPOZYCJA – decyzja ludzi], DEC-13.
+
+#### REQ-09 – Pusta lista i brak zagrożenia
+
+- **Treść:** Poprawna (REQ-12) lista bez obiektów albo lista, w której żaden obiekt nie ma TTC, musi dać `t` = +∞, czyli poziom wg REQ-05/REQ-06 (w praktyce `kNone` po wygaszeniu). Taka lista nie jest stanem degradacji.
+- **Uzasadnienie:** Brak obiektów przed pojazdem to normalna sytuacja drogowa.
+- **Weryfikacja:** unit – pusta lista → `kNone`; lista z samymi obiektami oddalającymi się → `kNone`.
+- **Źródło:** Analiza.
+
+### 3.4 Walidacja danych
+
+#### REQ-10 – Walidacja pól obiektu
+
+- **Treść:** System musi uznać obiekt za niepoprawny i pominąć go przy wyborze (REQ-08), jeżeli: `distance_m` lub `rel_speed_mps` jest NaN albo ±∞; `distance_m < 0`; `distance_m > kMaxDistanceM`; `|rel_speed_mps| > kMaxRelSpeedMps`. Funkcja walidacji w `fcw_core` musi zwracać rodzaj błędu (np. `kInvalidDistance`, `kInvalidRelSpeed`), a nie tylko wartość logiczną.
+- **Uzasadnienie:** Dane z czujnika mogą być uszkodzone; NaN w porównaniach daje fałsz i może ukryć zagrożenie.
+- **Weryfikacja:** unit – po jednym przypadku dla NaN, +∞, −∞ w każdym polu, `distance_m` = −0.01, 200.0 (poprawne), 200.01 (niepoprawne), `rel_speed_mps` = ±50.0 (poprawne), ±50.01 (niepoprawne).
+- **Źródło:** ISO 15623:2013, 5.3.2 (`Vrel_max` ≥ 20 m/s, więc `kMaxRelSpeedMps` musi być ≥ 20 m/s); zasięg `dmax` w ISO 15623 5.7 [BRAK DANYCH – treść poza podglądem normy]; wartości [PROPOZYCJA – decyzja ludzi], DEC-07.
+
+#### REQ-11 – Jakość obiektu
+
+- **Treść:** System musi pominąć obiekt, którego jakość jest poniżej `kMinQualityPct` albo spoza zakresu 0–100 %.
+- **Uzasadnienie:** Radar podaje pewność detekcji; obiekty niepewne powodują fałszywe alarmy.
+- **Weryfikacja:** unit – jakość 49 → pominięty, 50 → uwzględniony, 101 → pominięty jako niepoprawny.
+- **Źródło:** Wymaganie projektu (pole `quality` w ObjectList); reprezentacja i próg [PROPOZYCJA – decyzja ludzi], DEC-08.
+
+#### REQ-12 – Walidacja całej listy
+
+- **Treść:** System musi odrzucić całą listę (nie zmienia poziomu i nie zeruje licznika timeoutu z REQ-14), jeżeli: liczba obiektów > `kMaxObjects`; `timestamp_ns` nie jest większy niż w ostatniej przyjętej liście; lista zawiera ≥ 1 obiekt i wszystkie są niepoprawne (REQ-10, REQ-11).
+- **Uzasadnienie:** Dane przestarzałe lub w całości uszkodzone nie mogą udawać „braku zagrożenia” ani podtrzymywać ważności danych.
+- **Weryfikacja:** unit – lista 33 obiektów; powtórzony i cofnięty `timestamp_ns`; lista 2 obiektów z NaN → odrzucona. integration – scenariusz z samymi uszkodzonymi danymi dłużej niż `kDataTimeoutMs` kończy się `kUnavailable`.
+- **Źródło:** Analiza; `kMaxObjects` [PROPOZYCJA – decyzja ludzi], DEC-09; reguła „wszystkie niepoprawne = lista niepoprawna” [PROPOZYCJA – decyzja ludzi], DEC-08.
+
+#### REQ-13 – Provider nie filtruje danych
+
+- **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik, którego nie da się sparsować składniowo.
+- **Uzasadnienie:** Walidacja należy do Consumera (REQ-10–REQ-12); tylko tak da się ją przetestować przez `ara::com`.
+- **Weryfikacja:** integration – scenariusz z NaN w `distance_m`; log Consumera pokazuje odrzucenie obiektu wg REQ-10.
+- **Źródło:** Analiza (testowalność); **[NIEPEWNE]** czy serializacja SOME/IP w CAPI przenosi NaN/∞ bez zmian – do sprawdzenia przez Integratora w F0/F1.
+
+### 3.5 Timeout danych i stan degradacji
+
+#### REQ-14 – Wykrycie timeoutu
+
+- **Treść:** Jeżeli przez `kDataTimeoutMs` (zegar monotoniczny Consumera, `ara::core::SteadyClock`) nie przyjęto żadnej poprawnej listy (REQ-12), system musi przejść do stanu degradacji i opublikować `kUnavailable` najpóźniej po `kDataTimeoutMs + kCyclePeriodMs` od ostatniej przyjętej listy.
+- **Uzasadnienie:** Brak danych nie może być raportowany jako „brak zagrożenia”.
+- **Weryfikacja:** integration – zatrzymanie Providera (albo koniec scenariusza, REQ-27) i pomiar czasu do `kUnavailable` (≤ 200 ms przy wartościach roboczych). unit – logika timeoutu z wstrzykiwanym zegarem.
+- **Źródło:** ISO 15623:2013, 5.3.1.1 (przy błędzie systemu stan bez ostrzeżeń); `ara::core::SteadyClock` w CAPI (`core/src/core-types/include/ara/core/steady_clock.h`); wartości [PROPOZYCJA – decyzja ludzi], DEC-11.
+
+#### REQ-15 – Stan po starcie i wyjście z degradacji
+
+- **Treść:** Od startu Consumera do przyjęcia pierwszej poprawnej listy system musi publikować `kUnavailable`. Po przyjęciu poprawnej listy w stanie degradacji system musi wyjść z degradacji w tym samym cyklu i wyznaczyć poziom wg REQ-05–REQ-07.
+- **Uzasadnienie:** Jednoznaczne zachowanie przy starcie i po przerwie w danych.
+- **Weryfikacja:** integration – start Consumera bez Providera → `kUnavailable`; start Providera → poziom zgodny z danymi w ≤ `kMaxLatencyMs` od pierwszej listy. unit – przejście degradacja → normalna praca.
+- **Źródło:** Analiza; liczba list potrzebnych do wyjścia (1) [PROPOZYCJA – decyzja ludzi], DEC-11.
+
+### 3.6 Obsługa błędów
+
+#### REQ-16 – `ara::core::Result` w aplikacjach
+
+- **Treść:** W `radar_provider` i `fcw_consumer` każda własna funkcja, która może się nie udać, musi zwracać `ara::core::Result<T>` z kodem błędu z domeny błędów FCW (np. `FcwErrorDomain`). Każdy `Result` zwrócony przez API `ara::` (m.in. `ara::core::Initialize`, `ExecutionClient::ReportExecutionState`, `Subscribe`, `Allocate`, `Create`) musi być sprawdzony (`HasValue()`) przed użyciem `Value()`, a błąd zalogowany (REQ-25) z określoną reakcją.
+- **Uzasadnienie:** Wymóg projektu (AGENTS.md); przykład `helloworld-cm` wywołuje `.Value()` bez sprawdzenia, czego nie powielamy.
+- **Weryfikacja:** review – przegląd kodu i clang-tidy (`bugprone-unused-return-value` lub równoważna reguła, konfiguracja: Build & Quality); integration – test błędu (np. brak pliku scenariusza → wpis Error i kod wyjścia ≠ 0).
+- **Źródło:** AGENTS.md (Zasady); CAPI: `core/src/core-types/include/ara/core/result.h` (`HasValue`, `FromError`), `exec/.../execution_client.h:173` (`Result<void> ReportExecutionState(...)`), `core/src/core/include/ara/core/initialization.h:67` (`Result<void> Initialize()`).
+
+#### REQ-17 – Brak wyjątków w kodzie projektu
+
+- **Treść:** Kod projektu (`apps/`, `libs/`) nie może zawierać `throw`, `try`, `catch` ani wywołań API, które zgłaszają wyjątek przy błędzie (np. `ValueOrThrow`).
+- **Uzasadnienie:** Wymóg projektu; przewidywalny przepływ sterowania.
+- **Weryfikacja:** review – automatyczne wyszukiwanie wzorców w celu `lint` (Build & Quality). **[NIEPEWNE]** czy CAPI pozwala budować aplikacje z `-fno-exceptions`; dlatego wymaganie dotyczy kodu, nie flag kompilatora.
+- **Źródło:** AGENTS.md (Zasady: „Bez wyjątków”).
+
+#### REQ-18 – Niezależność `fcw_core` od `ara::`
+
+- **Treść:** `libs/fcw_core` nie może dołączać nagłówków `ara/` ani linkować bibliotek CAPI. Błędy zwraca własnym typem (kod błędu + wartość). Consumer mapuje te kody 1:1 na kody domeny błędów FCW (REQ-16).
+- **Uzasadnienie:** Logikę FCW da się wtedy budować i testować bez CAPI (szybkie testy jednostkowe, przenośność).
+- **Weryfikacja:** review – brak `#include <ara/` w `libs/fcw_core`; build „bez CAPI” (komenda z AGENTS.md) przechodzi wraz z testami jednostkowymi.
+- **Źródło:** AGENTS.md (Projekt, Zasady); typ błędu `fcw_core` [PROPOZYCJA – decyzja ludzi], DEC-14.
+
+### 3.7 Cykl i opóźnienie
+
+#### REQ-19 – Okres publikacji ObjectList
+
+- **Treść:** Provider musi publikować ObjectList z okresem `kCyclePeriodMs`; odchyłka pojedynczego okresu na Machine1 ≤ 10 ms w ≥ 99 % cykli w teście 60 s.
+- **Uzasadnienie:** Stały rytm danych jest podstawą timeoutu (REQ-14) i odtwarzalności scenariuszy.
+- **Weryfikacja:** analysis – różnice `timestamp_ns` kolejnych list z logu testu integracyjnego.
+- **Źródło:** `kCyclePeriodMs`, tolerancja 10 ms, odsetek 99 % i czas testu 60 s [PROPOZYCJA – decyzja ludzi], DEC-10.
+
+#### REQ-20 – Opóźnienie przetwarzania
+
+- **Treść:** Consumer musi opublikować DriverWarning wyznaczony z danej ObjectList najpóźniej `kMaxLatencyMs` po wysłaniu tej listy przez Providera (`timestamp_ns`), w ≥ 99 % cykli w teście 60 s na Machine1.
+- **Uzasadnienie:** Opóźnienie zjada czas reakcji kierowcy; przy 20 ms i zbliżaniu 22 m/s (80 km/h) to ok. 0.44 m drogi.
+- **Weryfikacja:** analysis/integration – różnica czasu wysłania DriverWarning i `source_timestamp_ns` (DEC-12) albo znaczników z logów obu aplikacji (ten sam zegar monotoniczny na Machine1).
+- **Źródło:** `kMaxLatencyMs`, odsetek 99 % i czas testu 60 s [PROPOZYCJA – decyzja ludzi], DEC-12.
+
+#### REQ-21 – Publikacja DriverWarning w każdym cyklu
+
+- **Treść:** Consumer musi publikować DriverWarning po przetworzeniu każdej ObjectList, a w stanie degradacji co `kCyclePeriodMs` (także gdy poziom się nie zmienił).
+- **Uzasadnienie:** Odbiorca może wykryć awarię Consumera po braku publikacji; nowy subskrybent szybko dostaje aktualny stan.
+- **Weryfikacja:** integration – testowy subskrybent liczy publikacje: w 10 s pracy normalnej ≥ 190 (przy 20 Hz), w 10 s degradacji ≥ 190.
+- **Źródło:** Analiza; event vs field [PROPOZYCJA – decyzja ludzi], DEC-12.
+
+### 3.8 Platforma: `ara::com`, `ara::exec`, `ara::log`
+
+#### REQ-22 – Usługa ObjectList (`ara::com`)
+
+- **Treść:** Provider musi oferować usługę ObjectList przez `ara::com` (Skeleton, `OfferService()`) z eventem zawierającym listę obiektów (`id`, `distance_m`, `rel_speed_mps`, `quality`) i `timestamp_ns`. Interfejs jest zdefiniowany w ARXML w `model/`, a kod Proxy/Skeleton generuje `ara-gen`.
+- **Uzasadnienie:** Wymóg projektu; ten sam wzorzec co `samples/helloworld-cm` (event `testEvent`, `OfferService`).
+- **Weryfikacja:** integration – testowy Proxy odbiera eventy; review – kod wygenerowany nie jest edytowany ręcznie.
+- **Źródło:** CAPI `docs/software_architecture.rst` (ara::com, *Communication flow* 1–4); `samples/helloworld-cm/server/src/main.cpp`; nazwy i typy pól – kontrakt F1.
+
+#### REQ-23 – Wykrywanie usługi i subskrypcja w Consumerze
+
+- **Treść:** Consumer musi wyszukiwać ObjectList asynchronicznie (`StartFindService`), subskrybować event (`Subscribe`) i działać poprawnie niezależnie od kolejności startu aplikacji. W czasie oczekiwania na usługę musi publikować `kUnavailable` (REQ-15) i reagować na SIGTERM (REQ-26), czyli nie może blokować się bezterminowo (np. na `future.get()` jak w `helloworld-cm`).
+- **Uzasadnienie:** Kolejność startu przez `ara::exec` nie musi być gwarantowana; zawieszony proces nie da się poprawnie zatrzymać.
+- **Weryfikacja:** integration – dwa przebiegi: Consumer przed Providerem i odwrotnie; w obu poziom zgodny ze scenariuszem; SIGTERM w czasie oczekiwania → zakończenie w ≤ `kShutdownTimeoutMs`.
+- **Źródło:** CAPI `docs/software_architecture.rst` (`StartFindService`, `Subscribe`); `com/com/src/com/include/ara/com/internal/proxy/event.h` (`Subscribe`, `SetReceiveHandler`, `GetNewSamples`); `samples/helloworld-cm/client/src/main.cpp`.
+
+#### REQ-24 – Usługa DriverWarning (`ara::com`)
+
+- **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`.
+- **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
+- **Weryfikacja:** integration – testowy subskrybent odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza.
+- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12.
+
+#### REQ-25 – Logowanie (`ara::log`)
+
+- **Treść:** Obie aplikacje muszą logować wyłącznie przez `ara::log` (logger z `CreateLogger(ctx_id, opis, poziom)`, osobny 4-znakowy identyfikator kontekstu na aplikację), bez `std::cout`/`printf`. Minimalny zestaw wpisów:
+  - Info: start i stop aplikacji, zgłoszenie `kRunning`, znalezienie usługi, każda **zmiana** poziomu ostrzeżenia (stary i nowy poziom, TTC, `id` obiektu);
+  - Warn: wejście w degradację i wyjście z niej, odrzucenie obiektu lub listy (rodzaj błędu), najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS`;
+  - Error: każdy błąd z `ara::core::Result`, który zmienia przebieg programu.
+  W pracy normalnej bez zmian poziomu aplikacja nie może logować na poziomie Info lub wyższym w każdym cyklu.
+- **Uzasadnienie:** Logi są głównym dowodem w testach integracyjnych i audycie; ograniczenie częstości chroni przed zalaniem logu.
+- **Weryfikacja:** integration – wpisy po scenariuszu z jedną eskalacją i jednym timeoutem; review – brak `std::cout`/`printf` w `apps/`.
+- **Źródło:** CAPI `log/src/log_lib/include/ara/log/logger_api.h:88` (`CreateLogger(cid, des, level)`), `log/src/log_lib/include/ara/log/common.h:69` (`LogLevel`); `kLogRateLimitS` [PROPOZYCJA – decyzja ludzi], DEC-16.
+
+#### REQ-26 – Cykl życia procesu (`ara::exec`)
+
+- **Treść:** Każda aplikacja musi: wywołać `ara::core::Initialize()` i przy błędzie zakończyć się kodem `EXIT_FAILURE`; po udanej inicjalizacji i `OfferService()` (Provider, oraz DriverWarning w Consumerze) zgłosić `ExecutionState::kRunning` przez `ara::exec::ExecutionClient`; po SIGTERM przestać oferować usługi, wywołać `ara::core::Deinitialize()` i zakończyć się kodem `EXIT_SUCCESS` w ≤ `kShutdownTimeoutMs`. Obie aplikacje są uruchamiane przez Execution Manager (`emd`) na podstawie manifestów w `config/`.
+- **Uzasadnienie:** Wymóg projektu; wzorzec z `samples/helloworld-cm`.
+- **Weryfikacja:** integration – start przez skrypt Integratora, w logu `kRunning`; wysłanie SIGTERM i pomiar czasu do zakończenia procesu oraz kodu wyjścia.
+- **Źródło:** CAPI `docs/software_architecture.rst` (ara::exec: `ExecutionClient`, `ReportExecutionState(kRunning/kTerminating)`); `exec/execution-manager/src/execution-client/include/ara/exec/execution_client.h:65-86` (`kRunning`, `kTerminating`); `samples/helloworld-cm/*/src/main.cpp` (obsługa SIGTERM). **[NIEPEWNE]** czy w CAPI aplikacja ma też zgłaszać `kTerminating` – do potwierdzenia przez Integratora; `kShutdownTimeoutMs` [PROPOZYCJA – decyzja ludzi], DEC-15.
+
+### 3.9 Provider – odtwarzanie scenariusza
+
+#### REQ-27 – Odtwarzanie i koniec scenariusza
+
+- **Treść:** Provider musi odtwarzać ramki pliku scenariusza w kolejności, po jednej ObjectList na cykl `kCyclePeriodMs`, wypełniając `timestamp_ns` czasem wysłania z `ara::core::SteadyClock`. Po ostatniej ramce musi przestać publikować ObjectList, nadal oferować usługę i zalogować Info „koniec scenariusza”. Plik, którego nie da się otworzyć lub sparsować, musi skończyć się wpisem Error i kodem wyjścia `EXIT_FAILURE`.
+- **Uzasadnienie:** Deterministyczne odtwarzanie dla testów; zatrzymanie publikacji po końcu scenariusza pozwala testować timeout (REQ-14) bez zabijania procesu.
+- **Weryfikacja:** integration – scenariusz N ramek → dokładnie N list u testowego subskrybenta, potem `kUnavailable` u Consumera; plik uszkodzony → kod wyjścia ≠ 0.
+- **Źródło:** Wymaganie projektu (Provider emuluje radar z pliku); format pliku – kontrakt F1; zachowanie na końcu [PROPOZYCJA – decyzja ludzi], DEC-17; znaczenie `timestamp_ns` [PROPOZYCJA – decyzja ludzi], DEC-09.
+
+### 3.10 Podsumowanie
+
+| Obszar | Wymagania | Liczba |
+|---|---|---|
+| Liczenie TTC | REQ-01 – REQ-03 | 3 |
+| Poziomy, progi, histereza | REQ-04 – REQ-07 | 4 |
+| Wybór najgroźniejszego obiektu | REQ-08 – REQ-09 | 2 |
+| Walidacja danych | REQ-10 – REQ-13 | 4 |
+| Timeout i degradacja | REQ-14 – REQ-15 | 2 |
+| Obsługa błędów | REQ-16 – REQ-18 | 3 |
+| Cykl i opóźnienie | REQ-19 – REQ-21 | 3 |
+| `ara::com` | REQ-22 – REQ-24 | 3 |
+| `ara::log` | REQ-25 | 1 |
+| `ara::exec` | REQ-26 | 1 |
+| Provider (scenariusz) | REQ-27 | 1 |
+| **Razem** | | **27** |
+
+Wstępny przydział do komponentów i rodzaj testu (pełna macierz REQ → komponent → test: `docs/architecture.md`, F1):
+
+| REQ | Komponent | Weryfikacja |
+|---|---|---|
+| 01–11 | `fcw_core` | unit |
+| 12 | `fcw_core` | unit + integration |
+| 13 | `radar_provider` | integration |
+| 14–15 | `fcw_core` (logika) + `fcw_consumer` (zegar, publikacja) | unit + integration |
+| 16–17 | `radar_provider`, `fcw_consumer` | review + integration |
+| 18 | `fcw_core` | review + build |
+| 19 | `radar_provider` | analysis |
+| 20–21 | `fcw_consumer` | analysis + integration |
+| 22, 27 | `radar_provider` | integration |
+| 23–24 | `fcw_consumer` | integration |
+| 25–26 | `radar_provider`, `fcw_consumer` | integration + review |
+
+## 4. Decyzje do zatwierdzenia przez ludzi
+
+Każda decyzja: alternatywy, rekomendacja Architekta. Po zatwierdzeniu Orkiestrator wpisuje ją do `docs/decisions.md`.
+
+### Wyprowadzenie progów TTC (podstawa DEC-03)
+
+Ani podgląd ISO 15623:2013 (rozdziały 1–5.4, bez 5.5 „Warning elements requirements”), ani Euro NCAP v4.3 nie podają gotowego progu TTC dla ostrzeżenia. Euro NCAP podaje natomiast model kierowcy w teście FCW: zwolnienie gazu w `T_FCW + 1 s`, hamowanie od `T_FCW + 1.2 s` (Annex A.4) ze średnim opóźnieniem ok. 4 m/s² (Annex A.3.2). Ostrzeżenie pozwala uniknąć zderzenia z obiektem stojącym, gdy:
+
+`TTC_warn ≥ T_r + v_r / (2·a)`, gdzie `T_r = 1.2 s`, `a = 4 m/s²`, `v_r` = prędkość zbliżania.
+
+```chart
+type: bar
+title: Minimalne TTC ostrzeżenia, model kierowcy Euro NCAP (T_r 1.2 s, a 4 m/s²) [ANALIZA]
+unit: s
+v_r,TTC_min
+30 km/h,2.24
+50 km/h,2.94
+55 km/h,3.11
+80 km/h,3.98
+```
+
+Uproszczenie: pomija narastanie siły hamowania (ok. 0.2 s wg A.4), więc rzeczywiste minimum jest nieco wyższe. Euro NCAP Assessment Protocol SA Collision Avoidance v10.4.1, 3.3.6 przyznaje punkt za dodatkowe ostrzeżenie dopiero przy TTC > 1.2 s – ostrzeżenie później jest uznawane za zbyt późne.
+
+### Lista decyzji
+
+| ID | Temat | Alternatywy | Rekomendacja | Uzasadnienie |
+|---|---|---|---|---|
+| DEC-01 | Znak `rel_speed_mps` | (a) `v_TV − v_SV`, ujemny = zbliżanie (ISO 15623 3.16); (b) prędkość zbliżania, dodatnia = zbliżanie | **(a)** | Zgodność z normą i z danymi typu Open ACC (prędkości pojazdów) |
+| DEC-02 | Liczba poziomów i kodowanie niedostępności | (a) 3 poziomy + `kUnavailable` w tym samym enumie; (b) 3 poziomy + osobne pole `status`; (c) 2 poziomy (tylko kolizyjne) + `kUnavailable` | **(a)** | ISO 15623 zna 2 rodzaje ostrzeżeń (3.1, 3.6); jedno pole = prostszy kontrakt |
+| DEC-03 | Progi TTC `kPreliminaryTtcS` / `kCollisionTtcS` | (a) stałe 4.0 / 3.0 s; (b) stałe 3.0 / 2.0 s; (c) zależne od prędkości: `kCollision` gdy `TTC ≤ 1.2 + v_r/8`, `kPreliminary` gdy `TTC ≤ 2.2 + v_r/8` | **(a)** | (a) pokrywa wg analizy unikanie do ok. 50 km/h ostrzeżeniem kolizyjnym i do 80 km/h wstępnym, łatwe testy; (b) mniej fałszywych alarmów, ale ostrzeżenie kolizyjne wystarcza tylko do ok. 23 km/h; (c) najlepsze fizycznie, ale trudniejsze do testów i wyjaśnienia |
+| DEC-04 | Histereza `kTtcHysteresisS` | (a) 0.2 s; (b) 0.5 s; (c) 0.5 s + minimalny czas trwania poziomu 1 s | **(b)** | (a) może migotać przy szumie danych rzeczywistych; (c) dodaje drugi licznik czasu i więcej przypadków testowych |
+| DEC-05 | `kMinClosingSpeedMps` | (a) 0 m/s (dokładnie); (b) 0.1 m/s; (c) 0.5 m/s | **(b)** | Chroni przed dzieleniem przez prawie zero i TTC rzędu tysięcy sekund; mieści się w limicie ISO (≤ 4.2 m/s) |
+| DEC-06 | Odległość 0 | (a) `ttc_s = 0` gdy `rel_speed_mps ≤ 0`, brak TTC gdy > 0; (b) zawsze `ttc_s = 0`; (c) odległość 0 = obiekt niepoprawny | **(a)** | Kontakt i zbliżanie = najwyższe zagrożenie; oddalanie po kontakcie nie jest kolizją z przodu |
+| DEC-07 | Zakresy walidacji | `kMaxDistanceM`: 150 / **200** / 250 m; `kMaxRelSpeedMps`: 20 (min. ISO) / **50** / 100 m/s | **200 m, 50 m/s** | 200 m obejmuje odległość dla TTC 4 s przy 180 km/h; 50 m/s = 180 km/h zbliżania, powyżej ISO minimum 20 m/s. Zasięg `dmax` z ISO 15623 5.7 [BRAK DANYCH] |
+| DEC-08 | Pole `quality` i reguła listy | (a) `quality_pct` 0–100, próg 50; (b) enum `kInvalid/kLow/kHigh`, odrzucamy `kInvalid`; (c) bool `is_valid` | **(a)** | Liczba pozwala Data engineerowi testować próg; reguła „lista z samymi niepoprawnymi obiektami = niepoprawna” jak w REQ-12 |
+| DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach |
+| DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] |
+| DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy |
+| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (`Update`) z `level` | **(a)** | Event jest sprawdzony w `helloworld-cm`; field istnieje w nagłówkach CAPI, ale nie mamy przykładu [NIEPEWNE]; `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / **20** / 50 ms |
+| DEC-13 | Kryterium najgroźniejszego obiektu | (a) min TTC; (b) najbliższy obiekt (ISO 15623 3.19); (c) max wymagane opóźnienie `A_req` (ISO 15623 3.17) | **(a)** | Spójne z progami TTC; (b) pomija szybko zbliżający się dalszy obiekt; (c) wymaga przyspieszeń, których nie mamy |
+| DEC-14 | Typ błędu w `fcw_core` | (a) własny `Expected<T, FcwError>`-podobny typ; (b) kod błędu + parametr wyjściowy; (c) `std::optional` + osobny kod | **(a)** | Ten sam styl co `ara::core::Result`, prosta konwersja w Consumerze |
+| DEC-15 | `kShutdownTimeoutMs` | 500 / **1000** / 3000 ms | **1000 ms** | Pętla `helloworld-cm` śpi 1000 ms; nasza pętla cyklu 50 ms mieści się z zapasem |
+| DEC-16 | `kLogRateLimitS` | brak limitu / **1 s** / 5 s | **1 s** | Przy 20 Hz bez limitu uszkodzony scenariusz daje 20 wpisów/s |
+| DEC-17 | Koniec scenariusza w Providerze | (a) stop publikacji, usługa nadal oferowana; (b) zapętlenie; (c) zakończenie procesu | **(a)** | Daje test timeoutu bez zabijania procesu; (c) myli koniec scenariusza z awarią w `ara::exec` |
+
+## 5. Poza zakresem
+
+- Hamowanie automatyczne (AEB), hamowanie ostrzegawcze (ISO 15623 3.22) i jakiekolwiek sterowanie pojazdem.
+- HMI: dźwięk, obraz, haptyka. System publikuje tylko poziom ostrzeżenia.
+- Prędkość pojazdu własnego, bieg i stany Off/StandBy z ISO 15623 5.3 (zakres `Vmin`–`Vmax`). Nie mamy tych danych w ObjectList; stan „Active” odpowiada pracy normalnej, a stan błędu – degradacji (REQ-14).
+- Wyznaczanie toru jazdy, przesunięcia bocznego, zakrętów (ISO 15623 5.8, Annex B), obiektów wjeżdżających z boku. Zakładamy, że każdy obiekt z listy jest w torze jazdy.
+- Śledzenie obiektów, fuzja czujników, filtracja szumu w `fcw_core`, ETTC z przyspieszeniami (ISO 15623 3.21).
+- Unikalność `id` obiektów – `id` służy tylko do logów i rozstrzygania remisów.
+- Dwie maszyny (`capi_demo`), E2E, SecOC, bezpieczeństwo, ISO 26262 (ASIL).
+- Moduły opcjonalne `ara::per`, `ara::phm`, `ara::sm`, CARLA – decyzja ludzi (AGENTS.md).
+- Wydajność na docelowym sprzęcie samochodowym; wymagania czasowe dotyczą tylko Machine1.
+
+## 6. Słownik
+
+| Termin | Znaczenie |
+|---|---|
+| FCW | *Forward Collision Warning* – ostrzeganie przed kolizją z przodu |
+| FVCWS | *Forward Vehicle Collision Warning System* – nazwa systemu FCW w ISO 15623 |
+| SV / TV | *Subject Vehicle* (pojazd własny) / *Target Vehicle* (obiekt przed nim) |
+| TTC | *Time To Collision* – czas do zderzenia przy stałej prędkości względnej, `distance_m / (−rel_speed_mps)` |
+| `rel_speed_mps` | Prędkość względna `v_TV − v_SV` w m/s; ujemna = zbliżanie |
+| Ostrzeżenie wstępne | `kPreliminary` – wczesny etap potencjalnie groźnej sytuacji (ISO 15623 3.6) |
+| Ostrzeżenie kolizyjne | `kCollision` – potrzebne pilne działanie kierowcy (ISO 15623 3.1) |
+| Histereza | Różnica progu włączenia i wyłączenia poziomu, chroni przed migotaniem |
+| Najgroźniejszy obiekt | Poprawny obiekt o najmniejszym TTC (REQ-08) |
+| Degradacja | Stan, w którym system nie ma aktualnych danych i publikuje `kUnavailable` |
+| Timeout danych | Przekroczenie `kDataTimeoutMs` bez poprawnej ObjectList |
+| ObjectList | Usługa `ara::com` Providera: lista obiektów z radaru |
+| DriverWarning | Usługa `ara::com` Consumera: poziom ostrzeżenia |
+| Provider / Consumer | `radar_provider` (emulacja radaru) / `fcw_consumer` (logika FCW przez `fcw_core`) |
+| Skeleton / Proxy | Strona oferująca / korzystająca z usługi `ara::com` (kod z `ara-gen`) |
+| Event / Field | Rodzaje elementów usługi `ara::com`: zdarzenie / wartość z powiadomieniem |
+| `ara::core::Result` | Typ wyniku z wartością albo kodem błędu (`ErrorCode`), zamiast wyjątków |
+| EM, `emd` | Execution Manager – proces CAPI uruchamiający i zatrzymujący aplikacje |
+| `ExecutionState` | Stan zgłaszany przez aplikację do EM (`kRunning`, `kTerminating`) |
+| DLT | *Diagnostic Log and Trace* – protokół logów `ara::log` |
+| Cykl | Okres publikacji ObjectList (`kCyclePeriodMs`) |
+| Machine1 | Jedyna maszyna wykonawcza projektu |
+
+## 7. Źródła
+
+| Źródło | Wersja | Licencja | Użyte fragmenty |
+|---|---|---|---|
+| ISO 15623:2013 *Intelligent transport systems — Forward vehicle collision warning systems — Performance requirements and test procedures* | 2nd ed., 2013-07-15 | © ISO, wszystkie prawa zastrzeżone; czytany bezpłatny podgląd (standards.iteh.ai, sis.se), str. 1–6 | 1 (zakres, R > 125 m), 3.1, 3.6, 3.16, 3.17, 3.19, 3.20, 3.21, 5.1, 5.3, 5.3.2. **[BRAK DANYCH]** 5.4.2+, 5.5 (kryteria czasu ostrzeżeń), 5.7 (zasięg detekcji) – płatna część normy |
+| Euro NCAP *Test Protocol – AEB Car-to-Car systems* | v4.3, grudzień 2023 (aktualna: v4.3.1) | © Euro NCAP; dozwolone udostępnianie niekomercyjne/edukacyjne z informacją o prawach | 2.1 (TTC, T_FCW), 4.1 (≥ 100 Hz, T0 = TTC 4 s), 8.2.2 (CCRs FCW 55–80 km/h, CCRb 50 km/h, −2/−6 m/s², 12/40 m), Annex A.3.2, A.4 (model kierowcy) |
+| Euro NCAP *Assessment Protocol – Safety Assist, Collision Avoidance* | v10.4.1, luty 2024 | jw. | 3.3.6 (dodatkowe ostrzeżenie FCW przy TTC > 1.2 s) |
+| CAPI 1.0 (AUTOSAR Adaptive R20-11) | lokalny klon `~/merit/capi` | zob. `~/merit/capi/LICENSE`, `LICENSES/` | `docs/software_architecture.rst`; `samples/helloworld-cm`; nagłówki `ara/core/result.h`, `steady_clock.h`, `initialization.h`, `ara/exec/execution_client.h`, `ara/log/logger_api.h`, `common.h`, `ara/com/internal/{proxy,skeleton}/{event,field}.h` |
+
+Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępny do odczytu, wartości nie zweryfikowane.
+
+## 8. Historia zmian
+
+| Wersja | Data | Zmiana |
+|---|---|---|
+| 0.1 | 2026-12-15 | Pierwszy szkic (F0-02) |

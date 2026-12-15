@@ -1,0 +1,12 @@
+# Źródła
+
+Prowadzi: Orkiestrator. Agenci przekazują źródła (nazwa, wersja, licencja, cytowanie, do czego użyte).
+
+| Źródło | Wersja | Licencja | Cytowanie / link | Do czego | Zgłosił |
+|---|---|---|---|---|---|
+| CAPI 1.0 (AUTOSAR Adaptive R20-11) | lokalny klon `~/merit/capi` | zob. `~/merit/capi/LICENSE`, `LICENSES/` | – | Platforma, `ara::com`, `ara::exec`, `ara::log`, `ara-gen` | Orkiestrator |
+| Google C++ Style Guide | bieżąca | CC-BY 3.0 | https://google.github.io/styleguide/cppguide.html | Styl kodu | Orkiestrator |
+| ISO 15623:2013 Intelligent transport systems – Forward vehicle collision warning systems | 2nd ed., 2013-07-15 | © ISO, wszelkie prawa zastrzeżone; użyty tylko bezpłatny podgląd str. 1–6 | https://standards.iteh.ai/catalog/standards/iso/93fb1fb3-da93-4d38-82c4-a9a36d3f238a/iso-15623-2013 | Definicje (3.1, 3.6, 3.16, 3.17, 3.19, 3.20 TTC), 5.1, 5.3, 5.3.2 (Vrel_min ≤ 4.2 m/s, Vrel_max ≥ 20 m/s). Pkt 5.5 i 5.7 niedostępne – [BRAK DANYCH] | Architekt (F0-02) |
+| Euro NCAP Test Protocol – AEB Car-to-Car systems | v4.3, XII 2023 (aktualna v4.3.1) | © Euro NCAP, użycie niekomercyjne/edukacyjne z informacją o prawach | https://cdn.euroncap.com/cars/assets/euro_ncap_aeb_c2c_test_protocol_v43_1e6ed06def.pdf | 2.1 (TTC, T_FCW), 4.1, 8.2.2, Annex A.3.2, A.4 (model kierowcy) → wyprowadzenie progów DEC-03 | Architekt (F0-02) |
+| Euro NCAP Assessment Protocol – SA Collision Avoidance | v10.4.1, II 2024 | jw. | https://cdn.euroncap.com/cars/assets/euro_ncap_assessment_protocol_sa_collision_avoidance_v1041_fafe1dd418.pdf | 3.3.6 (ostrzeżenie FCW liczone przy TTC > 1.2 s) | Architekt (F0-02) |
+| Open ACC (JRC) | do ustalenia (F0-03) | do ustalenia (F0-03) | doi:10.2905/JRC.KMH3D00 | Dane jazdy za liderem, testy negatywne | Data engineer (w toku) |

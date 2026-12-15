@@ -1,0 +1,116 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "host-base",
+      "hidden": true,
+      "description": "Tryb bez CAPI na hoście: fcw_core + testy jednostkowe",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "FCW_WITH_CAPI": "OFF",
+        "FCW_BUILD_TESTS": "ON",
+        "FCW_WERROR": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (bez CAPI)",
+      "inherits": "host-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (bez CAPI)",
+      "inherits": "host-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "sanitizers",
+      "displayName": "ASan + UBSan (bez CAPI)",
+      "inherits": "host-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FCW_SANITIZERS": "address;undefined"
+      }
+    },
+    {
+      "name": "ci",
+      "displayName": "CI (bez CAPI): RelWithDebInfo, -Werror, jakość",
+      "inherits": "host-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "sanitizers", "configurePreset": "sanitizers" },
+    { "name": "ci", "configurePreset": "ci" },
+    {
+      "name": "ci-quality",
+      "displayName": "CI: format-check, lint, analyze",
+      "configurePreset": "ci",
+      "jobs": 1,
+      "targets": ["format-check", "lint", "analyze"]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "test-base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "default" }
+    },
+    { "name": "debug", "inherits": "test-base", "configurePreset": "debug" },
+    { "name": "release", "inherits": "test-base", "configurePreset": "release" },
+    {
+      "name": "sanitizers",
+      "inherits": "test-base",
+      "configurePreset": "sanitizers",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:strict_string_checks=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
+    },
+    { "name": "ci", "inherits": "test-base", "configurePreset": "ci" }
+  ],
+  "workflowPresets": [
+    {
+      "name": "debug",
+      "displayName": "Szybka pętla: configure + build + ctest",
+      "steps": [
+        { "type": "configure", "name": "debug" },
+        { "type": "build", "name": "debug" },
+        { "type": "test", "name": "debug" }
+      ]
+    },
+    {
+      "name": "release",
+      "steps": [
+        { "type": "configure", "name": "release" },
+        { "type": "build", "name": "release" },
+        { "type": "test", "name": "release" }
+      ]
+    },
+    {
+      "name": "sanitizers",
+      "steps": [
+        { "type": "configure", "name": "sanitizers" },
+        { "type": "build", "name": "sanitizers" },
+        { "type": "test", "name": "sanitizers" }
+      ]
+    },
+    {
+      "name": "ci",
+      "displayName": "CI: build + ctest + format-check + lint + analyze",
+      "steps": [
+        { "type": "configure", "name": "ci" },
+        { "type": "build", "name": "ci" },
+        { "type": "test", "name": "ci" },
+        { "type": "build", "name": "ci-quality" }
+      ]
+    }
+  ]
+}

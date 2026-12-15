@@ -1,0 +1,11 @@
+# Wersje narzędzi hosta dla trybu bez CAPI (F0-04). Instalacja w venv
+# użytkownika, bez pakietów systemowych:
+#   python3 -m venv --without-pip ~/OpenBot/Shared/fcw_tools/venv
+#   (bootstrap pip z koła pip: python -I pip-*.whl/pip install pip-*.whl)
+#   ~/OpenBot/Shared/fcw_tools/venv/bin/pip install -r cmake/quality-tools-requirements.txt
+#   export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH
+cmake==3.28.4
+ninja==1.11.1.4
+clang-format==18.1.8
+clang-tidy==18.1.8
+cpplint==2.0.2

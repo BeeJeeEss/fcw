@@ -1,0 +1,14 @@
+# FCW – formatowanie kodu C++ (właściciel: Build & Quality).
+# Baza: Google C++ Style Guide (AGENTS.md). Odstępstwa od samego BasedOnStyle
+# są tylko doprecyzowaniem, nie zmianą stylu.
+---
+Language: Cpp
+BasedOnStyle: Google
+# Standard C++ wyznacza toolchain CAPI: C++14 (BUILD_WITH_CXX17=OFF,
+# GCC 9.4.0). Zob. reports/static-analysis.md.
+Standard: c++14
+# Google domyślnie "zgaduje" wyrównanie wskaźników z pliku. Ustawiamy je jawnie,
+# żeby wynik nie zależał od tego, co akurat jest w pliku (spójność w całym repo).
+DerivePointerAlignment: false
+PointerAlignment: Left
+...

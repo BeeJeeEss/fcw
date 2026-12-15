@@ -1,0 +1,35 @@
+# FCW – clang-tidy (właściciel: Build & Quality).
+# Zakres reguł z AGENTS.md: google-*, bugprone-*, performance-*.
+# Każde wyłączenie reguły ma tu uzasadnienie i jest powtórzone w
+# reports/static-analysis.md. Nowe wyłączenia tylko przez Build & Quality.
+#
+# Wyłączone reguły:
+#
+# -bugprone-easily-swappable-parameters
+#   Uzasadnienie: logika FCW ma z natury funkcje z kilkoma parametrami tego
+#   samego typu (np. odległość [m] i prędkość względna [m/s] jako double).
+#   Reguła zgłasza praktycznie każdą taką funkcję, co zagłusza wyniki.
+#   Ryzyko pomyłki ograniczamy inaczej: jednostki w nazwach parametrów
+#   (distance_m, rel_speed_mps, AGENTS.md) i testy jednostkowe z wartościami
+#   asymetrycznymi. Do ponownej oceny w F3, jeśli fcw_core wprowadzi silne typy.
+---
+Checks: >
+  -*,
+  google-*,
+  bugprone-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters
+# Każde zgłoszenie z włączonych reguł psuje cel "lint" (polityka -Werror).
+WarningsAsErrors: '*'
+# Analizujemy nagłówki tylko z naszych katalogów. Nagłówki CAPI/ara::,
+# GoogleTest (build/_deps) i systemowe są poza zakresem.
+# TODO(Build & Quality): po ustaleniu katalogu kodu z ara-gen (Integrator)
+# dopisać jego wykluczenie (clang-tidy 18 nie ma ExcludeHeaderFilterRegex;
+# pliki .cc z kodu generowanego wyklucza cmake/fcw_quality.py).
+HeaderFilterRegex: '.*/(libs|apps|tests)/.*'
+FormatStyle: file
+CheckOptions:
+  # Google Style: TODO(nazwa lub zgłoszenie): opis.
+  - key: google-readability-todo.User
+    value: fcw
+...

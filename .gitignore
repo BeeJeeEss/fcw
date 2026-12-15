@@ -1,0 +1,17 @@
+# Build
+build/
+out/
+compile_commands.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Surowe dane (trzymamy poza repo, tu na wszelki wypadek)
+data/raw/
+*.zip
+
+# Edytory
+.vscode/
+.idea/
