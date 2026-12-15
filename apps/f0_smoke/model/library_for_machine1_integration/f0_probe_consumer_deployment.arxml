@@ -6,6 +6,8 @@
     providera (test "poznego subskrybenta", REQ-24).
   PROCESS-ARGUMENTS: wzorzec isoft/arxmls/models/development_machines/machine1/processes/ucmmd/integration/process.arxml:78-85.
   Bez grantow IAM (jak f0_probe_provider_deployment.arxml).
+  F1-01: ten sam proces ma osobne STARTUP-CONFIG (inny ARGUMENT) dla stanow LatencyHandler i LatencyPoll;
+  wzorzec wielu STATE-DEPENDENT-STARTUP-CONFIG: isoft/arxmls/models/development_machines/machine1/processes/tsyncd/integration/process.arxml.
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
   <AR-PACKAGES>
@@ -83,6 +85,26 @@
               <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
               <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F0ProbeConsumerDeployment/startup_set/f0_probe_consumer_config</STARTUP-CONFIG-REF>
             </STATE-DEPENDENT-STARTUP-CONFIG>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/F0Smoke/FunctionGroupsSet/F0Group</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/F0Smoke/F0Group/LatencyHandler</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F0ProbeConsumerDeployment/startup_set/f0_latency_handler_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/F0Smoke/FunctionGroupsSet/F0Group</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/F0Smoke/F0Group/LatencyPoll</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F0ProbeConsumerDeployment/startup_set/f0_latency_poll_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
           </STATE-DEPENDENT-STARTUP-CONFIGS>
         </PROCESS>
         <PROCESS>
@@ -120,6 +142,28 @@
               <PROCESS-ARGUMENTS>
                 <PROCESS-ARGUMENT>
                   <ARGUMENT>--late</ARGUMENT>
+                </PROCESS-ARGUMENT>
+              </PROCESS-ARGUMENTS>
+              <SCHEDULING-POLICY>RR</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+            </STARTUP-CONFIG>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>f0_latency_handler_config</SHORT-NAME>
+              <PROCESS-ARGUMENTS>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--latency-handler</ARGUMENT>
+                </PROCESS-ARGUMENT>
+              </PROCESS-ARGUMENTS>
+              <SCHEDULING-POLICY>RR</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+            </STARTUP-CONFIG>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>f0_latency_poll_config</SHORT-NAME>
+              <PROCESS-ARGUMENTS>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--latency-poll</ARGUMENT>
                 </PROCESS-ARGUMENT>
               </PROCESS-ARGUMENTS>
               <SCHEDULING-POLICY>RR</SCHEDULING-POLICY>

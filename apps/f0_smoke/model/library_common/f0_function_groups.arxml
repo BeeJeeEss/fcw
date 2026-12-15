@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   FCW F0 smoke: function group F0Group (Off = initial, Running = smoke F0,
-  Probe = testy F0-06: f0_probe_provider, f0_probe_consumer, f0_probe_late).
+  Probe = testy F0-06: f0_probe_provider, f0_probe_consumer, f0_probe_late,
+  LatencyHandler i LatencyPoll = pomiar opoznienia F1-01: f0_probe_provider i f0_probe_consumer
+  z innymi argumentami).
   Wzorzec: samples/helloworld-cm/model/library_common/function_groups.arxml
   Uruchomienie: sudo ${ARA_SYSROOT}/run.sh -c F0Group.Running (albo F0Group.Probe)
 -->
@@ -25,6 +27,12 @@
                 </MODE-DECLARATION>
                 <MODE-DECLARATION>
                   <SHORT-NAME>Probe</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>LatencyHandler</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>LatencyPoll</SHORT-NAME>
                 </MODE-DECLARATION>
               </MODE-DECLARATIONS>
             </MODE-DECLARATION-GROUP>

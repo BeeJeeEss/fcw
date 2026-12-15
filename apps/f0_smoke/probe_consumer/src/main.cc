@@ -14,6 +14,9 @@
 //   probka odebrana zaraz po Subscribe pochodzi z dostarczenia wartosci
 //   poczatkowej (initial value) przy subskrypcji. Loguje czas od Subscribe
 //   do pierwszej probki i wynik Get().
+// * f0_probe_consumer_process z argumentem --latency-handler albo
+//   --latency-poll (stany F0Group.LatencyHandler i LatencyPoll): odbiorca
+//   pomiaru F1-01, latency_consumer.cc.
 //
 // Bez rzucania i lapania wyjatkow w naszym kodzie: kazdy ara::core::Result
 // jest sprawdzany jawnie.
@@ -37,11 +40,14 @@
 #include "ara/exec/execution_client.h"
 #include "ara/log/logger.h"
 #include "fcw/f0/f0probeservice_proxy.h"
+#include "probe_consumer/src/latency_consumer.h"
 
 namespace {
 
 constexpr char kInstanceSpec[] = "f0_probe_consumer/probe_consumer/probe_RPort";
 constexpr char kLateArgument[] = "--late";
+constexpr char kLatencyHandlerArgument[] = "--latency-handler";
+constexpr char kLatencyPollArgument[] = "--latency-poll";
 constexpr std::chrono::milliseconds kFindPeriod{500};
 constexpr std::chrono::milliseconds kPollPeriod{20};
 constexpr std::chrono::milliseconds kGetTimeout{2000};
@@ -51,6 +57,8 @@ constexpr std::chrono::seconds kLateDelay{10};
 // Ile czekamy na pierwsza probke fieldu po Subscribe w trybie late.
 constexpr std::chrono::milliseconds kLateFirstSampleTimeout{5000};
 constexpr std::size_t kMaxSampleCount = 20U;
+
+enum class Mode { kNormal, kLate, kLatencyHandler, kLatencyPoll };
 
 std::atomic_bool g_continue_execution{true};
 
@@ -250,7 +258,25 @@ bool SleepUnlessStopped(std::chrono::milliseconds total) {
   return g_continue_execution;
 }
 
-int RunConsumer(ara::log::Logger& logger, bool late) {
+int Consume(ara::log::Logger& logger, ProbeProxy::HandleType const& handle,
+            Mode mode) {
+  switch (mode) {
+    case Mode::kLate:
+      return ConsumeLate(logger, handle);
+    case Mode::kLatencyHandler:
+      return RunLatencyConsumer(logger, handle, LatencyVariant::kHandler,
+                                g_continue_execution);
+    case Mode::kLatencyPoll:
+      return RunLatencyConsumer(logger, handle, LatencyVariant::kPoll,
+                                g_continue_execution);
+    case Mode::kNormal:
+      break;
+  }
+  return ConsumeNormal(logger, handle);
+}
+
+int RunConsumer(ara::log::Logger& logger, Mode mode) {
+  bool late = mode == Mode::kLate;
   char const* who = late ? "F0 probe late:" : "F0 probe consumer:";
   auto spec_result = ara::core::InstanceSpecifier::Create(kInstanceSpec);
   if (!spec_result) {
@@ -284,8 +310,7 @@ int RunConsumer(ara::log::Logger& logger, bool late) {
       logger.LogWarn() << who << "FindService failed:" << find_result.Error();
     } else if (!find_result.Value().empty()) {
       logger.LogInfo() << who << "found service";
-      return late ? ConsumeLate(logger, find_result.Value().front())
-                  : ConsumeNormal(logger, find_result.Value().front());
+      return Consume(logger, find_result.Value().front(), mode);
     }
     std::this_thread::sleep_for(kFindPeriod);
   }
@@ -296,10 +321,14 @@ int RunConsumer(ara::log::Logger& logger, bool late) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  bool late = false;
+  Mode mode = Mode::kNormal;
   for (int i = 1; i < argc; ++i) {
     if (std::strcmp(argv[i], kLateArgument) == 0) {
-      late = true;
+      mode = Mode::kLate;
+    } else if (std::strcmp(argv[i], kLatencyHandlerArgument) == 0) {
+      mode = Mode::kLatencyHandler;
+    } else if (std::strcmp(argv[i], kLatencyPollArgument) == 0) {
+      mode = Mode::kLatencyPoll;
     }
   }
 
@@ -308,7 +337,7 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
   ara::log::Logger& logger = ara::log::CreateLogger(
-      "#COM", late ? "f0-probe-late" : "f0-probe-consumer",
+      "#COM", mode == Mode::kLate ? "f0-probe-late" : "f0-probe-consumer",
       ara::log::LogLevel::kInfo);
 
   if (!RegisterSigTermHandler()) {
@@ -317,7 +346,7 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
 
-  int exit_code = RunConsumer(logger, late);
+  int exit_code = RunConsumer(logger, mode);
 
   // Deinitialize(): initialization.h:165
   if (!ara::core::Deinitialize()) {

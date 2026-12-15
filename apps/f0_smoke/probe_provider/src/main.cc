@@ -15,6 +15,9 @@
 //
 // Wzorzec przeplywu jak provider/src/main.cc. Bez rzucania i lapania
 // wyjatkow w naszym kodzie: kazdy ara::core::Result jest sprawdzany jawnie.
+//
+// Z argumentem --latency (stany F0Group.LatencyHandler i LatencyPoll) ten sam
+// proces jest nadawca pomiaru F1-01: latency_provider.cc.
 
 #include <signal.h>
 
@@ -36,10 +39,12 @@
 #include "ara/exec/execution_client.h"
 #include "ara/log/logger.h"
 #include "fcw/f0/f0probeservice_skeleton.h"
+#include "probe_provider/src/latency_provider.h"
 
 namespace {
 
 constexpr char kInstanceSpec[] = "f0_probe_provider/probe_provider/probe_PPort";
+constexpr char kLatencyArgument[] = "--latency";
 constexpr std::chrono::milliseconds kSendPeriod{200};
 // Co ile cykli wysylki robimy Update fieldu (5 * 200 ms = 1 s).
 constexpr std::uint32_t kUpdateEveryCycles = 5U;
@@ -142,13 +147,18 @@ void UpdateWarning(ara::log::Logger& logger, ProbeSkeleton& skeleton,
 }
 
 // Zwraca kod wyjscia procesu.
-int RunProvider(ara::log::Logger& logger) {
+int RunProvider(ara::log::Logger& logger, bool latency) {
   // InstanceSpecifier::Create: core-types/.../instance_specifier.h:105
   auto spec_result = ara::core::InstanceSpecifier::Create(kInstanceSpec);
   if (!spec_result) {
     logger.LogError() << "F0 probe provider: invalid instance specifier: "
                       << spec_result.Error();
     return EXIT_FAILURE;
+  }
+
+  if (latency) {
+    return RunLatencyProvider(logger, spec_result.Value(),
+                              g_continue_execution);
   }
 
   // Skeleton::Create noexcept: com/.../internal/skeleton/skeleton.h:348
@@ -235,7 +245,14 @@ int RunProvider(ara::log::Logger& logger) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
+  bool latency = false;
+  for (int i = 1; i < argc; ++i) {
+    if (std::strcmp(argv[i], kLatencyArgument) == 0) {
+      latency = true;
+    }
+  }
+
   // Initialize(): core/src/core/include/ara/core/initialization.h:67
   if (!ara::core::Initialize()) {
     return EXIT_FAILURE;
@@ -250,7 +267,7 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  int exit_code = RunProvider(logger);
+  int exit_code = RunProvider(logger, latency);
 
   // Deinitialize(): initialization.h:165
   if (!ara::core::Deinitialize()) {

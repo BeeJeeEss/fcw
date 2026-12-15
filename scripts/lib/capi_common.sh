@@ -74,7 +74,8 @@ require_container_env() {
 }
 
 # sudo bez hasla (run.sh wymaga roota: README.rst:126).
-# [NIEPEWNE] czy uzytkownik vscode ma NOPASSWD w obrazie devcontainers/base.
+# Uzytkownik vscode ma NOPASSWD:ALL w /etc/sudoers.d kontenera; sudo -n
+# dziala (F0-07: B3b_f0_run.log; F1-01: f1/regression_f0_run.txt).
 run_sudo() {
   sudo -n "$@"
 }

@@ -127,8 +127,10 @@ until emd_running; do
 done
 log "emd dziala (po ${waited} s)"
 
-# [NIEPEWNE] czy shell_request_client przyjmuje zadanie od razu po starcie
-# emd; dlatego kilka prob. Kod wyjscia run.sh -c = kod shell_request_client
+# shell_request_client nie zawsze przyjmuje zadanie od razu po starcie emd:
+# zwykle udaje sie pierwsza proba, ale w F0-06 raz byla nieudana i pomogla
+# druga (F06_probe_run2.log:4-5); przyczyny nie badano. Dlatego kilka prob.
+# Kod wyjscia run.sh -c = kod shell_request_client
 # (are-run.sh:39 set -e, :229-233, :405-407).
 fg_ok=0
 for attempt in 1 2 3 4 5; do

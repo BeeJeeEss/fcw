@@ -14,9 +14,9 @@ function(f0_smoke_apply_warnings target gen_dir)
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF)
   # Te same katalogi helper-library dodaje jako zwykle -I
-  # (isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74); -isystem ma
-  # pierwszenstwo przed -I dla tego samego katalogu w GCC [NIEPEWNE: do
-  # potwierdzenia w compile_commands po pierwszym buildzie].
+  # (isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74). Po dodaniu ich tu
+  # jako SYSTEM exe dostaje je tylko przez -isystem, bez -I (potwierdzone
+  # w F0-07: CXX_INCLUDES w B1_f0_{provider,consumer}_flags.make).
   target_include_directories(${target} SYSTEM PRIVATE
     ${gen_dir}/includes
     ${gen_dir}/net-bindings)

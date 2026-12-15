@@ -630,3 +630,41 @@ Kryterium: w wyniku F1-01 podaj, które z 4 miejsc zostały niepewne i dlaczego;
 Sekcja j w SKILL.md ma powstać w F1-01, bo sekcja i już do niej odsyła.
 Dozwolone katalogi i ograniczenia jak w poprzednim zleceniu.
 ```
+
+Wynik F1-01: przyjęty (12000 z 12000 próbek; percentyle przeliczone niezależnie, `ci` → exit 0).
+
+## M-020 · 2026-12-15 · Orkiestrator → Architekt · F1-02 wynik pomiaru do wymagań
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F1-02: wynik pomiaru F1-01 do docs/requirements.md (DRAFT v0.1.5), żeby ludzie mogli zdecydować o DEC-12.
+
+Wejście: .claude/skills/capi-integration/SKILL.md, sekcja j; ~/OpenBot/Shared/fcw_logs/f1/summary.txt. Percentyle przeliczyłem niezależnie z surowych CSV i są zgodne:
+- odbiór przez SetReceiveHandler: field p99 1172 µs, max 9500 µs; event p99 1108 µs, max 9306 µs; 0 z 6000 próbek powyżej 20 ms,
+- odpytywanie co 20 ms: field p99 20764 µs, event p99 20735 µs; powyżej 20 ms 147 i 140 z 3000, czyli ok. 95 % w limicie.
+
+Do zrobienia:
+1. REQ-20, kMaxLatencyMs i DEC-12: zastąp „czeka na pomiar F1-01” wynikiem i podaj rekomendację wartości. Uzasadnij ją, licząc osobno: transport (zmierzony), obliczenia fcw_core i Update() ostrzeżenia (to pierwsze niezmierzone, to drugie: mediana ok. 0,2 ms, max ok. 9 ms). Dodaj ograniczenia: WSL2, bez obciążenia, ładunek 8–12 B zamiast listy obiektów, jedna maszyna przez lokalne gniazdo, nie Ethernet. Zapisz, że pomiar trzeba powtórzyć na prawdziwej ObjectList w F3.
+2. Sposób odbioru ObjectList w Consumerze: zaproponuj go jako część DEC-12 albo REQ-20 (wybór uzasadnij). Przy limicie 20 ms odpytywanie co 20 ms nie spełnia 99 %. Handler działa w wątku CAPI, więc wskaż skutek dla współdzielenia danych z pętlą główną i timeoutem (REQ-14); szczegóły trafią do docs/architecture.md.
+3. DEC-12, field czy event: dopisz, że opóźnienie nie rozstrzyga wyboru.
+4. REQ-21: dopisz źródło, że Update() z niezmienioną wartością wysyła notyfikację (60 z 60), bo opcja ARA_ENABLE_COM_EVENT_SEND_TRIGGER jest w naszym buildzie CAPI wyłączona (CMakeCache: OFF). Po jej włączeniu trzeba to sprawdzić ponownie.
+
+Kryteria akceptacji: 27 REQ i 17 DEC, żadna decyzja nie jest oznaczona jako zatwierdzona, w dokumencie nie ma już „decyzja po pomiarze F1-01”, wpis w historii 0.1.5, zmieniony tylko docs/requirements.md.
+W odpowiedzi podaj w 2–3 zdaniach zwykłym językiem, co ludzie mają wybrać w DEC-12 i co rekomendujesz.
+Dozwolone pliki: docs/requirements.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+REQ: 14, 20, 21, 24.
+```
+
+## M-021 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-14 SCHEDULING-POLICY
+
+```text
+F1-01 przyjęte: percentyle przeliczyłem z surowych CSV i są zgodne, ci kończy się kodem 0. Commituję.
+
+Dołóż do F0-12a jedną poprawkę, F0-14: w manifestach apps/f0_smoke zamień SCHEDULING-POLICY `RR` na `SCHED_OTHER`.
+Powód: emd i tak odrzuca `RR` i ustawia Other (ara_loader.log:147), więc działanie się nie zmieni, a manifest będzie mówił prawdę. `SCHED_OTHER` jest w 40 miejscach w samples/ i isoft/arxmls CAPI. SCHED_RR nie testujemy: żadne REQ go nie wymaga.
+Sprawdź też, czy SCHEDULING-PRIORITY w tych manifestach pasuje do SCHED_OTHER, według wzorca z CAPI.
+W SKILL.md, sekcja j, dopisz regułę: w manifestach FCW używamy SCHED_OTHER.
+Kryteria: grep `>RR<` w apps/f0_smoke nic nie zwraca (pomiń .build i .run); po f0_config.sh i f0_run.sh (rc=0) w logu nie ma „Invalid SchedulingPolicy” dla naszych procesów; log w ~/OpenBot/Shared/fcw_logs/f1/.
+Dozwolone katalogi i ograniczenia bez zmian. Zgłoś F0-12a i F0-14 razem.
+```

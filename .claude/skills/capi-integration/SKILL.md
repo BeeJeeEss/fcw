@@ -184,7 +184,7 @@ Układ (ścieżki względem repo FCW):
 |----------------|------|
 | `apps/f0_smoke/model/library_common/f0_service_interfaces.arxml` | `/F0Smoke/Interfaces/F0CounterService`, namespace `fcw::f0`, event `counter` typu `/AUTOSAR/StdTypes/uint32_t` |
 | `.../library_common/f0_service_interfaces_someip_deployments.arxml` | SERVICE-INTERFACE-ID 3001, event 0x0001 (UDP), eventgroup 1 |
-| `.../library_common/f0_function_groups.arxml` | FG `F0Group`: `Off` (initial), `Running` (smoke), `Probe` (F0-06) |
+| `.../library_common/f0_function_groups.arxml` | FG `F0Group`: `Off` (initial), `Running` (smoke), `Probe` (F0-06), `LatencyHandler` i `LatencyPoll` (F1-01) |
 | `.../app/f0_{provider,consumer}_design.arxml` | exe `/F0ProviderApp/exe/f0_provider` (SWC `provider`, P-PORT `counter_PPort`), `/F0ConsumerApp/exe/f0_consumer` (SWC `consumer`, R-PORT `counter_RPort`) |
 | `.../library_for_machine1_integration/f0_{provider,consumer}_deployment.arxml` | PROCESS w `F0Group.Running`, STARTUP-CONFIG, mapowanie na Machine1, DLT, port UDP providera 5101 |
 | `.../library_for_machine1_integration/f0_service_instances_someip_deployments.arxml` | instancja 1 (provided/required) |
@@ -195,7 +195,9 @@ Układ (ścieżki względem repo FCW):
 | `apps/f0_smoke/{provider,consumer}/` | `CMakeLists.txt`, `files/aragen-helper.cmake` (kopia wzorca sampla z innym FQN), `src/main.cc` |
 | `.../library_common/f0_probe_service_interfaces{,_someip_deployments}.arxml` | F0-06: `/F0Smoke/Interfaces/F0ProbeService` (ID 3002): event `value_f64` (double, 0x0001, eventgroup 1), field `warning` typu struct `fcw::f0::F0WarningType {uint32_t level; uint64_t source_timestamp_ns}` (getter METHOD-ID 16, notifier EVENT-ID 2, eventgroup 2, bez settera) |
 | `.../app/f0_probe_{provider,consumer}_design.arxml`, `.../f0_probe_{provider,consumer}_deployment.arxml`, `.../f0_probe_service_instances_someip_deployments.arxml` | F0-06: exe `f0_probe_provider` (UDP 5102), `f0_probe_consumer` w **dwóch procesach** (`f0_probe_consumer_process`, `f0_probe_late_process` z argumentem `--late`), wszystkie w `F0Group.Probe`; APPID `F0PP`/`F0PC`/`F0PL` |
-| `apps/f0_smoke/probe_{provider,consumer}/` | F0-06: testy REQ-13 i DEC-12 (c); `scripts/f0_probe_run.sh` |
+| `apps/f0_smoke/probe_{provider,consumer}/` | F0-06: testy REQ-13 i DEC-12 (c); `scripts/f0_probe_run.sh`. F1-01: `src/latency_{provider,consumer}.{h,cc}`, uruchamiane argumentami `--latency`, `--latency-handler`, `--latency-poll` |
+| `apps/f0_smoke/probe_common/latency_common.h` | F1-01: wspólne stałe, zegar i nagłówek CSV obu stron pomiaru |
+| `scripts/f1_latency_run.sh`, `scripts/lib/f1_latency_eval.py` | F1-01: pomiar jedną komendą i ocena CSV (sekcja j) |
 | `apps/f0_smoke/cmake/f0_smoke_warnings.cmake` | C++14, `-Wall -Wextra -Wpedantic [-Werror]`, gen jako SYSTEM |
 
 Kontrakt instance specifier: `<exe>/<root SWC prototype>/<port>` → `f0_provider/provider/counter_PPort`, `f0_consumer/consumer/counter_RPort`.
@@ -249,3 +251,45 @@ Wszystko [ZAOBSERWOWANE] w 4 przebiegach `scripts/f0_probe_run.sh` (logi `~/Open
 - Typ struct: `impl_type_<nazwa_lowercase>.h` w `gen/<exe>/includes/<namespace>/`, pola jak SHORT-NAME elementów (`level`, `source_timestamp_ns`); nagłówek proxy/skeleton włącza go sam.
 
 **Dwa procesy z jednego exe:** dwa PROCESS z tym samym `EXECUTABLE-REF`, osobne STARTUP-CONFIG (drugi z `<PROCESS-ARGUMENTS><PROCESS-ARGUMENT><ARGUMENT>--late</ARGUMENT>`, wzorzec `ucmmd/integration/process.arxml:78-85`), osobne mapowania `SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING` i DLT; jeden `SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING` na instancję. W `manifest.json` procesu: `"processArgument": ["--late"]`.
+
+## j) Opóźnienie SOME/IP na Machine1 (F1-01, 2026-12-15)
+
+Wszystko [ZAOBSERWOWANE], chyba że oznaczono inaczej. Logi: `~/OpenBot/Shared/fcw_logs/f1/` (`summary.txt`, CSV każdego przebiegu, `ara_loader.log`, `transport_check.txt`).
+
+```bash
+scripts/f1_latency_run.sh            # 3 przebiegi na wariant, ok. 7 min; --runs N; rc=0 tylko gdy doszły wszystkie próbki
+```
+
+Wymaga wcześniej `f0_build.sh` i `f0_config.sh`. Skrypt sam startuje i zatrzymuje platformę.
+
+**Metoda:** nadawca co 50 ms (20 Hz) wysyła field, a 25 ms później event; w obu jest czas `steady_clock` w ns sprzed `Update()`/`Send()`. Po 1000 próbek każdego rodzaju na przebieg. Odbiorca zapisuje czas po wyjęciu próbki przez `GetNewSamples`. Dwa warianty: handler (`SetReceiveHandler`, `GetNewSamples` wywołane w handlerze) i odpytywanie co 20 ms. Próbki są trzymane w pamięci i zapisywane do CSV na końcu.
+
+**Ten sam zegar:** oba procesy mają tę samą przestrzeń czasu (`/proc/self/ns/time` = `time:[4026531834]`) i `steady_clock` równy `CLOCK_MONOTONIC`; każdy CSV ma to w nagłówku. Wszystkie opóźnienia są dodatnie.
+
+**Wynik** (µs, 3 przebiegi × 1000 próbek w każdym wierszu, doszło 12000 z 12000):
+
+| Odbiór | Rodzaj | Wysłane / odebrane | min | mediana | p95 | p99 | max | > 20 ms |
+|--------|--------|--------------------|-----|---------|-----|-----|-----|---------|
+| handler | field | 3000 / 3000 | 411 | 633 | 930 | 1172 | 9500 | 0 |
+| handler | event | 3000 / 3000 | 425 | 630 | 913 | 1108 | 9306 | 0 |
+| co 20 ms | field | 3000 / 3000 | 539 | 10866 | 19965 | 20764 | 28817 | 147 (4,9 %) |
+| co 20 ms | event | 3000 / 3000 | 526 | 10770 | 19921 | 20735 | 29518 | 140 (4,7 %) |
+
+- Sam transport, od `Update()` do wejścia do handlera: field mediana 600, p99 1087, max 9467; event 603, 1064, 9262.
+- W tym samo wywołanie `Update()`/`Send()` po stronie nadawcy: mediana ok. 0,2 ms, max 9 ms.
+- Field i event różnią się nieznacznie, więc opóźnienie nie rozstrzyga wyboru w DEC-12.
+
+**Wniosek dla `kMaxLatencyMs` (DEC-12, REQ-20; decyzja ludzi):**
+- Odpytywanie co 20 ms nie spełnia 20 ms w ≥ 99 % cykli: w limicie mieści się ok. 95 %, a p99 to 20,8 ms. Do tego dochodzą obliczenia i wysłanie DriverWarning.
+- Z handlerem 20 ms zostawia zapas: p99 ok. 1,2 ms, max 9,5 ms, bez obliczeń FCW i bez obciążenia.
+- Liczby dotyczą jednego przesłania (Provider → Consumer). REQ-20 kończy się na wysłaniu DriverWarning, więc trzeba doliczyć obliczenia i drugie wywołanie `Update()`.
+
+**Handler:** działa w wątku CAPI, nie w `main` (log `received_on_main_thread= no`), więc dane wspólne z `main` wymagają synchronizacji. `GetNewSamples` wolno wołać w handlerze: próbka jest już w kolejce, a wywołanie idzie poza mutexem bindingu.
+
+**`Update()` z niezmienioną wartością wysyła notyfikację (REQ-21):** tak, 10 z 10 w każdym z 6 przebiegów. Dowód w `ara_loader.log`: `F1 latency provider unchanged Update n= …` i `F1 latency consumer unchanged value received n= …`. Pomijanie takich samych wartości istnieje w kodzie tylko pod `HAS_COM_EVENT_SEND_TRIGGER` (`skeleton/field.h:682-734`); opcja jest domyślnie wyłączona (`cmake/Config.cmake:118`) i nie ma jej we flagach naszego buildu. Po włączeniu tej opcji w SDK sprawdź to ponownie.
+
+**Dane nie idą przez UDP:** na jednej maszynie próbki przechodzą przez gniazdo uniksowe demona `nsomeipd`. W 10 s wysłano 400 komunikatów, a licznik `OutDatagrams` wzrósł o 25 przy `InDatagrams` 0 (`transport_check.txt`). Pomiar nie mówi nic o opóźnieniu w sieci Ethernet.
+
+**Pułapka `SCHEDULING-POLICY`:** wartość `RR` w naszych manifestach jest odrzucana (`Invalid SchedulingPolicy of { RR }, set to default value {Other}`), więc procesy działają w zwykłej klasie (`ps`: TS). Parser przyjmuje m.in. `SCHED_RR` i `SCHED_OTHER` (`exec/execution-manager/src/config/src/execution_manifest.cpp:471-482`). Działanie procesu z `SCHED_RR` i potrzebne do tego uprawnienia [NIEPEWNE], nieuruchamiane.
+
+**Ograniczenia:** jedna maszyna; WSL2 (bez gwarancji czasu rzeczywistego, stąd możliwe pojedyncze skoki do 9,5 ms, przyczyny nie badano); bez obciążenia; ładunek 12 B (field) i 8 B (event), dużo mniejszy niż lista do 32 obiektów; SDK z buildu Debug; logi CAPI na poziomie DEBUG w czasie pomiaru. Po powstaniu prawdziwej ObjectList pomiar trzeba powtórzyć na jej ładunku.

@@ -87,9 +87,10 @@ fi
 [[ "${config_rc}" -eq 0 ]] || die "config.sh zwrocil ${config_rc}"
 [[ -x "${ARA_SYSROOT}/run.sh" ]] || die "brak ${ARA_SYSROOT}/run.sh"
 
-# [NIEPEWNE] uklad katalogow w ARA_SYSROOT po configMachine; szukamy
-# manifestow po nazwie procesu (ara-gen: {process}_manifest.json,
-# isoft/ara-gen/README.md:187-244). Brak = ostrzezenie, nie blad.
+# Uklad po configMachine: katalog procesu to
+# ara/swcls/F0Smoke/<wersja>/etc/<proces> w ARA_SYSROOT (potwierdzone
+# w F0-07: B2b_f0_config.log:4783-4786). Szukamy po nazwie procesu,
+# niezaleznie od wersji. Brak = ostrzezenie, nie blad.
 for proc in f0_provider_process f0_consumer_process; do
   found="$(find "${ARA_SYSROOT}" -name "${proc}*" -print 2>/dev/null \
     | head -5 || true)"
