@@ -538,7 +538,7 @@ Zadanie F0-10: niezależny przegląd na koniec fazy F0.
 
 Cel: ocenić, czy F0 można zamknąć i co zagraża zaliczeniu, zanim ludzie zatwierdzą kontrakty w F1.
 
-Wejście (tylko czytanie): całe repo (stan z ostatniego commita na main), docs/status.md, docs/decisions.md, docs/requirements.md (DRAFT v0.1.3), docs/learning.md, docs/ai/, reports/, .claude/skills/capi-integration/, apps/f0_smoke/, scripts/, tools/scenario_gen/, logi z uruchomień ~/OpenBot/Shared/fcw_logs/f0/.
+Wejście (tylko czytanie): całe repo (stan z ostatniego commita na gałęzi master), docs/status.md, docs/decisions.md, docs/requirements.md (DRAFT v0.1.3), docs/learning.md, docs/ai/, reports/, .claude/skills/capi-integration/, apps/f0_smoke/, scripts/, tools/scenario_gen/, logi z uruchomień ~/OpenBot/Shared/fcw_logs/f0/.
 
 Zakres:
 1. Bramka F0 z AGENTS.md i docs/status.md: czy każdy punkt ma dowód w logach albo w wyniku komendy. Oceń sam, nie opieraj się na opisie w status.md.
@@ -553,4 +553,64 @@ Kryteria akceptacji: każde ustalenie ma dowód; każdy punkt zakresu 1–5 ma o
 
 Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. Nie uruchamiaj niczego w kontenerze CAPI i niczego w nim nie zmieniaj. `cmake --workflow --preset ci` na hoście jest dozwolone (venv: export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH). Do ludzi nie piszesz: pytania i wynik kierujesz do mnie.
 REQ: wszystkie (przegląd szkicu).
+```
+
+Wynik F0-10: werdykt „zamknąć z uwagami”, 0 blokujących, 4 ważne, 6 drobnych (reports/audit.md). Orkiestrator sprawdził ustalenia na logach: AUD-01 doprecyzowany (przebieg 2: oba Update po Subscribe doszły, FAIL wynikał z kryterium „1..4”), AUD-02 potwierdzony z uwagą (zmierzone czasy zawierają odpytywanie co 20 ms).
+
+Uwaga do F0-04c (AUD-08): Build & Quality zrobił to z własnej inicjatywy i zgłosił jako informację. Osobnego zlecenia nie było, więc nie ma tu jego treści.
+
+## M-016 · 2026-12-15 · Orkiestrator → Architekt · F0-11 poprawki wymagań po audycie
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-11: poprawki docs/requirements.md po audycie F0 (reports/audit.md, AUD-01…05). Ustalenia sprawdziłem na logach i w kodzie; tam, gdzie piszę inaczej niż audyt, obowiązuje ta wiadomość.
+
+1. AUD-01, REQ-24 (wiersz ok. 242) i DEC-12 (ok. 342). Nie wpisuj „3/4” z audytu. W przebiegu 2 (logi ~/OpenBot/Shared/fcw_logs/f0/F06_probe_run2.log i F06_probe2_ara_loader.log) Update 1 i 2 były przed Subscribe, a Update 3 i 4 po nim i oba doszły. Skrypt zapisał FAIL, bo wymagał poziomów 1..4. Napisz osobno: każdy Update wykonany po Subscribe dociera, 4/4; spóźniony subskrybent 4/4; przebieg 2 zapisany w logu jako FAIL wg kryterium „1..4”, bo subskrypcja zaczęła się po Update 2. Wartość początkowa w przebiegu 2 nie przyszła (pułapka event przed fieldem, już opisana w uwadze).
+2. AUD-02, kMaxLatencyMs (ok. 39, 242, 342, REQ-20). Zaznacz, że 20 ms nie jest potwierdzone pomiarem i że decyzja ludzi czeka na pomiar F1-01 (robi go Integrator CAPI, wynik prześlę). Czasy 21–23 ms opisz jako „zmierzone przez konsumenta, który odpytuje co 20 ms (apps/f0_smoke/probe_consumer/src/main.cc, kPollPeriod)”, a nie jako czas transportu. W logach przebiegów 2 i 4 od Update do OnNotification w kliencie mija 0–1 ms (rozdzielczość logu 1 ms), resztę daje odpytywanie. Nie wybieraj nowej wartości przed pomiarem.
+3. AUD-03, DEC-14 (c): std::optional jest z C++17, projekt to C++14 (D-005). Oznacz (c) jako niedostępny; zostają (a) i (b).
+4. AUD-04, REQ-13: weryfikacja ma sprawdzać, że Provider publikuje wartości z pliku bez zmian (porównanie wartości z pliku z odebranymi przez subskrybenta, dla NaN, ±inf i wartości ujemnych, bitowo tam, gdzie zapis w pliku to umożliwia), oraz że odrzuca plik niepoprawny składniowo. Odrzucanie NaN przez Consumera zostaje w REQ-10.
+5. AUD-05, REQ-26 (ok. 260): SIGTERM i timer to emd/src/process.cpp:648-673, SIGKILL to process.cpp:700 (Process::Kill).
+
+Kryteria akceptacji: nadal 27 REQ i 17 DEC, wersja DRAFT v0.1.4 z wpisem w historii, żadna decyzja DEC nie jest oznaczona jako zatwierdzona, git status pokazuje u Ciebie zmianę tylko w docs/requirements.md.
+Dozwolone pliki: docs/requirements.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz. Zgłoś mi numery zmienionych wierszy.
+REQ: 13, 20, 24, 26.
+```
+
+## M-017 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-12 poprawki po audycie, F1-01 pomiar opóźnienia
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md. Są dwa zadania; F0-12 zgłoś od razu, nie czekaj na F1-01.
+
+F0-12: poprawki po audycie F0 (reports/audit.md, AUD-01 i AUD-06).
+1. .claude/skills/capi-integration/SKILL.md, sekcja i. Nie wpisuj „3/4” z audytu: w przebiegu 2 Update 1 i 2 były przed Subscribe, a 3 i 4 po nim i oba doszły. Napisz osobno: double bit w bit 4/4; Update po Subscribe dociera 4/4; spóźniony subskrybent 4/4; przebieg 2 ma w logu FAIL wg kryterium „1..4”, z podaną przyczyną. Przy czasach ~20 i ~22 ms dopisz, że zawierają odpytywanie co 20 ms (kPollPeriod w probe_consumer/src/main.cc), więc nie są czasem transportu. W sekcji g, gdzie też jest ~22 ms, dopisz to samo.
+2. SKILL.md, sekcje a i d (wiersze ok. 24 i 104): zdejmij „NIESPRAWDZONE” tylko z komend, dla których masz log z uruchomienia (podaj nazwę logu). Reszta zostaje oznaczona.
+3. apps/f0_smoke/provider/src/main.cc:27 i :74: usuń [NIEPEWNE], napisz, co potwierdził build i bieg F0-07. Niepewność `proxy=` zostaje.
+Kryteria: grep NIEPEWNE w provider/src/main.cc nic nie zwraca; `cmake --workflow --preset ci` na hoście (PATH z ~/OpenBot/Shared/fcw_tools/venv/bin) kończy się kodem 0.
+
+F1-01: pomiar opóźnienia SOME/IP przed decyzją ludzi o kMaxLatencyMs (DEC-12, REQ-20).
+Cel: liczby dla samego transportu i dla transportu z odbiorem w pętli. W logach F0-06 od Update do OnNotification mija 0–1 ms, a do odbioru 3–19 ms, więc opóźnienie najpewniej daje odpytywanie. Trzeba to zmierzyć dokładniej niż 1 ms.
+Zakres: rozszerz probe w apps/f0_smoke (może być osobny tryb). Nadawca co 50 ms (20 Hz) wysyła wartość z czasem steady_clock w ns, co najmniej 1000 próbek; potwierdź, że oba procesy na Machine1 widzą ten sam zegar. Odbiór w dwóch wariantach: (A) SetReceiveHandler (com/com/src/com/include/ara/com/internal/proxy/field.h:488, event.h:254), (B) odpytywanie co 20 ms jak dotąd. Dla każdego podaj: liczbę wysłanych i odebranych próbek, min, medianę, p95, p99 i max w µs. Zmierz field, a jeśli to mały koszt, także event.
+Dodatkowo sprawdź: czy Update() fieldu z niezmienioną wartością wysyła notyfikację (ważne dla REQ-21). Podaj dowód z logu.
+Zaznacz ograniczenia: jedna maszyna, WSL2, brak obciążenia, ładunek mały w porównaniu z listą obiektów.
+Kryteria: skrypt w scripts/ powtarza pomiar jedną komendą i kończy się kodem 0, gdy wszystkie próbki przyszły; co najmniej 3 przebiegi na wariant; logi w ~/OpenBot/Shared/fcw_logs/f1/ (nie w repo, repo jest publiczne); wnioski w nowej sekcji SKILL.md.
+
+Wspólne ograniczenia: dozwolone katalogi scripts/, .claude/skills/capi-integration/, apps/f0_smoke/. Linia copyright w nowych plikach (D-012). Pracujesz w istniejącym kontenerze, nie odtwarzaj go i nie zmieniaj ~/merit/capi. Po pomiarze zatrzymaj swoje procesy. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+REQ: 13, 20, 21, 24.
+```
+
+## M-018 · 2026-12-15 · Orkiestrator → Build & Quality · F0-13 aktualizacja raportu analizy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-13: aktualizacja reports/static-analysis.md po audycie F0 (reports/audit.md, AUD-07).
+Stan: sekcja 4 (wiersze ok. 76-80) opisuje repo bez kodu C++. Teraz w apps/f0_smoke są 4 pliki main.cc, które przechodzą format-check i cpplint, a clang-tidy i -fanalyzer ich nie obejmują, bo f0_smoke jest osobnym projektem i nie ma go w compile_commands.json.
+Do zrobienia:
+1. Zachowaj wynik F0-04 jako historyczny i dopisz aktualny, z datą i Twoim własnym wynikiem `cmake --workflow --preset ci` (PATH z ~/OpenBot/Shared/fcw_tools/venv/bin) oraz liczbą plików w każdej bramce.
+2. Napisz wprost, czego clang-tidy i -fanalyzer dziś nie sprawdzają.
+3. W sekcji „Otwarte” dopisz propozycję, jak objąć nimi od F2 apps/radar_provider i apps/fcw_consumer, które zależą od nagłówków CAPI (analiza na hoście, D-010). Tylko propozycja, bez wdrażania.
+Kryteria akceptacji: ci kończy się kodem 0, liczby w raporcie zgadzają się z wyjściem komendy, zmieniony tylko reports/static-analysis.md.
+Ograniczenia: Integrator CAPI zmienia równolegle apps/f0_smoke; jeśli bramka zgłosi błąd w tych plikach, podaj mi go i nie poprawiaj. Nie wchodź do kontenera CAPI. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz. Nie ruszaj reports/audit.md.
+REQ: brak (jakość).
 ```

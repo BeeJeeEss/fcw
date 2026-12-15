@@ -2,7 +2,7 @@
 
 Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
 
-## Faza bieżąca: F0 – platforma
+## Faza bieżąca: F0 – platforma (bramka PASS, audyt: zamknąć z uwagami; trwają poprawki F0-11…F0-13)
 
 Bramka F0:
 
@@ -23,7 +23,10 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | zrobione, merytorycznie przyjęte: 7/7 archiwów (870,8 MB), MD5 zgodne; sprawdzone przez Orkiestratora niezależnie: MD5, CRC, 44 207 wierszy Casale bez braków, odcinek 60 s z min. TTC 27,703 s. Do wykluczenia 3 wadliwe CSV: AstaZero `ASta_040719_platoon3.csv`, `…platoon7.csv`, Cherasco `JRC-Cher_240918_rec1_part2_highway.csv` |
 | F0-03a | Data engineer | Linia copyright w tools/scenario_gen/ (D-012) | zrobione; grep i `--help` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-09 | Orkiestrator | docs/learning.md dla F0 | zrobione |
-| F0-10 | Audytor | Przegląd po F0 (reports/audit.md) | w toku (M-015) |
+| F0-10 | Audytor | Przegląd po F0 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 4 ważne, 6 drobnych. AUD-08, 09, 10 poprawione przez Orkiestratora; AUD-01 doprecyzowany (przebieg 2: oba Update po Subscribe doszły) |
+| F0-11 | Architekt | Poprawki docs/requirements.md (AUD-01…05), DRAFT v0.1.4 | w toku (M-016) |
+| F0-12 | Integrator CAPI | Poprawki skilla i komentarzy f0_smoke (AUD-01, AUD-06) | w toku (M-017) |
+| F0-13 | Build & Quality | Aktualizacja reports/static-analysis.md (AUD-07) | w toku (M-018) |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
@@ -47,7 +50,7 @@ Developerzy i Tester: bez zadań w F0.
 ## Do F1
 
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
-- Architekt: zmierzyć czas samego przesłania SOME/IP przy 20 Hz (F0-06 pokazał 4–21 ms od Update do odbioru) przed przedstawieniem ludziom `kMaxLatencyMs` (DEC-12: 10/20/50 ms, REQ-20).
+- F1-01, Integrator CAPI (w toku, M-017): pomiar opóźnienia SOME/IP przy 20 Hz, odbiór przez handler i przez odpytywanie co 20 ms; czy `Update()` bez zmiany wartości wysyła notyfikację (REQ-21). W F0-06 transport zajął 0–1 ms wg logów, resztę dało odpytywanie. Dopiero potem Architekt przedstawia `kMaxLatencyMs` (DEC-12, REQ-20).
 
 ## Otwarte pytania między agentami
 
@@ -61,6 +64,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
+- Q-004, kolejność wg audytu: najpierw DEC-01, 02, 03, 13 (oraz 11 i 17), DEC-12 po pomiarze F1-01, reszta to strojenie liczb.
 - Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Test F0-06 przeszedł (field działa w CAPI), więc rekomendacja (c) jest technicznie potwierdzona; decyzja nadal należy do ludzi.
 
 

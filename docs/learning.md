@@ -44,7 +44,7 @@ counter.Send(n)  ── SOME/IP ─────> GetNewSamples()
 - Provider: `apps/f0_smoke/provider/src/main.cc:75-121`. Consumer: `apps/f0_smoke/consumer/src/main.cc:61-111` i `:149-159`.
 - Kolejność startu nie jest gwarantowana, dlatego Consumer szuka usługi w pętli.
 - **Event** to wiadomość: kto podłączy się później, starszych nie dostanie. W naszym teście zginęła tak wartość 0.
-- **Field** to wartość ze stanem: nowy odbiorca dostaje ją po podłączeniu, w teście po ok. 22 ms (F0-06). To powód propozycji DEC-12. Przed `OfferService()` trzeba ją ustawić przez `Update()`.
+- **Field** to wartość ze stanem: nowy odbiorca dostaje ją po podłączeniu, w teście po ok. 22 ms (F0-06; w tym do 20 ms czekania, bo testowy odbiorca sprawdzał nowe dane co 20 ms). To powód propozycji DEC-12. Przed `OfferService()` trzeba ją ustawić przez `Update()`.
 
 ### 5. Kto uruchamia i zatrzymuje aplikacje
 
