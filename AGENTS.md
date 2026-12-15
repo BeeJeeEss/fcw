@@ -39,7 +39,7 @@ devcontainer up   --workspace-folder ~/merit/capi
 devcontainer exec --workspace-folder ~/merit/capi <komenda>
 ```
 
-> F0: dopóki ludzie nie ogłoszą końca ręcznego budowania CAPI, **nikt nie buduje ani nie uruchamia niczego w `~/merit/capi`** (także `devcontainer up/exec`). Czytanie plików jest dozwolone.
+> CAPI jest gotowe (sygnał ludzi 2026-12-15). W kontenerze pracuje tylko Integrator CAPI. Odtworzenie kontenera kasuje SDK, więc tylko na zlecenie Orkiestratora (`scripts/capi_up.sh --recreate --install-sdk`).
 
 ## Struktura i właściciele katalogów
 
@@ -90,7 +90,8 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 | Build z CAPI | TODO (Integrator + Build & Quality; kontener ma CMake 3.16, bez presetów) |
 | Szczegóły | `reports/build.md` |
 | Generowanie kodu `ara-gen` | TODO (Integrator) |
-| Uruchomienie / zatrzymanie aplikacji | TODO (`scripts/`, Integrator) |
+| Para testowa F0: build, konfiguracja, uruchomienie z oceną, zatrzymanie (Integrator) | `scripts/f0_build.sh`, `scripts/f0_config.sh`, `scripts/f0_run.sh`, `scripts/f0_stop.sh` |
+| Uruchomienie / zatrzymanie aplikacji FCW | TODO (`scripts/`, Integrator) |
 
 ## Komunikacja
 

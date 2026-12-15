@@ -1,0 +1,2 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
+# Python 3.10 lub nowszy. Skrypt korzysta z biblioteki standardowej.

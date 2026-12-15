@@ -508,3 +508,49 @@ Dozwolone pliki: docs/requirements.md. Zgłoś mi wynik.
 ```
 
 Wynik F0-08: DRAFT v0.1.3 przyjęty (grep: oznaczenie 4→3, 27 REQ, 17 DEC). Otwarte na F1: pomiar opóźnienia SOME/IP przed decyzją kMaxLatencyMs.
+
+Wynik F0-03: przyjęty merytorycznie (7/7 archiwów, MD5, CRC i statystyki Casale sprawdzone niezależnie przez Orkiestratora). Brakowało linii copyright → M-014.
+
+## M-014 · 2026-12-15 · Orkiestrator → Data engineer · F0-03a copyright w tools/scenario_gen/
+
+```text
+F0-03 sprawdzone i merytorycznie przyjęte: MD5 7/7, CRC (3 wadliwe CSV) i statystyki Casale zgadzają się z moim niezależnym przeliczeniem. Została jedna poprawka, F0-03a.
+
+Cel: zgodność z zasadą Copyright z AGENTS.md (D-012).
+Zmiana: w tools/scenario_gen/download_open_acc.py dodaj zaraz po shebangu linię `# Copyright 2026 Borys Strzeboński, Konrad Sawina`. Tę samą linię daj jako pierwszą w tools/scenario_gen/requirements.txt (tak samo jest w cmake/quality-tools-requirements.txt). Nic więcej nie zmieniaj.
+Ta linia obowiązuje też w przyszłych plikach .py w tools/scenario_gen/.
+
+Kryteria akceptacji (uruchom z ~/OpenBot/Shared/fcw):
+- `grep -L "Copyright 2026 Borys" tools/scenario_gen/*.py tools/scenario_gen/requirements.txt` nic nie wypisuje,
+- `python3 tools/scenario_gen/download_open_acc.py --help` kończy się kodem 0.
+
+Dozwolony katalog: tools/scenario_gen/. Bez commitów, zatwierdzam ja. Nie pobieraj danych ponownie. Zgłoś wynik obu komend.
+```
+
+Wynik F0-03a: przyjęty (grep i `--help` → exit 0).
+
+## M-015 · 2026-12-15 · Orkiestrator → Audytor · F0-10 przegląd po F0
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-10: niezależny przegląd na koniec fazy F0.
+
+Cel: ocenić, czy F0 można zamknąć i co zagraża zaliczeniu, zanim ludzie zatwierdzą kontrakty w F1.
+
+Wejście (tylko czytanie): całe repo (stan z ostatniego commita na main), docs/status.md, docs/decisions.md, docs/requirements.md (DRAFT v0.1.3), docs/learning.md, docs/ai/, reports/, .claude/skills/capi-integration/, apps/f0_smoke/, scripts/, tools/scenario_gen/, logi z uruchomień ~/OpenBot/Shared/fcw_logs/f0/.
+
+Zakres:
+1. Bramka F0 z AGENTS.md i docs/status.md: czy każdy punkt ma dowód w logach albo w wyniku komendy. Oceń sam, nie opieraj się na opisie w status.md.
+2. Zgodność repo z zasadami AGENTS.md: właściciele katalogów, copyright (D-012), brak sekretów, danych osobowych, surowych danych i logów (repo jest publiczne, D-016; sprawdź też historię git), brak niezweryfikowanego API ara::.
+3. Wymagania DRAFT: czy każde REQ jest mierzalne i testowalne, czy są sprzeczności i braki względem zakresu projektu (ara::com, ara::exec, ara::log, manifesty, obsługa błędów, testy jednostkowe i integracyjny, CMake, analiza statyczna, dokumentacja). Wskaż, które z DEC-01…17 są najważniejsze do decyzji ludzi.
+4. docs/learning.md: czy wyjaśnienia F0 są poprawne i czy odnośniki do plików i linii się zgadzają.
+5. Dokumentacja użycia AI: czy zlecenia, definicje agentów, skille i źródła są kompletne.
+
+Wyjście: reports/audit.md z sekcją F0: werdykt (zamknąć / zamknąć z uwagami / nie zamykać), tabela ustaleń (ID, waga: blokujące / ważne / drobne, dowód plik:linia lub komenda, właściciel, proponowana poprawka), osobno lista punktów, których nie dało się sprawdzić.
+
+Kryteria akceptacji: każde ustalenie ma dowód; każdy punkt zakresu 1–5 ma ocenę; `git status --short` pokazuje zmianę tylko w reports/audit.md.
+
+Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. Nie uruchamiaj niczego w kontenerze CAPI i niczego w nim nie zmieniaj. `cmake --workflow --preset ci` na hoście jest dozwolone (venv: export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH). Do ludzi nie piszesz: pytania i wynik kierujesz do mnie.
+REQ: wszystkie (przegląd szkicu).
+```

@@ -20,7 +20,10 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-01 | Integrator CAPI | Rozpoznanie CAPI (tylko czytanie), szkic skilla capi-integration, propozycja montowania repo w kontenerze, plan pustych aplikacji | zrobione, przyjęte (SKILL.md, f0_plan.md) |
 | F0-05 | Integrator CAPI | Przygotowanie smoke F0 w apps/f0_smoke/ + scripts/ (bez uruchamiania) | zrobione statycznie, nic nie uruchomione; sprawdzone przez Orkiestratora: bash -n 6/6, XML 11/11, clang-format i cpplint OK, ~/merit/capi czysty. Brak copyright w 8 plikach CMake → poprawka F0-05a zrobiona (sprawdzone grep). Przyjęte. 15 punktów [NIEPEWNE] do sprawdzenia przy pierwszym uruchomieniu |
 | F0-02 | Architekt | Szkic wymagań REQ-xx w docs/requirements.md (bez ARXML) | zrobione: DRAFT v0.1, 27 REQ, 17 decyzji DEC-01…17 dla ludzi |
-| F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | w toku: pobrane Casale i AstaZero (~110 MB), reszta w tle |
+| F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | zrobione, merytorycznie przyjęte: 7/7 archiwów (870,8 MB), MD5 zgodne; sprawdzone przez Orkiestratora niezależnie: MD5, CRC, 44 207 wierszy Casale bez braków, odcinek 60 s z min. TTC 27,703 s. Do wykluczenia 3 wadliwe CSV: AstaZero `ASta_040719_platoon3.csv`, `…platoon7.csv`, Cherasco `JRC-Cher_240918_rec1_part2_highway.csv` |
+| F0-03a | Data engineer | Linia copyright w tools/scenario_gen/ (D-012) | zrobione; grep i `--help` → exit 0 (sprawdzone przez Orkiestratora) |
+| F0-09 | Orkiestrator | docs/learning.md dla F0 | zrobione |
+| F0-10 | Audytor | Przegląd po F0 (reports/audit.md) | w toku (M-015) |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
@@ -33,7 +36,7 @@ Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integrati
 
 Przekazania na F2: proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
 
-Developerzy, Tester i Audytor: bez zadań w F0.
+Developerzy i Tester: bez zadań w F0.
 
 ## Zadania zaplanowane (po sygnale ludzi o końcu buildu CAPI)
 
@@ -43,6 +46,7 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 ## Do F1
 
+- Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - Architekt: zmierzyć czas samego przesłania SOME/IP przy 20 Hz (F0-06 pokazał 4–21 ms od Update do odbioru) przed przedstawieniem ludziom `kMaxLatencyMs` (DEC-12: 10/20/50 ms, REQ-20).
 
 ## Otwarte pytania między agentami
