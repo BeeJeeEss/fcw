@@ -12,7 +12,8 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] Decyzja ludzi: obiekt dalej niż 200 m i lista z samymi niepoprawnymi obiektami (D-022)
 - [x] D-022 wprowadzone do wymagań, architektury i formatu scenariuszy (F1-04b, przyjęte)
 - [x] Szkic ARXML interfejsów (F1-06, przyjęty)
-- [ ] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, zlecone)
+- [x] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, PASS)
+- [ ] Ostatnie poprawki i przegląd spójności przed zamrożeniem (F1-08, zlecone)
 - [ ] Zgoda ludzi na zamrożenie
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
@@ -71,12 +72,14 @@ Developerzy i Tester: bez zadań w F0.
 - F1-03, Build & Quality (zrobione, przyjęte; podłożone błędy powtórzone przez Orkiestratora w kopii repo): `analyze` zawsze z -O0, „POMINIĘTE” przy 0 jednostek, `ci` → exit 0. Zasady: D-018.
 - F1-05, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, treść wymagań bez zmian): DRAFT v0.1.6.
 - F1-06, Architekt (zrobione, przyjęte jako szkic; Orkiestrator sprawdził poprawność XML, 13 z 13 odwołań oraz pola i typy względem docs/architecture.md; zgodności ze schematem AUTOSAR nie powtarzał): model/*.arxml, model/README.md.
-- F1-07, Integrator CAPI (zlecone, M-027): próba ara-gen i przesłania kontraktu, wdrożenie SOME/IP w config/.
+- F1-07, Integrator CAPI (zrobione, przyjęte): kontrakt v0.1 generuje się i przesyła na Machine1, 64 z 64 list i 6 z 6 ostrzeżeń bez zmian. Orkiestrator porównał zapisy nadawcy i odbiorcy niezależnie od skryptu oceniającego i sprawdził na zepsutych kopiach, że skrypt wykrywa błędy (8 z 8). Nie sprawdzono: sieci między maszynami, IAM, wymuszonej kolejności startu, pracy pod obciążeniem.
+- F1-08, Architekt (zlecone, M-029): opis `distance_m`, README kontraktu po F1-07, reguła dla poziomu spoza 0–3, przegląd spójności, lista do zatwierdzenia przez ludzi.
+- F2, przed startem: Orkiestrator ustala projekt zbiorczy, który wdraża radar_provider i fcw_consumer razem (propozycja Integratora; układ nie był sprawdzony), i jego właściciela. Ścieżka scenariusza w manifeście musi być bezwzględna.
+- F3, Tester: start w różnej kolejności (REQ-23). W F1-07 procesy startowały razem.
 - Do ustalenia przed zamrożeniem: odbiorca DriverWarning, który dostanie poziom spoza 0–3, traktuje go jak `kUnavailable` (propozycja Architekta, model/README.md 2.2).
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
 - F1-04a, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, sens wymagań bez zmian): architektura v0.2, wymagania v0.1.7, format scenariuszy v0.2. Błąd pliku scenariusza niesie numer wiersza aż do logu.
 - F1-04b, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC): wymagania v0.2, architektura v0.3, format scenariuszy v0.3.
-- Po F1-07, Architekt: opis pola `distance_m` w model/fcw_types.arxml („Valid range: 0 to 200”) jest nieaktualny po D-022, poprawić tylko opis; w docs/architecture.md, 2.1, brakuje przecinka po „`timestamp_ns` przyjętej listy”.
 - Skutek D-022 (do wiadomości): gdy obiekt wyjdzie poza 200 m, ostrzeżenie gaśnie od razu, jak przy pustej liście. Dotyczy tylko zbliżania szybszego niż ok. 44 m/s, bo przy wolniejszym TTC na 200 m przekracza 4,5 s.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.

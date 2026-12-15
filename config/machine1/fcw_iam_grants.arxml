@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F1-07: uprawnienia IAM do uslug FCW na Machine1 (wzorzec: apps/f0_smoke/.../f0_iam_grants.arxml).
+  Machine1 ich dzis nie egzekwuje (iam.arxml:38-39 w CAPI), wiec ten plik nie byl sprawdzony w dzialaniu.
+  ara-gen przypisuje grant tylko pierwszemu procesowi zmapowanemu na instancje (iam_builder.py:297-313).
+  Przed wlaczeniem IAM kazdy nastepny odbiorca potrzebuje osobnej instancji REQUIRED albo DESIGN-REF w grancie.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <ELEMENTS>
+            <MACHINE>
+              <SHORT-NAME>Machine1</SHORT-NAME>
+              <MODULE-INSTANTIATIONS>
+                <IAM-MODULE-INSTANTIATION>
+                  <SHORT-NAME>IamModuleInstantiation</SHORT-NAME>
+                  <GRANT-REFS>
+                    <GRANT-REF DEST="COM-OFFER-SERVICE-GRANT">/Fcw/Grants/object_list_offer</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/Fcw/Grants/object_list_send</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/Fcw/Grants/object_list_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/Fcw/Grants/object_list_subscribe</GRANT-REF>
+                    <GRANT-REF DEST="COM-OFFER-SERVICE-GRANT">/Fcw/Grants/driver_warning_offer</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIELD-GRANT">/Fcw/Grants/driver_warning_provide</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/Fcw/Grants/driver_warning_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIELD-GRANT">/Fcw/Grants/driver_warning_use</GRANT-REF>
+                  </GRANT-REFS>
+                </IAM-MODULE-INSTANTIATION>
+              </MODULE-INSTANTIATIONS>
+            </MACHINE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>Fcw</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Grants</SHORT-NAME>
+          <ELEMENTS>
+            <COM-OFFER-SERVICE-GRANT>
+              <SHORT-NAME>object_list_offer</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedObjectList</SERVICE-INSTANCE-REF>
+            </COM-OFFER-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>object_list_send</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedObjectList</SERVICE-INSTANCE-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList/object_list</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>object_list_find</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>object_list_subscribe</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList/object_list</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+            <COM-OFFER-SERVICE-GRANT>
+              <SHORT-NAME>driver_warning_offer</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedDriverWarning</SERVICE-INSTANCE-REF>
+            </COM-OFFER-SERVICE-GRANT>
+            <COM-FIELD-GRANT>
+              <SHORT-NAME>driver_warning_provide</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedDriverWarning</SERVICE-INSTANCE-REF>
+              <ROLE>GETTER</ROLE>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-FIELD-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning/driver_warning</SERVICE-DEPLOYMENT-REF>
+            </COM-FIELD-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>driver_warning_find</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-FIELD-GRANT>
+              <SHORT-NAME>driver_warning_use</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+              <ROLE>GETTER</ROLE>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-FIELD-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning/driver_warning</SERVICE-DEPLOYMENT-REF>
+            </COM-FIELD-GRANT>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

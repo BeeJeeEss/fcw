@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F1-07: software cluster FcwContractProbe z oboma exe i trzema procesami.
+  UUID pakietu VER_100 pochodzi ze wzorca CAPI (client_distribution.arxml), UUID klastra jest nowy.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <AR-PACKAGES>
+            <AR-PACKAGE>
+              <SHORT-NAME>SoftwareClusters1</SHORT-NAME>
+              <AR-PACKAGES>
+                <AR-PACKAGE UUID="0adf1f4d-bb51-41e6-87f1-ac9008cd541c">
+                  <SHORT-NAME>VER_100</SHORT-NAME>
+                  <ELEMENTS>
+                    <SOFTWARE-CLUSTER UUID="084124b3-6c26-41bc-b3e4-173a582176af">
+                      <SHORT-NAME>FcwContractProbe</SHORT-NAME>
+                      <CATEGORY>APPLICATION_LAYER</CATEGORY>
+                      <CLAIMED-FUNCTION-GROUP-REFS>
+                        <CLAIMED-FUNCTION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CLAIMED-FUNCTION-GROUP-REF>
+                      </CLAIMED-FUNCTION-GROUP-REFS>
+                      <CONTAINED-AR-ELEMENT-REFS>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F1ContractProviderApp/exe/f1_contract_provider</CONTAINED-AR-ELEMENT-REF>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F1ContractConsumerApp/exe/f1_contract_consumer</CONTAINED-AR-ELEMENT-REF>
+                      </CONTAINED-AR-ELEMENT-REFS>
+                      <CONTAINED-PROCESS-REFS>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F1ContractProviderDeployment/f1_contract_provider_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F1ContractProviderDeployment/f1_contract_late_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F1ContractConsumerDeployment/f1_contract_consumer_process</CONTAINED-PROCESS-REF>
+                      </CONTAINED-PROCESS-REFS>
+                      <TYPE-APPROVAL>e1*2024/123*4567*89</TYPE-APPROVAL>
+                      <VENDOR-ID>1</VENDOR-ID>
+                      <VERSION>1.0.0</VERSION>
+                    </SOFTWARE-CLUSTER>
+                  </ELEMENTS>
+                </AR-PACKAGE>
+              </AR-PACKAGES>
+            </AR-PACKAGE>
+          </AR-PACKAGES>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

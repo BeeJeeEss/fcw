@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F1-07: instancje uslug FCW (ID 1) i ich porty UDP na Machine1.
+  Porty UDP: ObjectList 5201, DriverWarning 5202. Zajete na Machine1: 5000, 13400, 32000, 32001; sample 5001; f0_smoke 5101, 5102.
+  Mapowanie instancji na port procesu (SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING) jest w manifescie aplikacji, nie tutaj.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>Fcw</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>SomeipInstances</SHORT-NAME>
+          <ELEMENTS>
+            <PROVIDED-SOMEIP-SERVICE-INSTANCE>
+              <SHORT-NAME>ProvidedObjectList</SHORT-NAME>
+              <SERVICE-INTERFACE-DEPLOYMENT-REF DEST="SOMEIP-SERVICE-INTERFACE-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList</SERVICE-INTERFACE-DEPLOYMENT-REF>
+              <PROVIDED-EVENT-GROUPS>
+                <SOMEIP-PROVIDED-EVENT-GROUP>
+                  <SHORT-NAME>ProvidedObjectListEventGroup</SHORT-NAME>
+                  <EVENT-GROUP-REF DEST="SOMEIP-EVENT-GROUP">/Fcw/SomeipDeployments/ObjectList/ObjectListEventGroup</EVENT-GROUP-REF>
+                  <MULTICAST-THRESHOLD>0</MULTICAST-THRESHOLD>
+                </SOMEIP-PROVIDED-EVENT-GROUP>
+              </PROVIDED-EVENT-GROUPS>
+              <SERVICE-INSTANCE-ID>1</SERVICE-INSTANCE-ID>
+            </PROVIDED-SOMEIP-SERVICE-INSTANCE>
+            <REQUIRED-SOMEIP-SERVICE-INSTANCE>
+              <SHORT-NAME>RequiredObjectList</SHORT-NAME>
+              <SERVICE-INTERFACE-DEPLOYMENT-REF DEST="SOMEIP-SERVICE-INTERFACE-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList</SERVICE-INTERFACE-DEPLOYMENT-REF>
+              <REQUIRED-EVENT-GROUPS>
+                <SOMEIP-REQUIRED-EVENT-GROUP>
+                  <SHORT-NAME>RequiredObjectListEventGroup</SHORT-NAME>
+                  <EVENT-GROUP-REF DEST="SOMEIP-EVENT-GROUP">/Fcw/SomeipDeployments/ObjectList/ObjectListEventGroup</EVENT-GROUP-REF>
+                </SOMEIP-REQUIRED-EVENT-GROUP>
+              </REQUIRED-EVENT-GROUPS>
+              <REQUIRED-MINOR-VERSION>0</REQUIRED-MINOR-VERSION>
+              <REQUIRED-SERVICE-INSTANCE-ID>1</REQUIRED-SERVICE-INSTANCE-ID>
+              <VERSION-DRIVEN-FIND-BEHAVIOR>MINIMUM-MINOR-VERSION</VERSION-DRIVEN-FIND-BEHAVIOR>
+            </REQUIRED-SOMEIP-SERVICE-INSTANCE>
+            <PROVIDED-SOMEIP-SERVICE-INSTANCE>
+              <SHORT-NAME>ProvidedDriverWarning</SHORT-NAME>
+              <SERVICE-INTERFACE-DEPLOYMENT-REF DEST="SOMEIP-SERVICE-INTERFACE-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning</SERVICE-INTERFACE-DEPLOYMENT-REF>
+              <PROVIDED-EVENT-GROUPS>
+                <SOMEIP-PROVIDED-EVENT-GROUP>
+                  <SHORT-NAME>ProvidedDriverWarningEventGroup</SHORT-NAME>
+                  <EVENT-GROUP-REF DEST="SOMEIP-EVENT-GROUP">/Fcw/SomeipDeployments/DriverWarning/DriverWarningEventGroup</EVENT-GROUP-REF>
+                  <MULTICAST-THRESHOLD>0</MULTICAST-THRESHOLD>
+                </SOMEIP-PROVIDED-EVENT-GROUP>
+              </PROVIDED-EVENT-GROUPS>
+              <SERVICE-INSTANCE-ID>1</SERVICE-INSTANCE-ID>
+            </PROVIDED-SOMEIP-SERVICE-INSTANCE>
+            <REQUIRED-SOMEIP-SERVICE-INSTANCE>
+              <SHORT-NAME>RequiredDriverWarning</SHORT-NAME>
+              <SERVICE-INTERFACE-DEPLOYMENT-REF DEST="SOMEIP-SERVICE-INTERFACE-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning</SERVICE-INTERFACE-DEPLOYMENT-REF>
+              <REQUIRED-EVENT-GROUPS>
+                <SOMEIP-REQUIRED-EVENT-GROUP>
+                  <SHORT-NAME>RequiredDriverWarningEventGroup</SHORT-NAME>
+                  <EVENT-GROUP-REF DEST="SOMEIP-EVENT-GROUP">/Fcw/SomeipDeployments/DriverWarning/DriverWarningEventGroup</EVENT-GROUP-REF>
+                </SOMEIP-REQUIRED-EVENT-GROUP>
+              </REQUIRED-EVENT-GROUPS>
+              <REQUIRED-MINOR-VERSION>0</REQUIRED-MINOR-VERSION>
+              <REQUIRED-SERVICE-INSTANCE-ID>1</REQUIRED-SERVICE-INSTANCE-ID>
+              <VERSION-DRIVEN-FIND-BEHAVIOR>MINIMUM-MINOR-VERSION</VERSION-DRIVEN-FIND-BEHAVIOR>
+            </REQUIRED-SOMEIP-SERVICE-INSTANCE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+        <AR-PACKAGE>
+          <SHORT-NAME>SomeipMachineMappings</SHORT-NAME>
+          <ELEMENTS>
+            <SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+              <SHORT-NAME>ProvidedObjectListToMachine1</SHORT-NAME>
+              <COMMUNICATION-CONNECTOR-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</COMMUNICATION-CONNECTOR-REF>
+              <SERVICE-INSTANCE-REFS>
+                <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedObjectList</SERVICE-INSTANCE-REF>
+              </SERVICE-INSTANCE-REFS>
+              <UDP-PORT>5201</UDP-PORT>
+            </SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+            <SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+              <SHORT-NAME>RequiredObjectListToMachine1</SHORT-NAME>
+              <COMMUNICATION-CONNECTOR-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</COMMUNICATION-CONNECTOR-REF>
+              <SERVICE-INSTANCE-REFS>
+                <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+              </SERVICE-INSTANCE-REFS>
+            </SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+            <SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+              <SHORT-NAME>ProvidedDriverWarningToMachine1</SHORT-NAME>
+              <COMMUNICATION-CONNECTOR-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</COMMUNICATION-CONNECTOR-REF>
+              <SERVICE-INSTANCE-REFS>
+                <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/ProvidedDriverWarning</SERVICE-INSTANCE-REF>
+              </SERVICE-INSTANCE-REFS>
+              <UDP-PORT>5202</UDP-PORT>
+            </SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+            <SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+              <SHORT-NAME>RequiredDriverWarningToMachine1</SHORT-NAME>
+              <COMMUNICATION-CONNECTOR-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</COMMUNICATION-CONNECTOR-REF>
+              <SERVICE-INSTANCE-REFS>
+                <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+              </SERVICE-INSTANCE-REFS>
+            </SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

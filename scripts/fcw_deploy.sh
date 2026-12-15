@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
+#
+# Buduje jeden projekt SDK z apps/ i wdraza go na Machine1 razem z kontraktem
+# z model/ i wdrozeniem SOME/IP z config/. Na hoscie przechodzi do kontenera.
+#
+# config.sh bierze ARXML tylko z <-a>/model i wdraza jeden katalog naraz
+# (ara-config.sh:125-133), dlatego przed kazdym wdrozeniem skladamy
+# <projekt>/.stage/model z kopii. Katalog .stage/ jest w .gitignore projektu.
+
+set -euo pipefail
+
+# shellcheck source=lib/capi_common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/capi_common.sh"
+
+usage() {
+  cat <<EOF
+Uzycie: $(basename "$0") PROJEKT [--clean] [--ip ADRES] [-h|--help]
+
+PROJEKT to nazwa katalogu w apps/ (np. f1_contract_probe) z CMakeLists.txt
+i wlasnym model/. Kroki:
+  1. build.sh -i apps/PROJEKT
+  2. .stage/model/{contract,config,app} z model/, config/ i apps/PROJEKT/model
+  3. config.sh -m Machine1 -a apps/PROJEKT/.stage
+
+Opcje:
+  --clean     usun apps/PROJEKT/.build przed buildem
+  --ip ADRES  IP maszyny (domyslnie pierwszy adres z 'hostname -I')
+  -h, --help  ta pomoc
+
+Logi: apps/PROJEKT/.run/build.log i config.log
+Kod wyjscia: 0 = zbudowane i wdrozone, 1 = blad.
+EOF
+}
+
+project=""
+clean=0
+ip=""
+args=("$@")
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --clean) clean=1 ;;
+    --ip)
+      [[ $# -ge 2 ]] || die "--ip wymaga argumentu"
+      ip="$2"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*)
+      usage >&2
+      die "nieznana opcja: $1"
+      ;;
+    *)
+      [[ -z "${project}" ]] || die "podaj tylko jeden PROJEKT"
+      project="$1"
+      ;;
+  esac
+  shift
+done
+[[ "${project}" =~ ^[A-Za-z0-9_]+$ ]] || die "podaj nazwe katalogu z apps/"
+
+reexec_in_container ${args[@]+"${args[@]}"}
+require_container_env
+
+app_dir="${FCW_IN_CONTAINER}/apps/${project}"
+sdk_dir="${SDK_INST_DIR}/ara-sysroot"
+[[ -f "${app_dir}/CMakeLists.txt" ]] || die "brak ${app_dir}/CMakeLists.txt"
+[[ -d "${app_dir}/model" ]] || die "brak ${app_dir}/model"
+[[ -x "${sdk_dir}/build.sh" && -x "${sdk_dir}/config.sh" ]] \
+  || die "brak SDK w ${sdk_dir}; uruchom scripts/capi_up.sh --install-sdk"
+# Podmiana plikow pod dzialajacym emd dalaby mylacy wynik.
+if emd_running; then
+  die "emd dziala; najpierw scripts/f0_stop.sh"
+fi
+if [[ -z "${ip}" ]]; then
+  ip="$(hostname -I | awk '{print $1}')"
+fi
+[[ "${ip}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "zly adres IP: '${ip}'"
+
+run_dir="${app_dir}/.run"
+build_log="${run_dir}/build.log"
+config_log="${run_dir}/config.log"
+mkdir -p "${run_dir}"
+if [[ "${clean}" -eq 1 ]]; then
+  rm -rf "${app_dir}/.build"
+fi
+
+# build.sh zwraca 0 takze przy bledzie (sdk-build.sh.template:119-132).
+# install_manifest.txt powstaje na koncu udanego `make install`.
+log "build: ${sdk_dir}/build.sh -i ${app_dir}"
+rm -f "${app_dir}/.build/install_manifest.txt"
+"${sdk_dir}/build.sh" -i "${app_dir}" >"${build_log}" 2>&1 || true
+if grep -nE '(\berror\b|warning:|Error [0-9]+|aragen failed)' \
+  "${build_log}" >&2; then
+  die "bledy albo ostrzezenia w buildzie (log: ${build_log})"
+fi
+[[ -s "${app_dir}/.build/install_manifest.txt" ]] \
+  || die "build nieudany (log: ${build_log})"
+
+stage_model="${app_dir}/.stage/model"
+log "skladam ${stage_model}"
+rm -rf "${app_dir}/.stage"
+mkdir -p "${stage_model}/contract"
+cp "${FCW_IN_CONTAINER}"/model/*.arxml "${stage_model}/contract/"
+cp -r "${FCW_IN_CONTAINER}/config" "${stage_model}/config"
+cp -r "${app_dir}/model" "${stage_model}/app"
+
+log "config.sh -m Machine1 -a ${app_dir}/.stage -p ${ip}"
+"${sdk_dir}/config.sh" -m Machine1 -s "${ARA_SYSROOT}" \
+  -a "${app_dir}/.stage" -p "${ip}" >"${config_log}" 2>&1 || true
+# Komunikat z ara-config.sh:137-142; kod wyjscia pochodzi z ostatniego cp.
+grep -q 'Machine configuration updated successfully' "${config_log}" \
+  || die "configMachine nieudany (log: ${config_log})"
+[[ -x "${ARA_SYSROOT}/run.sh" ]] || die "brak ${ARA_SYSROOT}/run.sh"
+log "OK: apps/${project} wdrozone na Machine1"

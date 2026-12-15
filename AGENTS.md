@@ -92,6 +92,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 | Szczegóły | `reports/build.md` |
 | Generowanie kodu `ara-gen` | TODO (Integrator) |
 | Para testowa F0: build, konfiguracja, uruchomienie z oceną, zatrzymanie (Integrator) | `scripts/f0_build.sh`, `scripts/f0_config.sh`, `scripts/f0_run.sh`, `scripts/f0_stop.sh` |
+| Próba kontraktu jedną komendą; build i wdrożenie jednego projektu z `apps/` (Integrator) | `scripts/f1_contract_run.sh`, `scripts/fcw_deploy.sh PROJEKT` |
 | Uruchomienie / zatrzymanie aplikacji FCW | TODO (`scripts/`, Integrator) |
 
 ## Komunikacja

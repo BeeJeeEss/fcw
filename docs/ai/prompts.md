@@ -864,3 +864,22 @@ REQ: 08, 09, 10, 11, 12, 14, 25.
 ```
 
 Wynik F1-04b (M-028): przyjęte. Opis `distance_m` w ARXML i jeden przecinek do poprawy po F1-07.
+
+Wynik F1-07 (M-027): przyjęte, PASS. W ARXML nie trzeba zmieniać nazw ani typów.
+
+## M-029 · 2026-12-15 · Orkiestrator → Architekt · F1-08 poprawki przed zamrożeniem
+
+```text
+Zadanie F1-08: ostatnie poprawki kontraktu przed pytaniem ludzi o zamrożenie. Próba F1-07 przeszła: ara-gen przyjął oba pliki, listy z 0, 1, 32 i 33 obiektami i DriverWarning doszły bez zmian (szczegóły: .claude/skills/capi-integration/SKILL.md, sekcja k; config/README.md).
+
+1. model/fcw_types.arxml: popraw opis pola distance_m po D-022, tak jak proponujesz („Distance to the object. Unit: m. Valid: finite, 0 or more. Objects farther than 200 m are out of range: ignored, but not invalid.”). Zmieniasz tylko opis i komentarz z wersją, bez nazw, typów i struktury.
+2. model/README.md: sekcja 1 (pliki przeszły przez ara-gen), sekcja 2.3 i punkty 1–4 w sekcji 4 (potwierdzone, zdejmij [NIEPEWNE] i podaj źródło: F1-07), sekcja 3 (co już jest w config/ i skillu, a co zostaje na F2). Dopisz, że pola wygenerowanych struktur nie mają wartości początkowych, więc w kodzie piszemy `ObjectListType list{};`.
+3. docs/architecture.md, 2.1: brakuje przecinka po „`timestamp_ns` przyjętej listy”. Zaktualizuj też miejsca, które F1-07 potwierdziło (np. zmierzone 700 B w 3.1), jeśli są oznaczone jako analiza lub niepewne. Nie dopisuj, że coś sprawdzono w sieci: lokalnie dane szły przez gniazdo uniksowe, nie przez UDP.
+4. Reguła dla odbiorców DriverWarning: wartość level spoza 0–3 traktują jak kUnavailable. Przyjmuję Twoją propozycję z README 2.2. Wpisz ją w architekturze 3.2 i w uwadze dla odbiorców w REQ-24 jako [PROPOZYCJA – poza DEC] i dodaj do listy w sekcji 10. Ludzie zatwierdzą ją razem z zamrożeniem. To nie jest wymaganie wobec Consumera.
+5. Przejrzyj docs/requirements.md, docs/architecture.md, model/scenario_format.md i model/README.md jako całość. Sprawdź, czy nazwy, typy, jednostki, stałe i odwołania do REQ, DEC i D są takie same we wszystkich plikach. Błędy popraw. Zmiany sensu tylko zgłoś.
+6. W odpowiedzi podaj pełną listę tego, co ludzie zatwierdzają przy zamrożeniu: pliki i wersje oraz wszystkie miejsca [PROPOZYCJA – poza DEC], każde w jednym zdaniu prostym językiem, z Twoją rekomendacją. Osobno wypisz pozostałe [NIEPEWNE] i powiedz, które mogą po zamrożeniu wymusić zmianę kontraktu.
+
+Kryteria akceptacji: oba ARXML są poprawnym XML, a w `git diff` plików .arxml zmieniły się tylko opisy i komentarze; 27 REQ, 17 DEC; `git diff --check` bez uwag.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Statusu „zamrożone” nie wpisuj. Do ludzi nie piszesz.
+REQ: wszystkie, szczególnie 10, 12, 24.
+```

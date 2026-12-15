@@ -168,10 +168,11 @@ Format: objaw → przyczyna → poprawka → źródło. Wszystko z lektury; po p
 | Field: `kFieldValueIsNotValid` przy `OfferService` | brak `Update(initial)` przed ofertą | `field.Update(v)` przed `OfferService()` | `skeleton/field.h:958-977` |
 | `f0_run.sh`/grep nie widzi wartości `counter=N` | ara::log dodaje spację między argumentami: `counter= N` | regex `counter= ?[0-9]+` (poprawione w `scripts/f0_run.sh`) | F0-07, `ara_loader.log` |
 | `GetNewSamples` co poll zwraca `ComError:2` „Application holds more SamplePtrs than commited in Subscribe()” | binding nsomeip zwraca `ComErrc::kMaxSamplesReached` także przy **pustej** kolejce („no new samples”) | traktuj `kMaxSamplesReached` przy pollingu jako brak próbek (consumer F0); CAPI i tak loguje własne Warn „no new samples” | `com/com/src/nsomeip/include/ara/com/internal/nsomeip/proxy/nsomeip_event.h:308-314`, `com_error_domain.h:59` |
-| Po `config.sh` innej aplikacji znika poprzednia (np. `CMDemo_client`) | configMachine czyści katalog `swcls/` w sysroot i wdraża tylko podane `-a` | po zmianie aplikacji zawsze `config.sh` od nowa; na raz jedna aplikacja | `B2_f0_config.log:309` („cleanDir, entry:<DirEntry 'CMDemo_client'> is removed”) |
+| Po `config.sh` innej aplikacji znika poprzednia (np. `CMDemo_client`) | configMachine czyści katalog `swcls/` w sysroot i wdraża tylko podane `-a` | po zmianie aplikacji zawsze `config.sh` od nowa; na raz jedna aplikacja (dwa procesy w jednym wdrożeniu: sekcja k) | `B2_f0_config.log:309` („cleanDir, entry:<DirEntry 'CMDemo_client'> is removed”) |
 | Proces zabity SIGKILL przy zmianie FG na Off | nie zakończył się w `ExitTimeout` (domyślnie 5 s, `DefaultExitTimeout: 5`) | obsłuż SIGTERM i wyjdź z pętli; nie blokuj na `future.get()` bez timeoutu | `A4_hw_ara_loader.log` |
 | Field: pierwsza próbka u subskrybenta to dopiero następny `Update`, brak wartości bieżącej | ten sam proxy subskrybuje **najpierw event, potem field** (dwa `Subscribe` tuż po sobie): initial value fieldu nie przychodzi (2/2 przebiegi). Field subskrybowany sam (4/4) albo przed eventem (2/2): wartość bieżąca po ~22 ms (z odpytywaniem co 20 ms, `kPollPeriod` w `probe_consumer/src/main.cc`, więc to nie czas transportu) | subskrybuj fieldy **przed** eventami; po `Subscribe` zrób raz `Get()` jako zabezpieczenie | F0-06 [ZAOBSERWOWANE]; przyczyna [NIEPEWNE]: logika initial events w `isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575` (jedno initial na komunikat SD, PRS_SOMEIPSD_00571/572) |
 | `ParseError: not well-formed` w ARXML z komentarzem | `--` (np. `--late`) jest niedozwolone w komentarzu XML | nie pisz `--` w `<!-- -->` | XML 1.0; F0-06 |
+| cpplint `whitespace/indent_namespace` przy stałej z napisem w następnym wierszu | fałszywy alarm: wcięta kontynuacja bezpośrednio w namespace (typowe dla długich ścieżek InstanceSpecifier) | przenieś stałą do funkcji, która jej używa; przy tablicy daj przecinek po ostatnim elemencie | F1-07 [ZAOBSERWOWANE] |
 | Brak grantów IAM | na Machine1 egzekwowanie IAM jest wyłączone, więc brak grantu nie blokuje; F0 i tak deklaruje granty (offer/find/event) na przyszłość | – | `isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/iam.arxml:38-39`; `isoft/ara-gen/generator/parser/iam_builder.py:79-95,292-313` |
 
 ## h) F0 smoke: para `f0_provider` / `f0_consumer` (`apps/f0_smoke/`)
@@ -297,3 +298,115 @@ Wymaga wcześniej `f0_build.sh` i `f0_config.sh`. Skrypt sam startuje i zatrzymu
 - Po zmianie (F0-14) log EMD nie zawiera `Invalid SchedulingPolicy`: `~/OpenBot/Shared/fcw_logs/f1/F0-14_f0_run_ara_loader.log`.
 
 **Ograniczenia:** jedna maszyna; WSL2 (bez gwarancji czasu rzeczywistego, stąd możliwe pojedyncze skoki do 9,5 ms, przyczyny nie badano); bez obciążenia; ładunek 12 B (field) i 8 B (event), dużo mniejszy niż lista do 32 obiektów; SDK z buildu Debug; logi CAPI na poziomie DEBUG w czasie pomiaru. Po powstaniu prawdziwej ObjectList pomiar trzeba powtórzyć na jej ładunku.
+
+## k) Kontrakt FCW na Machine1 i wskazówki do F2 (F1-07, 2026-12-15)
+
+[ZAOBSERWOWANE], chyba że oznaczono inaczej. Para próbna: `apps/f1_contract_probe/` (to nie są aplikacje FCW). Logi: `~/OpenBot/Shared/fcw_logs/f1/contract/` i pliki `F1-07_*` obok.
+
+```bash
+scripts/f1_contract_run.sh              # build, wdrożenie, próba, ocena, stop; rc=0 tylko przy PASS
+scripts/f1_contract_run.sh --no-deploy  # sama próba na tym, co już wdrożone
+scripts/fcw_deploy.sh PROJEKT           # samo zbudowanie i wdrożenie dowolnego apps/PROJEKT
+scripts/f0_stop.sh --group ContractProbeGroup   # sprzątanie po przerwanej próbie
+```
+
+Po próbie wdrożona jest ostatnia aplikacja. Powrót do F0: `scripts/f0_build.sh`, `scripts/f0_config.sh`.
+
+### Jedno wdrożenie z kilku katalogów
+
+`fcw_deploy.sh` buduje `apps/PROJEKT`, składa katalog tymczasowy i podaje go do `config.sh -a`:
+
+```
+model/*.arxml           ->  apps/PROJEKT/.stage/model/contract/
+config/                 ->  apps/PROJEKT/.stage/model/config/
+apps/PROJEKT/model/     ->  apps/PROJEKT/.stage/model/app/
+```
+
+- `.stage/`, `.build/` i `.run/` muszą być w `.gitignore` projektu. W repo jest tylko jedna kopia kontraktu.
+- Przy kompilacji ara-gen czyta `model/` i `config/` prosto z repo (`cmake/f1_contract_probe.cmake`, `F1_PROBE_ARXMLS`).
+- `config/` ma to, co wspólne: ID SOME/IP, instancje, porty UDP, granty (tabela w `config/README.md`). Model aplikacji ma exe, procesy, function group, software cluster, mapowania portów i kanały logów.
+- Skrypt przerywa, gdy `emd` działa albo gdy w logu buildu jest ostrzeżenie lub błąd (`build.sh` sam zwraca 0).
+- `radar_provider` i `fcw_consumer` mają osobne katalogi, a wdrożyć trzeba je razem. Propozycja na F2: jeden projekt zbiorczy z `add_subdirectory` obu aplikacji i wspólnym `model/`. Nie sprawdzano katalogów spoza drzewa projektu.
+
+### Dwa procesy w jednym wdrożeniu
+
+| Element | Gdzie w próbie | Uwaga |
+|---|---|---|
+| `SOFTWARE-CLUSTER` | `f1_contract_distribution.arxml` | jeden; wymienia **każde** exe (`CONTAINED-AR-ELEMENT-REFS`) i **każdy** proces (`CONTAINED-PROCESS-REFS`) |
+| function group | `f1_contract_function_group.arxml` | jedna, stany `Off` i `Running`; klaster ją zgłasza w `CLAIMED-FUNCTION-GROUP-REFS` |
+| `PROCESS` + `STARTUP-CONFIG` | `f1_contract_{provider,consumer}_deployment.arxml` | osobne dla każdego procesu, także gdy dwa procesy mają to samo exe |
+| `PROCESS-TO-MACHINE-MAPPING` | tamże | po jednym na proces |
+| `SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING` | tamże | po jednym na parę proces–port; portu, którego proces nie używa, nie mapuj |
+| kanały logów i APPID | `*_deployment.arxml`, `f1_contract_machine_extension.arxml` | osobne dla każdego procesu |
+
+IAM: ara-gen daje uprawnienie tylko pierwszemu procesowi zmapowanemu na daną instancję usługi, chyba że wybierze go `DESIGN-REF` (`iam_builder.py:292-313`). Na Machine1 to nie blokuje, bo IAM nie jest egzekwowane. Przy testowym odbiorcy obok `fcw_consumer` trzeba o tym pamiętać.
+
+### Nazwy w kodzie i InstanceSpecifier
+
+Nazwy z `model/README.md`, sekcja 2.3, są potwierdzone:
+
+| | ObjectList | DriverWarning |
+|---|---|---|
+| nagłówki | `fcw/service/objectlist_{skeleton,proxy}.h` | `fcw/service/driverwarning_{skeleton,proxy}.h` |
+| klasy | `fcw::service::skeleton::ObjectListSkeleton`, `fcw::service::proxy::ObjectListProxy` | `fcw::service::skeleton::DriverWarningSkeleton`, `fcw::service::proxy::DriverWarningProxy` |
+| składowa | `object_list` (event) | `driver_warning` (field) |
+| typy w `fcw::service` | `ObjectListType`, `RadarObjectType`, `RadarObjectVectorType` (= `ara::core::Vector<RadarObjectType>`) | `DriverWarningType`, `enum class WarningLevelType : std::uint8_t` |
+
+- Exe dostaje tylko nagłówki strony, której używa (skeleton dla P-PORT, proxy dla R-PORT).
+- Pola wygenerowanych struktur nie mają wartości początkowych: pisz `ObjectListType list{};`.
+
+Wzór ścieżki: `<SHORT-NAME exe>/<SHORT-NAME ROOT-SW-COMPONENT-PROTOTYPE>/<SHORT-NAME portu>`. Nie ma w niej nazwy procesu ani pakietu.
+
+| Port | Ścieżka w próbie | Propozycja na F2 |
+|---|---|---|
+| nadawca ObjectList | `f1_contract_provider/provider/object_list_PPort` | `radar_provider/provider/object_list_PPort` |
+| odbiorca ObjectList | `f1_contract_consumer/consumer/object_list_RPort` | `fcw_consumer/consumer/object_list_RPort` |
+| nadawca DriverWarning | `f1_contract_consumer/consumer/driver_warning_PPort` | `fcw_consumer/consumer/driver_warning_PPort` |
+| odbiorca DriverWarning | `f1_contract_provider/provider/driver_warning_RPort` | w osobnym testowym odbiorcy |
+
+### Argumenty i otoczenie procesu
+
+Argument z wartością to **dwa** osobne `PROCESS-ARGUMENT`; w `argv` są wtedy dwa napisy:
+
+```xml
+<STARTUP-CONFIG>
+  <SHORT-NAME>f1_contract_provider_config</SHORT-NAME>
+  <PROCESS-ARGUMENTS>
+    <PROCESS-ARGUMENT><ARGUMENT>--start-delay-ms</ARGUMENT></PROCESS-ARGUMENT>
+    <PROCESS-ARGUMENT><ARGUMENT>3000</ARGUMENT></PROCESS-ARGUMENT>
+  </PROCESS-ARGUMENTS>
+  <SCHEDULING-POLICY>SCHED_OTHER</SCHEDULING-POLICY>
+  <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+  <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+  <TIMEOUT>
+    <ENTER-TIMEOUT-VALUE>5.0</ENTER-TIMEOUT-VALUE>
+    <EXIT-TIMEOUT-VALUE>2.0</EXIT-TIMEOUT-VALUE>
+  </TIMEOUT>
+</STARTUP-CONFIG>
+```
+
+- `argv[0]` to sama nazwa exe, bez ścieżki.
+- Katalog roboczy: `${ARA_SYSROOT}/ara/swcls/<software cluster>/1.0.0`. Użytkownik: root (uid 0).
+- Wartości `TIMEOUT` są w sekundach i trafiają do `manifest.json` (`enterTimeout`, `exitTimeout`).
+
+### Co będzie potrzebne w manifestach `radar_provider` i `fcw_consumer`
+
+| Wymaganie | W manifeście | W kodzie |
+|---|---|---|
+| start w dowolnej kolejności (REQ-23) | brak `EXECUTION-DEPENDENCY` między procesami | `FindService` w pętli aż do skutku; `driver_warning.Update(kUnavailable)` przed `OfferService()` |
+| plik scenariusza (D-021) | dwa `PROCESS-ARGUMENT`: nazwa opcji i ścieżka **bezwzględna** (katalog roboczy to `swcls/...`) | błąd pliku zgłosić przed `kRunning` |
+| opóźnienie 3000 ms (D-021) | dwa `PROCESS-ARGUMENT`: `--start-delay-ms`, `3000` | sprawdzić zakres wartości |
+| zatrzymanie w 1000 ms (DEC-15, REQ-26) | `EXIT-TIMEOUT-VALUE` > 1.0, propozycja 2.0 (domyślnie jest 5 s) | wyjście z pętli po SIGTERM |
+| szeregowanie (F0-14) | `SCHED_OTHER`, priorytet 12 | – |
+
+Nie ustalono, czy plik scenariusza da się wdrożyć razem z software clusterem [NIEPEWNE]. W kontenerze repo jest widoczne pod `/workspaces/fcw`, więc na Machine1 wystarczy ścieżka do tego katalogu.
+
+### Wynik próby kontraktu
+
+- ara-gen przyjmuje oba pliki bez ostrzeżeń, a wygenerowane nagłówki kompilują się w C++14 z `-Wall -Wextra -Wpedantic -Werror`. Cele `*_strict` włączają je zwykłym `-I`, bo przy `SYSTEM` ostrzeżenia byłyby ukryte.
+- ObjectList z 0, 1, 32 i 33 obiektami: doszło 64 z 64 list w każdym przebiegu, wszystkie pola takie same, `double` bit w bit, także NaN (4 rodzaje) i ±∞.
+- **33 obiekty przechodzą bez błędu.** Limitu 32 musi pilnować aplikacja (REQ-12).
+- DriverWarning: 4 poziomy i `source_timestamp_ns` zgodne w notyfikacji i w `Get()`. Odbiorca, który zasubskrybował 5 s po ostatnim `Update()`, dostał wartość bieżącą po ok. 21 ms (z odpytywaniem co 20 ms).
+- Rozmiar danych: 0 obiektów 12 B, 1 obiekt 33 B, 32 obiekty 684 B, 33 obiekty 705 B, DriverWarning 9 B. Nagłówek SOME/IP dodaje 16 B, czyli 700 B dla 32 obiektów.
+
+**Nie sprawdzono:** sieci między maszynami (lokalnie dane idą przez gniazdo uniksowe, sekcja j); egzekwowania IAM; wymuszonej kolejności startu (tu oba procesy startują razem); zabicia procesu po `EXIT-TIMEOUT-VALUE`; wartości enum spoza 0–3; pracy pod obciążeniem.

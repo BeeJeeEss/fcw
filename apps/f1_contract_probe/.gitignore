@@ -1,0 +1,4 @@
+# Katalog builda (build.sh), logi proby i zlozony model dla config.sh.
+.build/
+.run/
+.stage/
