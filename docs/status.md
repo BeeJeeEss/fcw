@@ -2,7 +2,19 @@
 
 Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-16.
 
-## Faza bieżąca: F1 – projekt i kontrakty
+## Faza bieżąca: F2 – implementacja (rozpoczęta 2026-12-16)
+
+Bramka F2: obie aplikacje i biblioteki zbudowane z CAPI z `-Werror`; testy jednostkowe `fcw_core` i `scenario_reader` przechodzą (`ci` → exit 0); scenariusze z oczekiwanymi wynikami w `data/scenarios/`; para FCW startuje razem na Machine1 i kończy się kodem 0 po SIGTERM.
+
+Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramka analizy). Po audycie: nagłówki `fcw_core` → równolegle implementacja, testy jednostkowe, `scenario_reader`, scenariusze → aplikacje.
+
+| ID | Agent | Zadanie | Status |
+|---|---|---|---|
+| F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zlecone |
+| F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zlecone |
+| F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zlecone |
+
+## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12 w toku)
 
 Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez ludzi i zamrożone.
 

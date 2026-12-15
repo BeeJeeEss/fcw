@@ -945,3 +945,82 @@ REQ: 23.
 ```
 
 Wynik F1-11 (M-032): przyjęte. Kontrakt v1.0 zamrożony, tag `contract-v1.0`.
+
+## M-033 · 2026-12-16 · Orkiestrator → Audytor · F1-12 przegląd po F1
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F1-12: niezależny przegląd na koniec fazy F1.
+
+Cel: ocenić, czy F1 można uznać za zamkniętą i co zagraża zaliczeniu, zanim Developerzy zaczną pisać kod według zamrożonego kontraktu.
+
+Wejście (tylko czytanie): repo na tagu contract-v1.0 i późniejszych commitach na master; docs/requirements.md v1.0, docs/architecture.md v1.0, model/ (v1.0), config/, scripts/, apps/f1_contract_probe/, .claude/skills/capi-integration/, docs/status.md, docs/decisions.md (D-019…D-024), docs/learning.md (sekcja F1), docs/ai/, reports/audit.md (sekcja F0), logi ~/OpenBot/Shared/fcw_logs/f1/.
+
+Zakres:
+1. Bramka F1: czy kontrakt jest zatwierdzony przez ludzi (D-019, D-020, D-022, D-023) i zamrożony w plikach; czy próby F1-07 i F1-09 mają dowód w logach. Oceń sam, nie z opisu w status.md.
+2. Spójność kontraktu: pola, typy, jednostki i nazwy w ARXML, architekturze (sekcja 3), wymaganiach i formacie scenariuszy; macierz REQ → test (27 z 27); czy każde REQ jest mierzalne i ma jeden oczekiwany wynik; sprzeczności między REQ.
+3. Gotowość do F2: czy Developer, Tester i Data engineer mogą pracować tylko z tych dokumentów (bez zgadywania); czego brakuje; które [NIEPEWNE] mogą zatrzymać F2.
+4. Zgodność z AGENTS.md: właściciele katalogów w commitach F1, copyright (D-012), brak sekretów, danych osobowych, surowych danych i logów w repo (repo publiczne, D-016; sprawdź też historię git), API ara:: potwierdzone w nagłówkach CAPI.
+5. Uwagi z audytu F0 (AUD-01…10): czy zamknięte.
+6. docs/learning.md, sekcja F1: poprawność wyjaśnień i odpowiedzi w „Sprawdź się”.
+7. Dokumentacja użycia AI: zlecenia F1 w docs/ai/prompts.md, decyzje, źródła.
+
+Wyjście: reports/audit.md, nowa sekcja F1: werdykt (zamknąć / zamknąć z uwagami / nie zamykać), tabela ustaleń (ID od AUD-11, waga: blokujące / ważne / drobne, dowód plik:linia lub komenda, właściciel, proponowana poprawka), lista tego, czego nie dało się sprawdzić, i pytania na obronę. Zaznacz osobno ustalenia, których poprawka wymaga zmiany zamrożonego kontraktu (to wymaga zgody ludzi).
+
+Kryteria akceptacji: każde ustalenie ma dowód; każdy punkt zakresu 1–7 ma ocenę; `git status --short` pokazuje Twoją zmianę tylko w reports/audit.md (inni agenci mogą w tym czasie zmieniać config/, scripts/ i cmake/, to nie Twoje).
+
+Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. W kontenerze CAPI niczego nie uruchamiasz i nie zmieniasz. `cmake --workflow --preset ci` na hoście jest dozwolone (export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH). Do ludzi nie piszesz, wynik kierujesz do mnie.
+REQ: wszystkie.
+```
+
+## M-034 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-01 wspólne wdrożenie FCW
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Kontrakt v1.0 jest zamrożony (D-023, tag contract-v1.0). Zaczyna się F2.
+
+Zadanie F2-01: wspólne wdrożenie radar_provider i fcw_consumer (D-024) i wzorzec celu CMake dla Developerów.
+
+Cel: Developerzy piszą w apps/radar_provider/ i apps/fcw_consumer/ tylko kod i CMakeLists.txt, a jedna komenda buduje obie aplikacje z CAPI, wdraża je razem na Machine1 i uruchamia lub zatrzymuje. Bez drugiej kopii kontraktu (model/ i config/someip/ tak jak w F1-07).
+
+Wejście: docs/architecture.md v1.0 (sekcje 2, 2.3, 4, 5, 7), docs/requirements.md v1.0 (REQ-22…27), model/ v1.0, config/, scripts/fcw_deploy.sh, Twoja lista w SKILL.md, sekcja k (manifesty F2), D-021 (argumenty Providera: ścieżka scenariusza bezwzględna, opóźnienie startu 3000 ms), DEC-15 (EXIT-TIMEOUT-VALUE 2.0 s), SCHED_OTHER, REQ-23 (bez EXECUTION-DEPENDENCY).
+
+Do zrobienia:
+1. Projekt wdrożenia w config/ (np. config/fcw/): ARXML aplikacji (executable, komponenty, porty P/R, instance specifiers), wdrożenie procesów na Machine1, function group ze stanami potrzebnymi do testów (oba procesy; tylko Provider; tylko Consumer – do testów kolejności startu w F3), argumenty procesów.
+2. Skrypty w scripts/: build + wdrożenie + uruchomienie + zatrzymanie pary FCW (np. fcw_run.sh, fcw_stop.sh), wybór pliku scenariusza argumentem, logi do ~/OpenBot/Shared/fcw_logs/f2/. Kod wyjścia ≠ 0 przy błędzie.
+3. Wzorzec dla Developerów (config/README.md albo SKILL.md, sekcja k): nazwy celów i plików wykonywalnych, jak apps/*/CMakeLists.txt włącza libs/ (fcw_core, scenario_reader, fcw_error_domain), dokładne ścieżki instance specifiers dla każdego portu, nazwy nagłówków z ara-gen, argumenty procesu Providera. Developer ma to przepisać bez zgadywania.
+4. Sprawdzenie bez prawdziwych aplikacji: zbuduj i uruchom wdrożenie z atrapami main (poza apps/radar_provider i apps/fcw_consumer, np. w apps/f1_contract_probe/ albo w .stage/), które używają docelowych instance specifiers. Oba procesy osiągają kRunning, znajdują się przez ara::com i kończą kodem 0 po SIGTERM.
+
+Uzgodnienie z Build & Quality (F2-02, równolegle): B&Q przenosi do cmake/FcwCapi.cmake ustawienie -isystem dla gen/ i sysrootu oraz eksport compile_commands.json. Jeśli potrzebujesz od B&Q konkretnej funkcji CMake, napisz to do mnie z propozycją sygnatury; do czasu jej powstania użyj rozwiązania z f0_smoke i zaznacz miejsce do podmiany.
+
+Kryteria akceptacji: build z -Werror bez ostrzeżeń; uruchomienie atrap rc=0, kRunning obu procesów i exit 0 po SIGTERM w logach emd; `cmake --workflow --preset ci` na hoście rc=0; regresja scripts/f1_contract_run.sh rc=0; wzorzec z punktu 3 kompletny.
+Dozwolone pliki: config/, scripts/, .claude/skills/capi-integration/, apps/f1_contract_probe/. Nie piszesz w apps/radar_provider/, apps/fcw_consumer/, libs/, model/, cmake/. Kontenera nie odtwarzasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: wynik każdego punktu, komendy i ścieżki logów, zmienione pliki, czego nie sprawdzono, [NIEPEWNE].
+REQ: 22, 23, 24, 26, 27.
+```
+
+## M-035 · 2026-12-16 · Orkiestrator → Build & Quality · F2-02 build z CAPI i bramka analizy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Kontrakt v1.0 jest zamrożony (D-023). Zaczyna się F2.
+
+Zadanie F2-02: build aplikacji z CAPI w cmake/ i bramka analizy statycznej dla kodu z ara::.
+
+Cel: gdy Developerzy dodadzą kod w apps/radar_provider/ i apps/fcw_consumer/, clang-tidy i -fanalyzer sprawdzą go naprawdę, a nie pominą po cichu (dziś: „POMINIĘTE: 0 jednostek”). Biblioteki libs/fcw_core i libs/scenario_reader budują się i testują na hoście jak dotąd.
+
+Wejście: reports/static-analysis.md, sekcja 5 (Twoja propozycja na F2), reports/build.md, cmake/FcwCapi.cmake, D-010, D-017, D-018, D-024, apps/f0_smoke (rozwiązanie -isystem z F0-07), apps/f1_contract_probe (aktualny build z CAPI Integratora), architektura v1.0, sekcja 2.3 (lista plików i bibliotek).
+
+Do zrobienia:
+1. cmake/FcwCapi.cmake: funkcja (np. fcw_capi_target_defaults) dla celów budowanych z CAPI: -isystem dla gen/<exe>/ i sysrootu SDK, nasze flagi z -Werror, CMAKE_EXPORT_COMPILE_COMMANDS. Działa z CMake 3.16 w kontenerze.
+2. Bramka analizy dla aplikacji z CAPI według sekcji 5: build w kontenerze daje compile_commands.json, a host przepisuje ścieżki i uruchamia clang-tidy i -fanalyzer. Gdy jednostek z apps/ jest 0, a katalogi apps/radar_provider lub apps/fcw_consumer zawierają pliki .cc, wynik ma być błędem, nie „POMINIĘTE”.
+3. Cele libs/scenario_reader (host, bez ara::) i libs/fcw_error_domain (tylko z CAPI) w głównym CMakeLists.txt, gotowe na pliki Developerów: włączane, gdy katalog ma CMakeLists.txt.
+4. Sprawdzenie na kodzie próbnym: podłóż w kopii repo (nie w repo) błąd w pliku .cc aplikacji z CAPI (np. apps/f1_contract_probe) i pokaż, że clang-tidy i -fanalyzer go zgłaszają, a na czystym kodzie wynik jest 0.
+5. reports/build.md i reports/static-analysis.md: jak to uruchomić, co sprawdzono, ograniczenia.
+
+Uzgodnienie z Integratorem CAPI (F2-01, równolegle): Integrator buduje wspólne wdrożenie w config/ i scripts/ i może poprosić przeze mnie o konkretną funkcję CMake. Budowania z CAPI nie uruchamiaj równolegle z jego przebiegami: kontener i SDK są wspólne. Uzgodnij kolejność przeze mnie, jeśli potrzebujesz kontenera.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` na hoście rc=0; podłożone błędy wykryte (dowód: log), czysty kod rc=0; 0 jednostek przy istniejących .cc w apps/ = błąd; build z CAPI z -Werror bez ostrzeżeń.
+Dozwolone pliki: główny CMakeLists.txt, cmake/, CMakePresets.json, .clang-format, .clang-tidy, CPPLINT.cfg, reports/ (poza audit.md). Nie piszesz w apps/, libs/, config/, scripts/. Kontenera nie odtwarzasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: wynik każdego punktu, komendy, ścieżki logów, zmienione pliki, czego nie sprawdzono.
+REQ: 16, 17, 18.
+```
