@@ -430,3 +430,11 @@ REQ: brak (bramka platformowa F0). Test F0-06 (NaN/inf, field) zlecę osobno po 
 
 Jeśli coś pójdzie nie tak, nie próbuj więcej niż 3 razy tej samej poprawki. Zgłoś mi błąd z logiem.
 ```
+
+## P-008 · 2026-12-15 · Ludzie → Orkiestrator · Repo publiczne
+
+```text
+możesz gdzieś zanotować, że repo jest publiczne
+```
+
+Wynik: `gh repo view` → PUBLIC; zapisane jako D-016 i zasada w AGENTS.md.

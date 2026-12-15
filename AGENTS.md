@@ -27,7 +27,7 @@ Nowa faza zaczyna się dopiero po ukończeniu poprzedniej. Aktualny stan: `docs/
 
 | Co | Ścieżka |
 |---|---|
-| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` (remote: `git@github.com:BeeJeeEss/fcw.git`, prywatne) |
+| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` (remote: `git@github.com:BeeJeeEss/fcw.git`, **publiczne**, D-016) |
 | Źródła CAPI (tylko do czytania, nie zmieniamy) | `~/merit/capi` |
 | Skille projektu | `~/OpenBot/Shared/fcw/.claude/skills/<nazwa>/SKILL.md` (czytaj po pełnej ścieżce) |
 | Surowe dane (poza repo) | `~/OpenBot/Shared/fcw_data/` |
@@ -63,6 +63,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 ## Zasady
 
 - **Styl:** Google C++ Style Guide. Pliki `snake_case.h` / `snake_case.cc`, typy i funkcje `PascalCase`, zmienne `snake_case`, pola klas z `_` na końcu, stałe `kNazwa`, jednostki w nazwach (`distance_m`, `rel_speed_mps`), bez `using namespace`.
+- **Repo jest publiczne** (D-016): wszystko, co trafia do repo, widzi każdy. Bez haseł, kluczy i tokenów, bez danych osobowych, bez surowych danych Open ACC i logów z uruchomień (te leżą w `~/OpenBot/Shared/fcw_data/` i `fcw_logs/`).
 - **Copyright** (D-012): pierwsza linia każdego pliku źródłowego (`.h`, `.cc`, `.py`, `.sh`, `CMakeLists.txt`, `*.cmake`): `// Copyright 2026 Borys Strzeboński, Konrad Sawina` (w plikach z komentarzem `#` – `# Copyright …`; w skryptach z shebangiem linia zaraz po nim). Wymaga tego cpplint (`legal/copyright`).
 - **Bez wyjątków.** Błędy zwracamy przez `ara::core::Result` (i własną domenę błędów FCW). `fcw_core` nie zależy od `ara::`.
 - **Nie zgadujemy API `ara::`.** Sprawdzamy w nagłówkach CAPI (`~/merit/capi`) i w `.claude/skills/capi-integration/SKILL.md`. Niepewne rzeczy oznaczamy wprost: **[NIEPEWNE]**.
