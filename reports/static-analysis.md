@@ -41,8 +41,8 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 Zakres: `libs/`, `apps/`, `tests/`. Poza zakresem: kod generowany przez
 ara-gen (wzorzec `FCW_GENERATED_DIR_REGEX` = `/gen/`; ara-gen zapisuje do
 `${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}` według
-`.claude/skills/capi-integration/SKILL.md`, sekcja e, do potwierdzenia po
-pierwszym buildzie w kontenerze), nagłówki CAPI, GoogleTest.
+`.claude/skills/capi-integration/SKILL.md`, sekcja e; potwierdzone w
+`flags.make` po buildzie F0, F0-07), nagłówki CAPI, GoogleTest.
 
 Wersja clang 19 (a nie 18 z Ubuntu 24.04): `ExcludeHeaderFilterRegex` jest
 dopiero od LLVM 19, a regex POSIX w `HeaderFilterRegex` nie potrafi wykluczyć
@@ -103,9 +103,11 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
-- Katalog wyjściowy ara-gen (`/gen/`): Integrator potwierdzi po pierwszym
-  buildzie w kontenerze. W trybie CAPI include'y `gen/<exe>/includes` są
-  zwykłym `-I` – do przestawienia na SYSTEM (plan w `cmake/FcwCapi.cmake`).
+- Kod ara-gen w trybie CAPI: helper library podaje `gen/<exe>/includes` jako
+  zwykłe `-I`. Rozwiązanie sprawdzone w F0-07 (`apps/f0_smoke`):
+  `target_include_directories(SYSTEM PRIVATE ...)` na naszym exe daje w
+  `flags.make` wyłącznie `-isystem`, build z `-Werror` bez ostrzeżeń. Do
+  przeniesienia do `cmake/FcwCapi.cmake` w F2.
 - Tryb z CAPI: `toolchain.cmake` dodaje `-I${SYSROOT}/usr/include` jako
   zwykłe `-I`; trzeba to przestawić na `-isystem`, inaczej ostrzeżenia z
   nagłówków CAPI złamią `-Werror`.

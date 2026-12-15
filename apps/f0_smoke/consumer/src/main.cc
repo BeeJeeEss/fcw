@@ -18,13 +18,15 @@
 #include <thread>
 #include <utility>
 
+#include "ara/com/com_error_domain.h"
 #include "ara/core/initialization.h"
 #include "ara/core/instance_specifier.h"
 #include "ara/exec/execution_client.h"
 #include "ara/log/logger.h"
 // Naglowek generowany przez ara-gen: <namespaces>/<interfejs_lowercase>_proxy.h
 // (wzorzec: hello/world/cm/servicehelloworld_proxy.h w helloworld-cm).
-// [NIEPEWNE] dokladna nazwa pliku i klasy do potwierdzenia po 1. aragen.
+// Potwierdzone po 1. aragen (F0-07):
+//   .build/consumer/gen/f0_consumer/includes/fcw/f0/f0counterservice_proxy.h
 #include "fcw/f0/f0counterservice_proxy.h"
 
 namespace {
@@ -90,7 +92,12 @@ int ConsumeCounter(ara::log::Logger& logger,
                            << static_cast<std::uint32_t>(*sample);
         },
         kMaxSampleCount);
-    if (!samples_result) {
+    // Binding nsomeip zwraca kMaxSamplesReached takze przy PUSTEJ kolejce
+    // ("no new samples"): com/com/src/nsomeip/include/ara/com/internal/
+    //   nsomeip/proxy/nsomeip_event.h:308-314; ComErrc: com_error_domain.h:59.
+    // To normalny wynik pollingu, nie blad.
+    if (!samples_result &&
+        samples_result.Error() != ara::com::ComErrc::kMaxSamplesReached) {
       logger.LogWarn() << "F0 consumer: GetNewSamples failed: "
                        << samples_result.Error();
     }

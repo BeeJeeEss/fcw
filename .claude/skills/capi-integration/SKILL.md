@@ -52,7 +52,7 @@ Ustawiane przez obraz (`ENV` w `.devcontainer/Dockerfile:71-85`), tak samo opisa
 
 Ustawiane przez `run.sh` przy `-a` (uruchomienie pojedynczej aplikacji): `LD_LIBRARY_PATH`, `ISOFT_ARA_FSH_SYSROOT`, `ISOFT_ARA_FSH_PROC_CONFIG_DIR=<exe>/../../etc/process`, `ISOFT_ARA_RUNTIME_DIR=/tmp` (`isoft/sdk-utils/src/template/are-run.sh:186-196`).
 Workspace `config.sh`: `${HOME}/.isoft` (`isoft/sdk-utils/src/template/ara-config.sh:29`).
-Zmienne procesu z manifestu: np. `proxy=192.168.1.2` w STARTUP-CONFIG klienta (`samples/helloworld-cm/model/library_for_machine1_integration/client_deployment.arxml:88-104`) [NIEPEWNE – znaczenie zmiennej nie wyjaśnione].
+Zmienne procesu z manifestu: np. `proxy=192.168.1.2` w STARTUP-CONFIG klienta (`samples/helloworld-cm/model/library_for_machine1_integration/client_deployment.arxml:88-104`) [NIEPEWNE – znaczenie zmiennej nie wyjaśnione]. F0 nie ustawia jej i komunikacja lokalna na Machine1 działa (F0-07) [ZAOBSERWOWANE].
 
 ## c) Toolchain i standard C++
 
@@ -61,9 +61,9 @@ Zmienne procesu z manifestu: np. `proxy=192.168.1.2` w STARTUP-CONFIG klienta (`
 - Toolchain file: `${SDK_INST_DIR}/toolchain/toolchain.cmake` (`CMakeCache.txt:288`); dodaje `-I${SYSROOT}/usr/include`, `-L${SYSROOT}/usr/lib` (`build/toolchain/toolchain.cmake:91,93`), `CMAKE_PREFIX_PATH` = `${SYSROOT}/usr` i `${SYSROOT}/ara/framework/${SDK_VERSION}` (`:98-102`), `TOOLCHAIN_NAME native` (`:108`).
 - **Standard: C++14 domyślnie**, C++17 tylko z opcją `-DBUILD_WITH_CXX17=ON`; `CMAKE_CXX_EXTENSIONS OFF`, C99 (`isoft/apcommon-cmake-modules/src/isoft-cmake-common.cmake:126-137`). Build sampla faktycznie ma `-std=c++14` (`samples/helloworld-cm/.build/client/src/CMakeFiles/clientd.dir/flags.make`) [ZAOBSERWOWANE].
 - **Wniosek dla FCW:** standard projektu = **C++14**, chyba że Build&Quality zdecyduje o `BUILD_WITH_CXX17=ON` (wymaga sprawdzenia, czy biblioteki SDK budowane w C++14 są ABI-zgodne z kodem C++17 – [NIEPEWNE]).
-- Flagi z sampla: `-Wall -Wextra -Wpedantic -Wshadow -Wold-style-cast -Wno-old-style-cast ...` (bez `-Werror`); definicje `-DR2011 -DHAS_ARA_COM -DHAS_NSOMEIP_BINDING ...` (`flags.make`). Nasze `-Werror` (FCW `AGENTS.md`) może łapać ostrzeżenia z nagłówków generowanych – nagłówki SDK są `-isystem`, ale `gen/<exe>/includes` są `-I` [NIEPEWNE: czy generowany kod przejdzie z `-Werror`].
+- Flagi z sampla: `-Wall -Wextra -Wpedantic -Wshadow -Wold-style-cast -Wno-old-style-cast ...` (bez `-Werror`); definicje `-DR2011 -DHAS_ARA_COM -DHAS_NSOMEIP_BINDING ...` (`flags.make`). Nasze `-Werror` (FCW `AGENTS.md`): kod ara-gen F0 przechodzi z `-Werror`, 0 ostrzeżeń (F0-07) [ZAOBSERWOWANE].
 - **Wyjątki: nie dodawaj `-fno-exceptions`.** Nagłówki CAPI i kod ara-gen używają ich wewnętrznie: `try` w `com/com/src/com/include/ara/com/internal/skeleton/skeleton.h:354`, konstruktory wygenerowanych proxy/skeletonów wołają `Initialize().ValueOrThrow()`. Nasz kod nie rzuca i nie łapie, tylko sprawdza każdy `ara::core::Result` (wzorzec: `apps/f0_smoke/*/src/main.cc`).
-- `-Werror` a kod ara-gen: wygenerowane katalogi `gen/<exe>/{includes,net-bindings}` trafiają do exe jako zwykłe `-I` (`isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74`). Natywny toolchain nie dodaje `-isystem` (robi to tylko gałąź cross w `toolchain.cmake.template`). F0 dodaje je jeszcze raz jako `SYSTEM PRIVATE` (`apps/f0_smoke/cmake/f0_smoke_warnings.cmake`) Dokumentacja GCC (Directory Options) mówi, że gdy katalog podano i przez `-isystem`, i przez `-I`, to `-I` jest ignorowane, a katalog traktowany jako systemowy [NIESPRAWDZONE – do weryfikacji po buildzie w `flags.make`/logu kompilacji]. Wyłącznik: `F0_SMOKE_WERROR=OFF` / `scripts/f0_build.sh --no-werror`.
+- `-Werror` a kod ara-gen: wygenerowane katalogi `gen/<exe>/{includes,net-bindings}` trafiają do exe jako zwykłe `-I` (`isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74`). Natywny toolchain nie dodaje `-isystem` (robi to tylko gałąź cross w `toolchain.cmake.template`). F0 dodaje je jeszcze raz jako `SYSTEM PRIVATE` (`apps/f0_smoke/cmake/f0_smoke_warnings.cmake`) Wynik w `.build/provider/src/CMakeFiles/f0_provider.dir/flags.make` (F0-07): `CXX_FLAGS` zawiera `-isystem /workspaces/fcw/apps/f0_smoke/.build/provider/gen/f0_provider/includes` i `-isystem .../gen/f0_provider/net-bindings`; **brak `-I` dla gen/**. CMake sam zostawia tylko `-isystem`, gdy ten sam katalog przychodzi jako zwykły i SYSTEM [ZAOBSERWOWANE]. Nagłówki SDK: `-isystem .../ara-sysroot/ara/framework/1.0.0/include`, wyjątek `-I.../ara-sysroot/usr/include`. Wyłącznik: `F0_SMOKE_WERROR=OFF` / `scripts/f0_build.sh --no-werror`.
 
 ## d) Mapa plików helloworld-cm (`samples/helloworld-cm/`)
 
@@ -110,7 +110,7 @@ Wzorce API ara::com (z sampla i nagłówków CAPI):
 - Z CMake (tak robi sample):
   1. `aragen-helper.cmake` ustawia `ARA_GEN_EXECUTABLE_FQN` (np. `/ClientApp/exe/clientd`, `client/files/aragen-helper.cmake:29`), `find_package(ara-gen ara-core ara-exec-execution-client ara-com ara-com-nsomeip)` (`:65-70`), `USE_NSOMEIP2 ON` (`:60-61`).
   2. `aragen_helper_add_build_helper_library()` (`client/CMakeLists.txt:62`) → `add_aragen` z `-o <DEST> -g CODE -e <exe>` (`isoft/ara-gen/cmake/ara-gen.cmake:80-191`); `--list-files` w czasie configure, błąd = `FATAL_ERROR "aragen failed!"` (`:129-132`); ARXML są `CMAKE_CONFIGURE_DEPENDS`.
-  3. Powstaje biblioteka OBJECT `${ARA_GEN_EXECUTABLE}-build-helper-library` (`isoft/ara-gen/cmake/ara-gen-helper-base.cmake:162`) z include `<DEST>/includes` i `<DEST>/net-bindings` (`:69-74`); `DEST = ${PROJECT_BINARY_DIR}/gen/${ARA_GEN_EXECUTABLE}` (`:164`). Dla F0: `f0_provider-build-helper-library`, `.build/provider/gen/f0_provider/` [NIESPRAWDZONE – do weryfikacji po buildzie].
+  3. Powstaje biblioteka OBJECT `${ARA_GEN_EXECUTABLE}-build-helper-library` (`isoft/ara-gen/cmake/ara-gen-helper-base.cmake:162`) z include `<DEST>/includes` i `<DEST>/net-bindings` (`:69-74`); `DEST = ${PROJECT_BINARY_DIR}/gen/${ARA_GEN_EXECUTABLE}` (`:164`). Dla F0: `f0_provider-build-helper-library`, `.build/provider/gen/f0_provider/includes/fcw/f0/f0counterservice_skeleton.h` (klasa `fcw::f0::skeleton::F0CounterServiceSkeleton`), `.build/consumer/gen/f0_consumer/includes/fcw/f0/f0counterservice_proxy.h` (`fcw::f0::proxy::F0CounterServiceProxy`), `net-bindings/fcw/f0/nsomeip/*_impl.h` [ZAOBSERWOWANE].
   4. `aragen_helper_register_target(TARGET <exe> TYPE EXE)` (`client/src/CMakeLists.txt:27-44`) instaluje exe do `${HOME}/.isoft/tmp/ara_binout/<FQN>/<SDK_NAME>/` (`ara-gen-helper-base.cmake:131-153`) – stamtąd bierze je `config.sh`. Dlatego build musi zrobić `make install` (`build.sh -i`), samo `make` nie wystarczy.
 - Gdzie lądują proxy/skeletony [ZAOBSERWOWANE w `samples/helloworld-cm/.build`]:
   - `client/gen/clientd/includes/hello/world/cm/servicehelloworld_proxy.h`, `servicehelloworld_common.h`, `includes/impl_type_*.h`
@@ -121,7 +121,7 @@ Wzorce API ara::com (z sampla i nagłówków CAPI):
 
 ## f) Uruchomienie helloworld-cm na Machine1
 
-Sekwencja z dokumentacji [NIESPRAWDZONE – do weryfikacji po buildzie]:
+Sekwencja z dokumentacji, uruchomiona w F0-07 (wszystkie rc=0) [ZAOBSERWOWANE]:
 
 ```bash
 # 1. build + install sampla (cmake w <prj>/.build, make install)
@@ -142,12 +142,12 @@ Co robią skrypty:
 - `config.sh`: wymaga `ara-tools/configMachine` (`ara-config.sh:97`) i istnienia `.../ara/framework/1.0.0/share/samples` (`:103-107`, wersja 1.0.0 na sztywno); woła `configMachine --keep-ara-gen-output -m /ISOFT/Development/${MACHINE} -r ${ARA_SYSROOT} ... -e ${HOME}/.isoft/tmp/ara_binout --withSDK ... --canUseExistingExe <sdk>/share/ara-arxmls ${APPLICATION}/model` (`:125-133`) → **bierze ARXML aplikacji tylko z `<-a>/model`**; podmienia IP maszyny w JSON (`:145-175`); kopiuje `run.sh` do `ARA_SYSROOT` (`:177`).
 - `run.sh -R`: `ara_loader -s ${ARA_SYSROOT} -v` na pierwszym planie, bez cgroup (`are-run.sh:198-218`); `-c <FG>.<State>` → `shell_request_client -f -s` (`:220-233`); `-s` zabija `emd` SIGTERM (`:303-324`); pomoc `:363-376` (`-a` app, `-C` odczyt FG, `-m/-M` state machine, `-u` uninstall).
 
-**Uwaga – Machine1 vs demo dwóch maszyn:** na Machine1 sample wdraża **tylko klienta**; serwer jest na Machine2 (`library_for_machine2_integration/`), a pliki serwera dla Machine1 są wyłączone (`*.arxml.del`). Na jednej maszynie klient będzie czekał w `StartFindService` bez odpowiedzi [NIEPEWNE]. Uruchomienie pary klient+serwer na Machine1 wymaga kopii sampla poza CAPI (np. w FCW) z włączonymi plikami serwera – decyzja ludzi (źródeł CAPI nie zmieniamy).
+**Uwaga – Machine1 vs demo dwóch maszyn:** na Machine1 sample wdraża **tylko klienta**; serwer jest na Machine2 (`library_for_machine2_integration/`), a pliki serwera dla Machine1 są wyłączone (`*.arxml.del`). Na jednej maszynie klient startuje (`ReportExecutionState kRunning`), ale wisi w `future.get()` (`client/src/main.cpp:93-110`); przy `HelloWorldGroup.Off` nie kończy się po SIGTERM i EMD zabija go SIGKILL po `ExitTimeout` 5 s (`Process { client_process } terminated Unexpected because of { ExitTimeout }`) [ZAOBSERWOWANE F0-07]. To zachowanie sampla, nie platformy (`EMD exited with 0`). Uruchomienie pary klient+serwer na Machine1 wymaga kopii sampla poza CAPI (np. w FCW) z włączonymi plikami serwera – decyzja ludzi (źródeł CAPI nie zmieniamy).
 
-Oczekiwane logi (teksty z kodu; prefiksy linii DLT/konsoli [NIEPEWNE]):
+Logi aplikacji idą na konsolę `ara_loader` (stdout `run.sh -R`), format: `2026/12/15 20:24:52.108 34 F0CO #COM Info [ F0 consumer received counter= 1 ]` (APPID, kontekst, poziom). **ara::log wstawia spację między argumentami strumienia** (`counter= 1`) [ZAOBSERWOWANE]. Teksty z kodu:
 - serwer: `iSOFT for CAPI: ReportExecutionState kRunning` (`server/src/main.cpp:123`), `iSOFT for CAPI: EchoMethod call from client :<msg>` (`:86`).
 - klient: `iSOFT for CAPI: Helloworld-cm-Client ReportExecutionState kRunning` (`client/src/main.cpp:91`), `... StartFindService CB called` (`:104`), `iSOFT for CAPI: Helloworld-cm-Client [n] call EchoMethod recv echo: From service iSOFT for CAPI:<msg>` (`:115-116`, `server/src/main.cpp:96`).
-- README opisuje „logs of the two machines echoing” (`README.rst:141`); logi też w dlt-viewer 2.30.0 (`docs/building_and_running_CAPI.rst:166,183`) oraz w trybie FILE do `/var/redirected/` (`machine_extension.arxml:34-121`) [NIEPEWNE: czy w kontenerze plik powstaje].
+- README opisuje „logs of the two machines echoing” (`README.rst:141`); logi też w dlt-viewer 2.30.0 (`docs/building_and_running_CAPI.rst:166,183`) oraz w trybie FILE do `/var/redirected/` (`machine_extension.arxml:34-121`) – w kontenerze powstają binarne `/var/redirected/<APPID>.dlt` (np. `F0CO.dlt`, `F0PR.dlt`, `clie.dlt`; root, czytać dlt-viewerem) [ZAOBSERWOWANE].
 
 ## g) Typowe błędy
 
@@ -164,11 +164,15 @@ Format: objaw → przyczyna → poprawka → źródło. Wszystko z lektury; po p
 | Klient helloworld-cm wisi w FindService na Machine1 | serwer sampla jest tylko na Machine2 (`server_*.arxml.del` na Machine1) | dowód ara::com daje para F0 (D-008) | sekcja f |
 | `error: no matching function for call to ...HandleType()` | `HandleType` nie ma konstruktora domyślnego | przekaż uchwyt z `FindService` bezpośrednio | `proxy.h:154-174` |
 | Field: `kFieldValueIsNotValid` przy `OfferService` | brak `Update(initial)` przed ofertą | `field.Update(v)` przed `OfferService()` | `skeleton/field.h:958-977` |
+| `f0_run.sh`/grep nie widzi wartości `counter=N` | ara::log dodaje spację między argumentami: `counter= N` | regex `counter= ?[0-9]+` (poprawione w `scripts/f0_run.sh`) | F0-07, `ara_loader.log` |
+| `GetNewSamples` co poll zwraca `ComError:2` „Application holds more SamplePtrs than commited in Subscribe()” | binding nsomeip zwraca `ComErrc::kMaxSamplesReached` także przy **pustej** kolejce („no new samples”) | traktuj `kMaxSamplesReached` przy pollingu jako brak próbek (consumer F0); CAPI i tak loguje własne Warn „no new samples” | `com/com/src/nsomeip/include/ara/com/internal/nsomeip/proxy/nsomeip_event.h:308-314`, `com_error_domain.h:59` |
+| Po `config.sh` innej aplikacji znika poprzednia (np. `CMDemo_client`) | configMachine czyści katalog `swcls/` w sysroot i wdraża tylko podane `-a` | po zmianie aplikacji zawsze `config.sh` od nowa; na raz jedna aplikacja | `B2_f0_config.log:309` („cleanDir, entry:<DirEntry 'CMDemo_client'> is removed”) |
+| Proces zabity SIGKILL przy zmianie FG na Off | nie zakończył się w `ExitTimeout` (domyślnie 5 s, `DefaultExitTimeout: 5`) | obsłuż SIGTERM i wyjdź z pętli; nie blokuj na `future.get()` bez timeoutu | `A4_hw_ara_loader.log` |
 | Brak grantów IAM | na Machine1 egzekwowanie IAM jest wyłączone, więc brak grantu nie blokuje; F0 i tak deklaruje granty (offer/find/event) na przyszłość | – | `isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/iam.arxml:38-39`; `isoft/ara-gen/generator/parser/iam_builder.py:79-95,292-313` |
 
 ## h) F0 smoke: para `f0_provider` / `f0_consumer` (`apps/f0_smoke/`)
 
-Decyzje: D-005 (C++14), D-006 (`apps/f0_smoke/` w całości Integrator), D-007 (recreate kontenera tylko po sygnale ludzi), D-008 (bramka F0). Stan: kod i skrypty gotowe, **nic nie uruchomione** [NIESPRAWDZONE – do weryfikacji po buildzie].
+Decyzje: D-005 (C++14), D-006 (`apps/f0_smoke/` w całości Integrator), D-007 (recreate kontenera tylko po sygnale ludzi), D-008 (bramka F0). Stan: **bramka F0 PASS (F0-07, 2026-12-15)**: build z `-Werror` bez ostrzeżeń, provider wysłał 16, consumer odebrał 15 różnych wartości w 15 s, oba procesy `Terminated with exit code { 0 }` po SIGTERM [ZAOBSERWOWANE]. Logi: `~/OpenBot/Shared/fcw_logs/f0/`.
 
 Układ (ścieżki względem repo FCW):
 
@@ -199,7 +203,7 @@ scripts/f0_run.sh                             # run.sh -R w tle, -c F0Group.Runn
 scripts/f0_stop.sh                            # sprzątanie, gdy f0_run.sh --keep-running albo przerwany
 ```
 
-Kryterium PASS (`f0_run.sh`): consumer zalogował `F0 consumer received counter=<n>` dla ≥ 5 różnych n w ciągu 15 s. Logi w `apps/f0_smoke/.run/` (`build.log`, `config.log`, `ara_loader.log`, `fg.log`, `collected.log`); `.build/` i `.run/` są w `.gitignore`.
+Kryterium PASS (`f0_run.sh`): consumer zalogował `F0 consumer received counter= <n>` (ze spacją) dla ≥ 5 różnych n w ciągu 15 s. Logi w `apps/f0_smoke/.run/` (`build.log`, `config.log`, `ara_loader.log`, `fg.log`, `collected.log`); `.build/` i `.run/` są w `.gitignore`. Pierwsza wartość (`counter= 0`) zwykle ginie: provider wysyła ją przed subskrypcją consumera.
 
 Kontrole statyczne na hoście (dozwolone bez kontenera):
 

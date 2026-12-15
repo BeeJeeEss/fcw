@@ -147,16 +147,17 @@ run_sudo "${run_sh}" -C F0Group >>"${fg_log}" 2>&1 \
   || warn "run.sh -C F0Group nieudany"
 
 # Teksty logow z apps/f0_smoke/{provider,consumer}/src/main.cc.
-# [NIEPEWNE] gdzie trafiaja logi aplikacji: konsola ara_loader albo pliki
-# w /var/redirected/ (tryb FILE, f0_machine_extension.arxml).
+# Logi aplikacji trafiaja na konsole ara_loader (zaobserwowane F0-07);
+# /var/redirected/ zbierane dodatkowo na wypadek trybu FILE.
 collected="${run_dir}/collected.log"
 cp "${loader_log}" "${collected}"
 if run_sudo test -d /var/redirected; then
   run_sudo grep -rh 'F0 ' /var/redirected/ >>"${collected}" 2>/dev/null || true
 fi
 
+# ara::log wstawia spacje miedzy argumentami strumienia: "counter= 3".
 count_unique() {
-  grep -oE "$1=[0-9]+" "${collected}" | sort -u | wc -l || true
+  { grep -oE "$1= ?[0-9]+" "${collected}" || true; } | tr -d ' ' | sort -u | wc -l
 }
 sent="$(count_unique 'F0 provider sent counter')"
 received="$(count_unique 'F0 consumer received counter')"

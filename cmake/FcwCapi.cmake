@@ -14,8 +14,8 @@
 #  - cele IMPORTED z find_package() CMake domyślnie traktuje jako SYSTEM,
 #  - nagłówki ara::core zawierają "throw": aplikacje bez NO_EXCEPTIONS.
 #
-# Ustalenia z Integratorem CAPI (z kodu SDK; potwierdzenie po pierwszym
-# buildzie w kontenerze, D-007):
+# Ustalenia z Integratorem CAPI (z kodu SDK; ścieżkę gen/ i -isystem
+# potwierdził flags.make po buildzie F0, F0-07):
 #  - ${SDK_INST_DIR}/ara-sysroot/build.sh -i <dir> przekazuje tylko wbudowane
 #    CMAKE_ARGS (toolchain) i -DCMAKE_INSTALL_PREFIX – nie da się nim podać
 #    -DFCW_WITH_CAPI=ON. Tryb CAPI FCW: bezpośrednio cmake z toolchainem SDK
@@ -26,6 +26,11 @@
 #    ${ARA_GEN_EXECUTABLE}-build-helper-library
 #    (isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74, 162-164),
 #  - apps/f0_smoke (F0) to osobny projekt Integratora, poza tym CMake.
+#  - F0-07: gen/<exe>/{includes,net-bindings} dodane przez nas jako
+#    target_include_directories(SYSTEM PRIVATE ...) wychodzą w flags.make
+#    wyłącznie jako -isystem (CMake usuwa duplikat -I z helper library);
+#    build z -Werror: 0 ostrzeżeń. -I${SYSROOT}/usr/include zostaje zwykłym
+#    -I (z toolchain.cmake) – punkt 3 planu nadal aktualny.
 #
 # Plan:
 #  1. Konfiguracja z -DCMAKE_TOOLCHAIN_FILE=<SDK>/toolchain.cmake w kontenerze

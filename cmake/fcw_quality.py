@@ -8,7 +8,8 @@ cmake/FcwQuality.cmake; można też uruchomić ręcznie.
 Zasady:
 - pliki zbieramy w chwili uruchomienia (nowe pliki są widoczne bez
   ponownej konfiguracji),
-- kod generowany (ara-gen) pomijamy wzorcem --exclude,
+- kod generowany (ara-gen) pomijamy wzorcem --exclude, a katalogi ukryte
+  i drzewa buildu CMake (z CMakeCache.txt) pomijamy zawsze,
 - brak plików do sprawdzenia = sukces z komunikatem,
 - brak narzędzia = błąd z instrukcją (nie ciche przejście).
 """
@@ -51,7 +52,13 @@ def collect_files(args, exts):
         if not os.path.isdir(base):
             continue
         for root, dirnames, filenames in os.walk(base):
-            dirnames.sort()
+            # Pomijamy katalogi ukryte (np. .build/ i .run/ tworzone przez
+            # build.sh SDK w apps/f0_smoke) i drzewa buildu CMake – to kod
+            # cudzy lub wygenerowany, nie nasze źródła.
+            dirnames[:] = sorted(
+                d for d in dirnames
+                if not d.startswith(".") and not os.path.isfile(
+                    os.path.join(root, d, "CMakeCache.txt")))
             for name in sorted(filenames):
                 if not name.endswith(exts):
                     continue

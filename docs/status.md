@@ -7,8 +7,8 @@ Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
 Bramka F0:
 
 - [x] CAPI zbudowane (sygnał ludzi 2026-12-15, P-007) (build, pack, instalacja SDK) – ludzie, zrobione
-- [ ] Klient `helloworld-cm` startuje na Machine1 (serwer jest tylko na Machine2, D-008) – Integrator CAPI, F0-07 w toku
-- [ ] Dwie nasze puste aplikacje (Provider, Consumer) wymieniają jeden event przez `ara::com` na Machine1 – Integrator CAPI, F0-07 w toku
+- [x] Klient `helloworld-cm` startuje na Machine1 (serwer jest tylko na Machine2, D-008) – PASS (F0-07): `kRunning` w logu, FG Driving/Off OK, `EMD exited with 0`. Uwaga: sample przy Off wisi na serwerze i dostaje SIGKILL po ExitTimeout 5 s – zachowanie sampla, nie platformy
+- [x] Dwie nasze puste aplikacje (Provider, Consumer) wymieniają jeden event przez `ara::com` na Machine1 – PASS (F0-07): 15 różnych wartości w 15 s (próg 5), oba procesy kRunning i exit 0 po SIGTERM, build z -Werror bez ostrzeżeń. Sprawdzone przez Orkiestratora w `~/OpenBot/Shared/fcw_logs/f0/`
 
 Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 
@@ -24,7 +24,9 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
-| F0-07 | Integrator CAPI | Uruchomienie bramki F0: recreate kontenera + SDK (D-007), (A) klient helloworld-cm na Machine1, (B) para f0_smoke przez ara::com; logi w ~/OpenBot/Shared/fcw_logs/f0/ | wysłane 2026-12-15, czeka na raport |
+| F0-07 | Integrator CAPI | Uruchomienie bramki F0: recreate kontenera + SDK (D-007), (A) klient helloworld-cm na Machine1, (B) para f0_smoke przez ara::com; logi w ~/OpenBot/Shared/fcw_logs/f0/ | zrobione, przyjęte; bramka F0 PASS (logi sprawdzone przez Orkiestratora). 14 z 15 [NIEPEWNE] wyjaśnione, otwarte: zmienna `proxy=` ze STARTUP-CONFIG sampla |
+| F0-06 | Integrator CAPI | Test w działaniu: (1) bity double z NaN/±inf/-0.0/subnormalną przez SOME/IP (REQ-13); (2) field notifier+getter: Update przed Offer, kolejne Update, późny subskrybent, Get (REQ-24, DEC-12) | wysłane 2026-12-15, czeka na raport |
+| F0-04c | Build & Quality | Potwierdzenie gen/ w komentarzach i raporcie; fcw_quality.py pomija ukryte katalogi i drzewa buildu (ci wracał 1 po buildzie F0) | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora) |
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
@@ -36,14 +38,13 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 | ID | Agent | Zadanie |
 |---|---|---|
-| F0-06 | Integrator CAPI | Test w działaniu: (1) NaN i ±inf Provider → Consumer przez SOME/IP, porównanie bitowe (REQ-13); (2) field: Update przed OfferService, kolejne zmiany, późny subskrybent dostaje bieżącą wartość, działa Get (DEC-12) |
 | F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) |
 
 ## Otwarte pytania między agentami
 
 - Architekt → Integrator: odpowiedziane (b) i (c) z przeglądu kodu, wpisane do REQ v0.1.2; (a) i field w działaniu → F0-06.
 
-- Build & Quality → Integrator: tryb z CAPI – odpowiedziane. (a) f0_smoke przez `build.sh -i` (nie przyjmuje dodatkowych argumentów CMake; `make install` konieczny), tryb CAPI FCW: bezpośredni cmake z toolchainem SDK, do ustalenia w F2; (b) f0_smoke to osobny projekt; (c) pip w kontenerze: nie teraz, zostaje D-010 (decyzja Orkiestratora); (d) `gen/` = `${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}` z kodu SDK, potwierdzenie (flags.make) po pierwszym buildzie.
+- Build & Quality → Integrator: tryb z CAPI – odpowiedziane. (a) f0_smoke przez `build.sh -i` (nie przyjmuje dodatkowych argumentów CMake; `make install` konieczny), tryb CAPI FCW: bezpośredni cmake z toolchainem SDK, do ustalenia w F2; (b) f0_smoke to osobny projekt; (c) pip w kontenerze: nie teraz, zostaje D-010 (decyzja Orkiestratora); (d) `gen/` = `${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}` potwierdzone w flags.make po buildzie F0-07: `.build/<app>/gen/<exe>/{includes,net-bindings}` wyłącznie jako `-isystem`; build F0 przeszedł z `-Werror`, 0 ostrzeżeń. Wyjątek: `-I…/ara-sysroot/usr/include` z SDK zwykłym -I (do obsłużenia w FcwCapi.cmake, krok 3 planu).
 
 ## Blokady
 

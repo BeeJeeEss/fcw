@@ -10,8 +10,8 @@ option(FCW_WERROR "Traktuj ostrzeżenia w naszych celach jako błędy" ON)
 # Wzorzec ścieżek kodu generowanego (ara-gen). Taki kod jest wyłączony z
 # ostrzeżeń, formatowania i linterów. Ścieżki względem katalogu źródeł,
 # separator "/". ara-gen zapisuje do ${PROJECT_BINARY_DIR}/gen/<exe>/
-# (SKILL.md capi-integration, sekcja e); Integrator potwierdzi po pierwszym
-# buildzie w kontenerze.
+# (SKILL.md capi-integration, sekcja e); potwierdzone przez Integratora w
+# flags.make po buildzie F0 (F0-07), np. .build/provider/gen/f0_provider/.
 set(FCW_GENERATED_DIR_REGEX "/gen/"
   CACHE STRING "Regex ścieżek kodu generowanego (wyłączony z jakości)")
 

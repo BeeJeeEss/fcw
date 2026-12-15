@@ -438,3 +438,43 @@ możesz gdzieś zanotować, że repo jest publiczne
 ```
 
 Wynik: `gh repo view` → PUBLIC; zapisane jako D-016 i zasada w AGENTS.md.
+
+Wynik F0-07: bramka F0 PASS (A: klient helloworld-cm kRunning na Machine1; B: 15 różnych wartości counter w 15 s, exit 0). Logi sprawdzone przez Orkiestratora w ~/OpenBot/Shared/fcw_logs/f0/.
+
+## M-012 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-06 test NaN/inf i field
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F0-07 przyjęte. Sprawdziłem logi sam: A i B PASS, a poprawkę kMaxSamplesReached potwierdziłem w nsomeip_event.h:308-314. Commituję Twoje 4 pliki.
+
+Zadanie F0-06: dwa testy w działaniu, które rozstrzygają decyzje przed zamrożeniem kontraktów w F1.
+
+Cel:
+(1) REQ-13: czy ara::com (SOME/IP) w CAPI przenosi double bez zmian bitów, także NaN, +inf, -inf, -0.0 i liczbę subnormalną.
+(2) DEC-12 wariant (c): czy field (notifier + getter) działa na Machine1 zgodnie z REQ-24.
+
+Wejście: docs/requirements.md (REQ-13, REQ-24, DEC-12; tylko czytanie), Twoje apps/f0_smoke/, scripts/, SKILL.md (sekcje o field i serializacji).
+
+Zakres i kryteria akceptacji:
+(1) Provider wysyła stałą sekwencję wartości double: 0.0, -0.0, 1.5, -123.25, DBL_MAX, DBL_MIN, subnormalna (DBL_TRUE_MIN albo std::numeric_limits<double>::denorm_min()), +inf, -inf, quiet NaN i NaN z niestandardowym payloadem (np. bity 0x7FF8000000000ABC). Consumer loguje 64 bity każdej odebranej wartości (hex przez memcpy do uint64_t). PASS, gdy dla każdej wysłanej wartości odebrane bity są identyczne. Jeśli NaN z payloadem zmieni bity, ale nadal jest NaN, zgłoś to osobno: to nie FAIL, tylko ustalenie dla REQ-13.
+(2) Field z notifierem i getterem (bez settera):
+  a. Update(wartość początkowa) przed OfferService. Dodatkowo sprawdź, że OfferService bez wcześniejszego Update zwraca błąd (podaj, jaki: oczekiwany kFieldValueIsNotValid).
+  b. Kolejne Update są odbierane przez subskrybenta.
+  c. Subskrybent, który startuje później (po kilku Update), dostaje bieżącą wartość od razu po subskrypcji.
+  d. Get po stronie proxy zwraca bieżącą wartość.
+  PASS, gdy a–d działają. Przy FAIL podaj, który punkt i dlaczego (log, plik:linia z CAPI). Wtedy DEC-12 wraca do eventu (a).
+
+Wyjście:
+- wynik (1) i (2): PASS albo FAIL, komendy z kodami wyjścia, fragmenty logów; pełne logi w ~/OpenBot/Shared/fcw_logs/f0/F06_*,
+- jak zrobiłeś test „późnego subskrybenta” (osobny proces, opóźniony start czy inny sposób),
+- nowe fakty do SKILL.md oznaczone [ZAOBSERWOWANE].
+
+Zasady:
+- Istniejący smoke F0 (f0_run.sh → rc=0) musi nadal przechodzić. Możesz rozszerzyć model i kod w apps/f0_smoke/ albo dodać obok osobny wariant. Wybór zostawiam Tobie, uzasadnij go w raporcie.
+- To model testowy w apps/f0_smoke/, nie kontrakt. model/ i docs/requirements.md są Architekta, nie zmieniasz ich.
+- Kod: C++14, Google style, bez wyjątków, copyright, clang-format i cpplint czyste, build z -Werror.
+
+Dozwolone katalogi do zapisu: apps/f0_smoke/, scripts/, .claude/skills/capi-integration/, ~/OpenBot/Shared/fcw_logs/f0/. Bez commitów.
+REQ: REQ-13, REQ-24, DEC-12.
+```

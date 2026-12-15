@@ -53,20 +53,25 @@ sudo ${ARA_SYSROOT}/run.sh -R &   # potem: sudo ${ARA_SYSROOT}/run.sh -c HelloWo
 
 Uwaga: `build.sh -i` sampla zapisuje `samples/helloworld-cm/.build/` w drzewie CAPI (tak zrobili już ludzie przy ręcznym buildzie). Każde `config.sh` przebudowuje sysroot dla jednej aplikacji z `<-a>/model`, więc F0 i helloworld-cm sprawdzamy po kolei, nie razem [NIEPEWNE].
 
-## f) Otwarte punkty [NIEPEWNE] (do zamknięcia przy pierwszym uruchomieniu)
+## f) Punkty [NIEPEWNE] – stan po F0-07 (2026-12-15)
 
-1. Nazwy wygenerowanych nagłówków i klas (`fcw/f0/f0counterservice_{skeleton,proxy}.h`, `fcw::f0::{skeleton,proxy}::F0CounterService{Skeleton,Proxy}`) – z wzorca helloworld-cm.
-2. Czy skeleton bez metod da się utworzyć bez klasy pochodnej (`CounterSkeleton::Create`).
-3. Czy `-isystem` dla `gen/` wygrywa z `-I` z helper library; czy kod ara-gen przechodzi `-Werror`.
-4. Czy configMachine scala `GRANT-REFS` z naszego pliku z platformowymi (IAM na Machine1 i tak wyłączone).
-5. Pominięta zmienna środowiskowa `proxy=...` ze STARTUP-CONFIG sampla – znaczenie nieznane.
-6. Konflikty ID 3001 / port UDP 5101 z innymi usługami platformy.
-7. `FindService(InstanceSpecifier)` na tej samej maszynie (lokalnie przez SOME/IP).
-8. Gdzie lądują logi aplikacji (konsola `ara_loader` czy `/var/redirected/`).
-9. Kod wyjścia `run.sh -c` przy sukcesie i gotowość `shell_request_client` tuż po starcie emd.
-10. `sudo` bez hasła dla `vscode` w kontenerze.
-11. Czy lista `ARA_GEN_ARXMLS` bez `machine2` wystarcza ara-gen.
-12. Długość APPLICATION-ID (`F0PR`, `F0CO` – 4 znaki jak w samplu).
-13. Czy configMachine przyjmuje dwa exe w jednym software clusterze.
-14. Domyślny `exitTimeout` dla naszych procesów (SIGKILL po SIGTERM).
-15. Czy `config.sh` dla F0 usuwa z sysroot konfigurację helloworld-cm (patrz e).
+Rozwiązane [ZAOBSERWOWANE]:
+
+1. Nagłówki/klasy zgodne z wzorcem: `fcw/f0/f0counterservice_{skeleton,proxy}.h`, `fcw::f0::{skeleton,proxy}::F0CounterService{Skeleton,Proxy}`.
+2. Skeleton bez metod tworzy się bez klasy pochodnej (`Create` działa, provider wysyła).
+3. W `flags.make` gen/ jest tylko jako `-isystem`; build z `-Werror` przechodzi, 0 ostrzeżeń.
+4. configMachine przyjął nasz `f0_iam_grants.arxml` bez błędu (IAM na Machine1 wyłączone, scalenia nie weryfikowano w JSON).
+6. Brak konfliktu ID 3001 / UDP 5101 (usługa odnaleziona, wymiana działa).
+7. `FindService(InstanceSpecifier)` lokalnie na Machine1 działa (~1 s po starcie).
+8. Logi: konsola `ara_loader` (tekst) + binarne `/var/redirected/<APPID>.dlt`.
+9. `run.sh -c` rc=0 przy pierwszej próbie („SetFgState Succeed”).
+10. `sudo -n` działa dla `vscode`.
+11. `ARA_GEN_ARXMLS` bez `machine2` wystarcza.
+12. APPLICATION-ID `F0PR`/`F0CO` widoczne w logu.
+13. Dwa exe w jednym software clusterze `F0Smoke` przyjęte.
+14. `DefaultExitTimeout: 5` s, potem SIGKILL (widoczne na `clientd`); procesy F0 kończą się same z kodem 0.
+15. Tak: `config.sh` dla F0 usuwa `CMDemo_client` z sysroot (`cleanDir`).
+
+Otwarte:
+
+5. Zmienna `proxy=...` ze STARTUP-CONFIG sampla – znaczenie nieznane; F0 działa bez niej.
