@@ -2,10 +2,10 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1.4** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
+| Status | **DRAFT v0.1.5** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F0-02, F0-08, F0-11 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -36,7 +36,7 @@ Za ISO 15623:2013, 3.16: `rel_speed_mps = v_TV − v_SV` (prędkość obiektu mi
 | `kMaxObjects` | 32 | [PROPOZYCJA – decyzja ludzi], DEC-09 |
 | `kCyclePeriodMs` | 50 ms (20 Hz) | [PROPOZYCJA – decyzja ludzi], DEC-10 |
 | `kDataTimeoutMs` | 150 ms (3 × cykl) | [PROPOZYCJA – decyzja ludzi], DEC-11 |
-| `kMaxLatencyMs` | 20 ms (niepotwierdzone pomiarem) | [PROPOZYCJA – decyzja ludzi], DEC-12; decyzja po pomiarze F1-01 |
+| `kMaxLatencyMs` | 20 ms | [PROPOZYCJA – decyzja ludzi], DEC-12; transport zmierzony w F1-01, całość do pomiaru w F3 |
 | `kShutdownTimeoutMs` | 1000 ms | [PROPOZYCJA – decyzja ludzi], DEC-15 |
 | `kLogRateLimitS` | 1 s | [PROPOZYCJA – decyzja ludzi], DEC-16 |
 
@@ -162,6 +162,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Treść:** Jeżeli przez `kDataTimeoutMs` (zegar monotoniczny Consumera, `ara::core::SteadyClock`) nie przyjęto żadnej poprawnej listy (REQ-12), system musi przejść do stanu degradacji i opublikować `kUnavailable` najpóźniej po `kDataTimeoutMs + kCyclePeriodMs` od ostatniej przyjętej listy.
 - **Uzasadnienie:** Brak danych nie może być raportowany jako „brak zagrożenia”.
 - **Weryfikacja:** integration – zatrzymanie Providera (albo koniec scenariusza, REQ-27) i pomiar czasu do `kUnavailable` (≤ 200 ms przy wartościach roboczych). unit – logika timeoutu z wstrzykiwanym zegarem.
+- **Uwaga do architektury:** upływ czasu musi być sprawdzany niezależnie od nadejścia danych (np. w pętli głównej), bo handler odbioru nie jest wywoływany, gdy Provider milczy. Jeżeli DEC-12 wybierze odbiór przez `SetReceiveHandler`, handler działa w wątku CAPI, a nie w `main` (F1-01), więc czas ostatniej przyjętej listy, poprzedni poziom i publikacja DriverWarning są współdzielone przez dwa wątki i wymagają synchronizacji. W szczególności `kUnavailable` z timeoutu nie może nadpisać poziomu z listy przyjętej w tej samej chwili. Rozwiązanie: `docs/architecture.md` (F1).
 - **Źródło:** ISO 15623:2013, 5.3.1.1 (przy błędzie systemu stan bez ostrzeżeń); `ara::core::SteadyClock` w CAPI (`core/src/core-types/include/ara/core/steady_clock.h`); wartości [PROPOZYCJA – decyzja ludzi], DEC-11.
 
 #### REQ-15 – Stan po starcie i wyjście z degradacji
@@ -207,15 +208,15 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 - **Treść:** Consumer musi opublikować DriverWarning wyznaczony z danej ObjectList najpóźniej `kMaxLatencyMs` po wysłaniu tej listy przez Providera (`timestamp_ns`), w ≥ 99 % cykli w teście 60 s na Machine1.
 - **Uzasadnienie:** Opóźnienie zjada czas reakcji kierowcy; przy 20 ms i zbliżaniu 22 m/s (80 km/h) to ok. 0.44 m drogi.
-- **Weryfikacja:** analysis/integration – różnica czasu wysłania DriverWarning i `source_timestamp_ns` (DEC-12) albo znaczników z logów obu aplikacji (ten sam zegar monotoniczny na Machine1).
-- **Źródło:** `kMaxLatencyMs`, odsetek 99 % i czas testu 60 s [PROPOZYCJA – decyzja ludzi], DEC-12. Wartość robocza 20 ms **nie jest potwierdzona pomiarem**; decyzja ludzi czeka na pomiar opóźnienia F1-01 (Integrator CAPI).
+- **Weryfikacja:** analysis/integration – różnica czasu wysłania DriverWarning i `source_timestamp_ns` (DEC-12) albo znaczników z logów obu aplikacji (ten sam zegar monotoniczny na Machine1). Koniec pomiaru = powrót z `Update()`/`Send()` ostrzeżenia w Consumerze. Liczy się tylko pierwsza publikacja dla danej listy: wartość początkowa fieldu i powtórzenia w degradacji niosą stary znacznik czasu i zawyżyłyby wynik. Pomiar wykonujemy w F3 na prawdziwej ObjectList (do `kMaxObjects` obiektów); F1-01 go nie zastępuje.
+- **Źródło:** `kMaxLatencyMs`, odsetek 99 % i czas testu 60 s [PROPOZYCJA – decyzja ludzi], DEC-12. Pomiar F1-01 (2026-12-15, Integrator CAPI; `.claude/skills/capi-integration/SKILL.md`, sekcja j) obejmuje jedno przesłanie Provider → Consumer: z odbiorem przez handler p99 ok. 1,2 ms, max 9,5 ms, 0 z 6000 próbek powyżej 20 ms; przy odpytywaniu co 20 ms w limicie 20 ms mieści się tylko ok. 95 % próbek, więc ten sposób nie spełnia wymagania przy limicie 20 ms. Budżet i ograniczenia pomiaru: sekcja 4, „Budżet opóźnienia”.
 
 #### REQ-21 – Publikacja DriverWarning w każdym cyklu
 
 - **Treść:** Consumer musi publikować DriverWarning po przetworzeniu każdej ObjectList, a w stanie degradacji co `kCyclePeriodMs` (także gdy poziom się nie zmienił).
 - **Uzasadnienie:** Odbiorca może wykryć awarię Consumera po braku publikacji; nowy subskrybent szybko dostaje aktualny stan.
 - **Weryfikacja:** integration – testowy subskrybent liczy publikacje: w 10 s pracy normalnej ≥ 190 (przy 20 Hz), w 10 s degradacji ≥ 190.
-- **Źródło:** Analiza; event vs field [PROPOZYCJA – decyzja ludzi], DEC-12.
+- **Źródło:** Analiza; event vs field [PROPOZYCJA – decyzja ludzi], DEC-12. Dla fielda: `Update()` z niezmienioną wartością wysyła notyfikację, 60 z 60 w teście F1-01 (`SKILL.md`, sekcja j). Zależy to od opcji `ARA_ENABLE_COM_EVENT_SEND_TRIGGER`, która w naszym buildzie CAPI jest wyłączona (`build/.build/apall/.build/CMakeCache.txt:51`: `OFF`); kod pomijający takie same wartości jest tylko pod `HAS_COM_EVENT_SEND_TRIGGER` (`skeleton/field.h:682-734`). Po włączeniu tej opcji trzeba to sprawdzić ponownie.
 
 ### 3.8 Platforma: `ara::com`, `ara::exec`, `ara::log`
 
@@ -239,7 +240,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) ją dostawał. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`).
 - **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
 - **Weryfikacja:** integration – testowy subskrybent (zgodnie z uwagą wyżej) odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza; dla fielda dodatkowo: subskrybent startujący po Consumerze dostaje bieżący poziom bez czekania na zmianę, a `Get` zwraca bieżący poziom.
-- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`). Field (notifier + getter, bez settera) sprawdzony w działaniu w teście F0-06 (4 przebiegi), wyniki osobno: `OfferService()` bez `Update()` zwraca `ComError:6` (`kFieldValueIsNotValid`, `com_error_domain.h:63`) – 4/4; każdy `Update` wykonany po `Subscribe` dociera do subskrybenta – 4/4; spóźniony subskrybent dostaje bieżącą wartość – 4/4; `Get` zwraca bieżącą wartość bez `RegisterGetHandler` po stronie skeletonu (`skeleton/field.h:1030`) – 4/4. Przebieg 2 jest w logu zapisany jako FAIL według kryterium skryptu „poziomy 1..4”: subskrypcja zaczęła się po `Update` 2, więc doszły tylko poziomy 3 i 4 (oba wysłane po `Subscribe`), a wartość początkowa nie przyszła (event subskrybowany przed fieldem, zob. uwaga wyżej). Czas do pierwszej wartości fieldu 21–23 ms to czas zmierzony przez konsumenta, który odpytuje co 20 ms (`apps/f0_smoke/probe_consumer/src/main.cc`, `kPollPeriod`), a nie czas transportu: w logach przebiegów 2 i 4 od `Update` do `OnNotification` w kliencie mija 0–1 ms (rozdzielczość logu 1 ms), resztę daje odpytywanie. To nie jest pomiar opóźnienia z REQ-20 (pomiar: F1-01). Szczegóły: `.claude/skills/capi-integration/SKILL.md`, sekcje g i i.
+- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`). Field (notifier + getter, bez settera) sprawdzony w działaniu w teście F0-06 (4 przebiegi), wyniki osobno: `OfferService()` bez `Update()` zwraca `ComError:6` (`kFieldValueIsNotValid`, `com_error_domain.h:63`) – 4/4; każdy `Update` wykonany po `Subscribe` dociera do subskrybenta – 4/4; spóźniony subskrybent dostaje bieżącą wartość – 4/4; `Get` zwraca bieżącą wartość bez `RegisterGetHandler` po stronie skeletonu (`skeleton/field.h:1030`) – 4/4. Przebieg 2 jest w logu zapisany jako FAIL według kryterium skryptu „poziomy 1..4”: subskrypcja zaczęła się po `Update` 2, więc doszły tylko poziomy 3 i 4 (oba wysłane po `Subscribe`), a wartość początkowa nie przyszła (event subskrybowany przed fieldem, zob. uwaga wyżej). Czas do pierwszej wartości fieldu 21–23 ms to czas zmierzony przez konsumenta, który odpytuje co 20 ms (`apps/f0_smoke/probe_consumer/src/main.cc`, `kPollPeriod`), a nie czas transportu: w logach przebiegów 2 i 4 od `Update` do `OnNotification` w kliencie mija 0–1 ms (rozdzielczość logu 1 ms), resztę daje odpytywanie. Właściwy pomiar przesłania to F1-01 (REQ-20). Szczegóły: `.claude/skills/capi-integration/SKILL.md`, sekcje g i i.
 
 #### REQ-25 – Logowanie (`ara::log`)
 
@@ -324,6 +325,22 @@ v_r,TTC_min
 
 Uproszczenie: pomija narastanie siły hamowania (ok. 0.2 s wg A.4), więc rzeczywiste minimum jest nieco wyższe. Euro NCAP Assessment Protocol SA Collision Avoidance v10.4.1, 3.3.6 przyznaje punkt za dodatkowe ostrzeżenie dopiero przy TTC > 1.2 s – ostrzeżenie później jest uznawane za zbyt późne.
 
+### Budżet opóźnienia (podstawa DEC-12)
+
+REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Składniki, odbiór przez `SetReceiveHandler`:
+
+| Składnik | Mediana | p99 | Max | > 2 ms | Skąd |
+|---|---|---|---|---|---|
+| Transport ObjectList do kodu Consumera | 0,6 ms | 1,2 ms (field), 1,1 ms (event) | 9,5 ms | 13 z 6000 | zmierzone, F1-01 |
+| Obliczenia `fcw_core` (do 32 obiektów) i ewentualne przekazanie między wątkami | – | – | – | – | **niezmierzone**, kod powstaje w F2 |
+| `Update()` ostrzeżenia | 0,2 ms | 0,5 ms | 9,0 ms | 3 z 3000 | zmierzone w F1-01 na `Update()` fieldu po stronie nadawcy |
+
+- **Typowo [ANALIZA]:** transport i `Update()` przekraczają po 2 ms łącznie w najwyżej ok. 0,3 % cykli, więc w ponad 99 % cykli zajmują razem do 4 ms. Przy limicie 20 ms na obliczenia zostaje co najmniej 16 ms, przy 10 ms co najmniej 6 ms.
+- **Najgorszy zmierzony przypadek [ANALIZA]:** suma obu maksimów to ok. 18,5 ms. Mieści się w 20 ms z zapasem ok. 1,5 ms, a nie mieści się w 10 ms.
+- **Odpytywanie co 20 ms:** p99 20,8 ms (field) i 20,7 ms (event), max 29,5 ms; powyżej 20 ms 147 i 140 z 3000 próbek, jeszcze przed obliczeniami i `Update()`.
+
+**Ograniczenia pomiaru:** WSL2 bez gwarancji czasu rzeczywistego, bez obciążenia; ładunek 8–12 B zamiast listy obiektów; jedna maszyna, dane idą przez lokalne gniazdo demona `nsomeipd`, a nie przez Ethernet; SDK z buildu Debug. Wynik potwierdza, że 20 ms jest osiągalne dla transportu, ale nie potwierdza REQ-20 w całości. **Pomiar trzeba powtórzyć na prawdziwej ObjectList w F3**; jeśli limit nie będzie spełniony, DEC-12 wraca do ludzi.
+
 ### Lista decyzji
 
 | ID | Temat | Alternatywy | Rekomendacja | Uzasadnienie |
@@ -339,7 +356,7 @@ Uproszczenie: pomija narastanie siły hamowania (ok. 0.2 s wg A.4), więc rzeczy
 | DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach |
 | DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] |
 | DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy |
-| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (notifier + getter), pola `level` + `source_timestamp_ns` | **(c)**, zapasowo (a) – zmiana w v0.1.2 | Field pasuje do „bieżącego poziomu”: nowy subskrybent i `Get` dostają aktualną wartość, a wymagana wartość początkowa to naturalnie `kUnavailable` (REQ-15). `ara-gen` i binding obsługują field – sprawdzone w działaniu w teście F0-06: wymóg `Update` przed `OfferService` 4/4, każdy `Update` po `Subscribe` dociera 4/4, wartość dla spóźnionego subskrybenta 4/4, `Get` 4/4; przebieg 2 ma w logu FAIL według kryterium „1..4”, bo subskrypcja zaczęła się po `Update` 2 (szczegóły: REQ-24, Źródło). Pułapka po stronie odbiorcy (kolejność subskrypcji event/field) jest opisana w REQ-24 jako uwaga dla odbiorców; DriverWarning w (c) ma tylko jeden field, więc w samej usłudze ten przypadek nie zachodzi. (a) zostaje wariantem zapasowym. `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / 20 / 50 ms; 20 ms to wartość robocza **niepotwierdzona pomiarem**, rekomendacja i decyzja ludzi dopiero po pomiarze F1-01 (Integrator CAPI). Czasy 21–23 ms z F0-06 zmierzył konsument odpytujący co 20 ms, więc nie są czasem transportu (REQ-24, Źródło) |
+| DEC-12 | DriverWarning: rodzaj i zawartość, limit opóźnienia, sposób odbioru ObjectList | **Rodzaj:** (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (notifier + getter), pola `level` + `source_timestamp_ns`. **`kMaxLatencyMs`:** 10 / **20** / 50 ms. **Odbiór ObjectList:** (h) `SetReceiveHandler`; (p) odpytywanie co 20 ms | **(c)**, zapasowo (a); **20 ms**; **(h)** | **Rodzaj:** Field pasuje do „bieżącego poziomu”: nowy subskrybent i `Get` dostają aktualną wartość, a wymagana wartość początkowa to naturalnie `kUnavailable` (REQ-15). `ara-gen` i binding obsługują field – sprawdzone w działaniu w teście F0-06: wymóg `Update` przed `OfferService` 4/4, każdy `Update` po `Subscribe` dociera 4/4, wartość dla spóźnionego subskrybenta 4/4, `Get` 4/4; przebieg 2 ma w logu FAIL według kryterium „1..4”, bo subskrypcja zaczęła się po `Update` 2 (szczegóły: REQ-24, Źródło). Pułapka po stronie odbiorcy (kolejność subskrypcji event/field) jest opisana w REQ-24 jako uwaga dla odbiorców; DriverWarning w (c) ma tylko jeden field, więc w samej usłudze ten przypadek nie zachodzi. (a) zostaje wariantem zapasowym. `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. Opóźnienie nie rozstrzyga między fieldem a eventem: w F1-01 p99 różni się o mniej niż 0,1 ms (1172 i 1108 µs, odbiór przez handler). **Limit:** 20 ms mieści zmierzony transport i `Update()` z zapasem na niezmierzone obliczenia; 10 ms przekracza już suma zmierzonych maksimów; 50 ms to cały cykl i ok. 1,1 m drogi przy 80 km/h (zob. „Budżet opóźnienia”). **Odbiór:** jest częścią tej decyzji, a nie treścią REQ-20, bo zależy od limitu: przy 20 ms (p) nie spełnia 99 %, przy 50 ms byłoby dopuszczalne i prostsze. Koszt (h): handler działa w wątku CAPI, więc dane wspólne z pętlą główną i timeoutem wymagają synchronizacji (REQ-14, szczegóły w `docs/architecture.md`) |
 | DEC-13 | Kryterium najgroźniejszego obiektu | (a) min TTC; (b) najbliższy obiekt (ISO 15623 3.19); (c) max wymagane opóźnienie `A_req` (ISO 15623 3.17) | **(a)** | Spójne z progami TTC; (b) pomija szybko zbliżający się dalszy obiekt; (c) wymaga przyspieszeń, których nie mamy |
 | DEC-14 | Typ błędu w `fcw_core` | (a) własny `Expected<T, FcwError>`-podobny typ; (b) kod błędu + parametr wyjściowy; (c) **niedostępny**: `std::optional` + osobny kod | **(a)** | Ten sam styl co `ara::core::Result`, prosta konwersja w Consumerze. (c) odpada: `std::optional` jest z C++17, a projekt używa C++14 (D-005); wybór między (a) i (b) |
 | DEC-15 | `kShutdownTimeoutMs` | 500 / **1000** / 3000 ms | **1000 ms** | Pętla `helloworld-cm` śpi 1000 ms; nasza pętla cyklu 50 ms mieści się z zapasem |
@@ -405,3 +422,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.1.2 | 2026-12-15 | Odpowiedzi Integratora CAPI: REQ-13 (NaN/±∞ przechodzą wg kodu, test po buildzie), REQ-26 (bez `kTerminating`, własny handler SIGTERM, limit `EXIT-TIMEOUT-VALUE`), REQ-24 i DEC-12 (rekomendacja zmieniona z eventu na field, event jako zapas) |
 | 0.1.3 | 2026-12-15 | Wyniki testu F0-06 (F0-08): REQ-13 – zdjęte [ZALEŻY OD WERYFIKACJI CAPI], `double` (w tym NaN/±∞) przechodzi bit w bit; REQ-24 i DEC-12 – wariant (c) field potwierdzony w działaniu, dodana uwaga dla odbiorców DriverWarning (fieldy przed eventami, raz `Get()` po `Subscribe`). DEC-12 nadal czeka na decyzję ludzi (Q-004) |
 | 0.1.4 | 2026-12-15 | Poprawki po audycie F0 (F0-11): AUD-01 – REQ-24 i DEC-12, wyniki F0-06 rozpisane osobno, opisany FAIL przebiegu 2; AUD-02 – `kMaxLatencyMs` (1.2, REQ-20, DEC-12) niepotwierdzone pomiarem, decyzja po F1-01, 21–23 ms opisane jako czas z odpytywaniem; AUD-03 – DEC-14 (c) niedostępny w C++14; AUD-04 – REQ-13 sprawdza Providera (plik → subskrybent), nie Consumera; AUD-05 – REQ-26, odnośnik do SIGKILL. Żadna decyzja DEC nie jest zatwierdzona |
+| 0.1.5 | 2026-12-15 | Wynik pomiaru F1-01 (F1-02): nowa podsekcja „Budżet opóźnienia”; `kMaxLatencyMs` – rekomendacja 20 ms, powtórka pomiaru w F3 (1.2, REQ-20, DEC-12); DEC-12 – dodany sposób odbioru ObjectList (rekomendacja: `SetReceiveHandler`), opóźnienie nie rozstrzyga field/event; REQ-14 – uwaga o wątkach; REQ-20 – doprecyzowany koniec pomiaru; REQ-21 – `Update()` bez zmiany wartości wysyła notyfikację. Żadna decyzja DEC nie jest zatwierdzona |

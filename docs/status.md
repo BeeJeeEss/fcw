@@ -62,7 +62,8 @@ Developerzy i Tester: bez zadań w F0.
 
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
-- F1-02, Architekt (w toku, M-020): wynik F1-01 w wymaganiach i rekomendacja DEC-12, DRAFT v0.1.5.
+- F1-02, Architekt (zrobione, przyjęte; diff i liczby sprawdzone przez Orkiestratora z CSV): DRAFT v0.1.5. DEC-12 gotowa do decyzji ludzi: field, 20 ms, odbiór przez handler. Suma zmierzonych maksimów przesłania i wysłania ostrzeżenia to ok. 18,5 ms, bez obliczeń, które nie są jeszcze zmierzone.
+- Tester, F3: w REQ-20 liczy się tylko pierwsza publikacja dla danej listy; wartość początkowa fieldu i powtórzenia niosą stary znacznik czasu.
 - F1-03, Build & Quality (w toku, M-022): `analyze` zawsze z -O0 i komunikat „POMINIĘTE” przy 0 jednostek. Próba Orkiestratora: przy -O2 `-fanalyzer` przeoczył 1 z 6 podłożonych błędów, przy -O0 żadnego.
 - F1-04, Architekt (zlecone, M-023, po F1-02): szkic docs/architecture.md i model/scenario_format.md.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
@@ -82,7 +83,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Q-004, kolejność wg audytu: najpierw DEC-01, 02, 03, 13 (oraz 11 i 17), DEC-12 po F1-02 (rekomendacja Architekta z wynikiem pomiaru), reszta to strojenie liczb.
+- Q-004, kolejność wg audytu: najpierw DEC-01, 02, 03, 13 (oraz 11 i 17), a także DEC-12 (rekomendacja po pomiarze w v0.1.5), reszta to strojenie liczb.
 - Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Test F0-06 przeszedł (field działa w CAPI), więc rekomendacja (c) jest technicznie potwierdzona; decyzja nadal należy do ludzi.
 
 

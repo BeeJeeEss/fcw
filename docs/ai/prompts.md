@@ -727,3 +727,5 @@ W odpowiedzi podaj zwykłym językiem: co ludzie muszą rozstrzygnąć ponad DEC
 Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
 REQ: wszystkie.
 ```
+
+Wynik F1-02 (M-020): przyjęty, DRAFT v0.1.5; liczby w budżecie opóźnienia sprawdzone przez Orkiestratora z surowych CSV.
