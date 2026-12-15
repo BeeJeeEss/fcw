@@ -2,15 +2,15 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.3** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Wersja formatu | 1 |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-04a, F1-05 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05 |
 | Korzystają | `radar_provider` (odczyt), Data engineer (tworzenie), Tester (oczekiwane wyniki) |
-| Powiązane | `docs/requirements.md` (REQ-13, REQ-19, REQ-27), `docs/architecture.md` |
+| Powiązane | `docs/requirements.md` (REQ-10, REQ-12, REQ-13, REQ-19, REQ-27), `docs/architecture.md` |
 
-Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–5 i 7. Reguła REQ-12 „wszystkie obiekty niepoprawne = lista odrzucona” czeka na decyzję ludzi. Od niej zależą: wiersz 150 ms w przykładzie (sekcje 1 i 6), przerwa w danych (sekcja 3) i granica 200 m (sekcja 7.3).
+Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–5 i 7. Zasady, według których Consumer przyjmuje albo odrzuca listę, nie należą do formatu. Ludzie zatwierdzili je w D-022 (REQ-10, REQ-12): lista z samymi niepoprawnymi obiektami jest odrzucona, a obiekt dalej niż 200 m jest poza zasięgiem i nie jest błędem.
 
 ## 1. Skrót
 
@@ -21,7 +21,7 @@ Plik CSV. Jeden wiersz to jeden obiekt w jednej chwili. Kolejne wiersze z tym sa
 ```text
 # fcw_scenario_version: 1
 # cycle_period_ms: 50
-# row_count: 7
+# row_count: 8
 # source: synthetic, example for model/scenario_format.md
 time_ms,id,distance_m,rel_speed_mps,quality_pct
 0,1,40.0,-10.0,90
@@ -31,6 +31,7 @@ time_ms,id,distance_m,rel_speed_mps,quality_pct
 150,1,nan,-10.0,90
 150,2,38.0,-inf,90
 200,1,25.0,-10.0,90
+250,1,250.0,-10.0,90
 ```
 
 Co z niego wynika według wymagań:
@@ -42,6 +43,7 @@ Co z niego wynika według wymagań:
 | 100 | pusta lista | `kNone` (REQ-09) |
 | 150 | oba obiekty niepoprawne | lista odrzucona, poziom bez zmian (REQ-12) |
 | 200 | TTC 2,5 s | `kCollision` |
+| 250 | jedyny obiekt jest poza zasięgiem (250 m) | lista przyjęta, jak pusta: `kNone` (REQ-09, REQ-10, REQ-12) |
 
 ## 2. Plik
 
@@ -76,7 +78,7 @@ Wiersz nazw kolumn musi brzmieć dokładnie tak: `time_ms,id,distance_m,rel_spee
 | `rel_speed_mps` | m/s, ujemna = zbliżanie (DEC-01) | liczba rzeczywista, sekcja 4 | `rel_speed_mps` |
 | `quality_pct` | % | liczba całkowita 0–255 | `quality_pct` |
 
-Zakresy `id` i `quality_pct` to zakresy typów z kontraktu. Wartość 101 w `quality_pct` jest więc poprawna składniowo, a odrzuca ją Consumer (REQ-11). Tak samo odległość ujemna lub ponad 200 m.
+Zakresy `id` i `quality_pct` to zakresy typów z kontraktu. Wartość 101 w `quality_pct` jest więc poprawna składniowo, a dopiero Consumer uznaje obiekt za niepoprawny (REQ-11). Tak samo odległość ujemna. Odległość ponad 200 m też jest poprawna składniowo; Consumer uznaje taki obiekt za będący poza zasięgiem, a nie za błędny (REQ-10).
 
 ## 3. Czas i ramki
 
@@ -84,7 +86,7 @@ Zakresy `id` i `quality_pct` to zakresy typów z kontraktu. Wartość 101 w `qua
 - Wiersze jednej ramki stoją obok siebie. Kolejność obiektów w liście jest taka jak w pliku.
 - **Wiele obiektów:** kilka wierszy z tym samym `time_ms`. Format nie ogranicza ich liczby: 33 obiekty to poprawny plik, bo potrzebuje go test REQ-12. `id` może się powtarzać.
 - **Pusta lista:** jeden wiersz z samym `time_ms` i czterema pustymi polami, np. `100,,,,`. W tej ramce nie może być innych wierszy. Wiersz z częścią pustych pól jest błędem.
-- **Przerwa w danych:** plik nie może jej zawierać. Przerwę uzyskuje się przez koniec scenariusza (REQ-27) albo przez kolejne ramki z samymi niepoprawnymi obiektami (REQ-12).
+- **Przerwa w danych:** plik nie może jej zawierać. Przerwę uzyskuje się przez koniec scenariusza (REQ-27) albo przez kolejne ramki z samymi niepoprawnymi obiektami (REQ-12). Obiekty poza zasięgiem się do tego nie nadają: wystarczy jeden, żeby lista była przyjęta.
 - Plik musi mieć co najmniej jedną ramkę.
 - `timestamp_ns` nie występuje w pliku. Provider wstawia czas wysłania (DEC-09), dlatego powtórzony lub cofnięty `timestamp_ns` (REQ-12) testuje tylko test jednostkowy.
 
@@ -122,7 +124,7 @@ Provider czyta i sprawdza **cały plik przed `OfferService()`**.
 |---|---|
 | nie da się otworzyć pliku | wpis Error ze ścieżką, `EXIT_FAILURE` |
 | błąd w dowolnym wierszu albo w nagłówku | cały plik odrzucony, wpis Error z numerem wiersza i powodem, `EXIT_FAILURE`, **żadna lista nie jest publikowana** (REQ-13, REQ-27) |
-| wartość poprawna składniowo, ale zła dla FCW (NaN, −5 m, jakość 101) | publikowana bez zmian (REQ-13) |
+| wartość poprawna składniowo, ale zła dla FCW (NaN, −5 m, jakość 101) albo poza zasięgiem (250 m) | publikowana bez zmian (REQ-13) |
 | koniec pliku po poprawnej ramce | Provider przestaje publikować, dalej oferuje usługę, wpis Info „koniec scenariusza” (DEC-17) |
 
 Wiersze liczymy od 1, razem z nagłówkiem. Zgłaszany jest pierwszy błąd w pliku. Kody błędów: `docs/architecture.md`, sekcja 2.2.
@@ -137,10 +139,10 @@ Kolumny: `time_ms,list,level,object_id,ttc_s`, jeden wiersz na ramkę.
 
 | Kolumna | Wartości |
 |---|---|
-| `list` | `ok` albo `rejected` (REQ-12) |
+| `list` | `ok` albo `rejected` (REQ-12); lista z obiektem poza zasięgiem to `ok`, jeśli nie ma za dużo obiektów |
 | `level` | `kNone`, `kPreliminary`, `kCollision`, `kUnavailable`, `any` |
 | `object_id` | `id` najgroźniejszego obiektu albo puste |
-| `ttc_s` | liczba w sekundach, `no_ttc` albo puste, gdy lista jest odrzucona |
+| `ttc_s` | liczba w sekundach; `no_ttc`, gdy lista jest przyjęta, ale nie ma najgroźniejszego obiektu (REQ-08); puste, gdy lista jest odrzucona |
 
 **Przykład** do scenariusza z sekcji 1:
 
@@ -151,6 +153,7 @@ time_ms,list,level,object_id,ttc_s
 100,ok,kNone,,no_ttc
 150,rejected,kNone,,
 200,ok,kCollision,1,2.5
+250,ok,kNone,,no_ttc
 ```
 
 `level` to poziom po przetworzeniu tej ramki. Lista odrzucona nie zmienia poziomu (REQ-12).
@@ -203,7 +206,8 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 
 - Odcinek musi mieć stały krok 0,1 s. Przez lukę w czasie nie interpolujemy: odcinek trzeba tam podzielić.
 - `Time` z danych przeliczamy na `time_ms` od zera.
-- Wybieramy odcinki z odległością 0–200 m. Przy jednym obiekcie odległość ponad 200 m oznacza odrzucenie całej listy (REQ-12), a po 150 ms `kUnavailable` zamiast „brak zagrożenia”.
+- **Górna granica 200 m: propozycja, żeby z niej zrezygnować.** Po D-022 obiekt dalej niż 200 m nie psuje scenariusza: lista jest przyjęta, a wynik jest jak dla pustej listy. Odcinka nie trzeba więc przycinać, a przejście przez 200 m jest dobrym testem REQ-10 na prawdziwych danych. Wartości ponad 200 m zostają w pliku bez zmian, a oczekiwany wynik to `object_id` puste i `no_ttc`. Odcinki, które w całości leżą dalej niż 200 m, pomijamy, bo niczego więcej nie sprawdzają. Alternatywa: zostawić 0–200 m; jest prostsza, ale niepotrzebnie odrzuca dane.
+- **Dolna granica zostaje:** odcinek nie może zawierać ujemnej odległości. W części plików Open ACC takie wartości są (`open_acc_report.md`), a przy jednym obiekcie każda oznacza odrzuconą listę (REQ-12).
 - Brakujących wartości nie zamieniamy na `nan`. Wartości niepoprawne testują osobne scenariusze syntetyczne.
 
 ## 8. Historia zmian
@@ -212,5 +216,6 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), format w wersji 1. Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-04a: liczenie wierszy i odnośnik do kodów błędów; wskazane miejsca zależne od otwartej reguły REQ-12. Format bez zmian, nadal wersja 1. Nie zamrożony |
+| 0.3 | 2026-12-15 | F1-04b, decyzja D-022: obiekt dalej niż 200 m jest poza zasięgiem, nie błędem; nowa ramka 250 ms w przykładzie (sekcje 1 i 6); w 7.3 propozycja rezygnacji z górnej granicy 200 m. Format bez zmian, nadal wersja 1. Nie zamrożony |
 
 Zmiana reguł składni lub znaczenia kolumn po zamrożeniu = nowy numer `fcw_scenario_version`, za zgodą ludzi.

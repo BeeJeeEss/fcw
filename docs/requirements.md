@@ -2,10 +2,10 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1.7** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020) |
+| Status | **DRAFT v0.2** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020) oraz regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-05, F1-06 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -14,7 +14,7 @@
 - Każde wymaganie ma: ID `REQ-xx`, tytuł, treść, uzasadnienie, sposób weryfikacji, źródło.
 - Sposoby weryfikacji: **unit** (test jednostkowy `fcw_core`, bez CAPI), **integration** (test na Machine1 z CAPI, Provider + Consumer), **review** (przegląd kodu/konfiguracji, także automatyczny: grep, clang-tidy), **analysis** (obliczenie lub pomiar z logów).
 - Każda liczba ma źródło albo odsyłacz do decyzji z sekcji 4 (`DEC-xx`). Liczby i reguły, których żadna decyzja DEC nie obejmuje i których ludzie jeszcze nie potwierdzili, mają oznaczenie **[PROPOZYCJA – poza DEC]**. Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
-- **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
+- **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). **D-022** = reguła spoza listy DEC, także zatwierdzona przez ludzi. Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
 - **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna. **[ZALEŻY OD WERYFIKACJI CAPI]** = wymaga uruchomienia CAPI, odpowiedź po buildzie.
 - Nazwy pól i typów są robocze. Ostateczne nazwy, typy i jednostki ustala kontrakt (ARXML w `model/`, format scenariuszy) w F1.
 
@@ -31,7 +31,7 @@ Za ISO 15623:2013, 3.16: `rel_speed_mps = v_TV − v_SV` (prędkość obiektu mi
 | `kCollisionTtcS` | 3.0 s | [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-03 |
 | `kTtcHysteresisS` | 0.5 s | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-04 |
 | `kMinClosingSpeedMps` | 0.1 m/s | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-05; ISO 15623 5.3.2 wymaga ≤ 4.2 m/s |
-| `kMaxDistanceM` | 200 m | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-07 |
+| `kMaxDistanceM` | 200 m | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-07; większa odległość = obiekt poza zasięgiem (D-022, REQ-10) |
 | `kMaxRelSpeedMps` | 50 m/s | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-07; ISO 15623 5.3.2 wymaga ≥ 20 m/s |
 | `kMinQualityPct` | 50 % | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-08 |
 | `kMaxObjects` | 32 | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-09 |
@@ -114,40 +114,46 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-08 – Kryterium wyboru
 
-- **Treść:** Spośród obiektów poprawnych (REQ-10, REQ-11) z jednej listy system musi wybrać obiekt o najmniejszym TTC. Przy równym TTC wygrywa mniejsze `distance_m`, a przy dalszym remisie mniejsze `id`. Jeżeli żaden obiekt nie ma TTC, najgroźniejszego obiektu nie ma (`t` = +∞).
+- **Treść:** Spośród obiektów poprawnych (REQ-10, REQ-11) i będących w zasięgu (REQ-10) z jednej listy system musi wybrać obiekt o najmniejszym TTC. Przy równym TTC wygrywa mniejsze `distance_m`, a przy dalszym remisie mniejsze `id`. Jeżeli żaden z tych obiektów nie ma TTC albo nie ma ani jednego takiego obiektu, najgroźniejszego obiektu nie ma (`t` = +∞).
 - **Uzasadnienie:** Poziom ostrzeżenia ma odpowiadać najpilniejszemu zagrożeniu; reguła remisów daje wynik deterministyczny.
-- **Weryfikacja:** unit – lista {id 1: 50 m / −10 m/s (5.0 s), id 2: 20 m / −2 m/s (10.0 s), id 3: 30 m / −10 m/s (3.0 s)} → id 3; remis TTC → mniejsza odległość; remis pełny → mniejsze id.
+- **Weryfikacja:** unit – lista {id 1: 50 m / −10 m/s (5.0 s), id 2: 20 m / −2 m/s (10.0 s), id 3: 30 m / −10 m/s (3.0 s)} → id 3; remis TTC → mniejsza odległość; remis pełny → mniejsze id; lista {id 1: 200.01 m / −50 m/s (poza zasięgiem), id 2: 100 m / −10 m/s (10.0 s)} → id 2, choć obiekt 1 miałby mniejszy TTC.
 - **Źródło:** ISO 15623:2013, 3.19 (TV = najbliższy pojazd w torze jazdy); wybór „min TTC” zamiast „najbliższy” [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-13.
 
 #### REQ-09 – Pusta lista i brak zagrożenia
 
-- **Treść:** Poprawna (REQ-12) lista bez obiektów albo lista, w której żaden obiekt nie ma TTC, musi dać `t` = +∞, czyli poziom wg REQ-05/REQ-06 (w praktyce `kNone` po wygaszeniu). Taka lista nie jest stanem degradacji.
-- **Uzasadnienie:** Brak obiektów przed pojazdem to normalna sytuacja drogowa.
-- **Weryfikacja:** unit – pusta lista → `kNone`; lista z samymi obiektami oddalającymi się → `kNone`.
-- **Źródło:** Analiza.
+- **Treść:** Przyjęta (REQ-12) lista bez obiektów albo lista, w której żaden obiekt poprawny i będący w zasięgu nie ma TTC, musi dać `t` = +∞, czyli poziom wg REQ-05/REQ-06 (w praktyce `kNone` po wygaszeniu). Dotyczy to też listy, w której wszystkie obiekty są poza zasięgiem (REQ-10): działa ona tak samo jak pusta lista. Taka lista nie jest stanem degradacji.
+- **Uzasadnienie:** Brak obiektów przed pojazdem, także w zasięgu 200 m, to normalna sytuacja drogowa.
+- **Weryfikacja:** unit – pusta lista → `kNone`; lista z samymi obiektami oddalającymi się → `kNone`; lista z samym obiektem 200.01 m / −50 m/s → `kNone`, także gdy poprzedni poziom to `kCollision`.
+- **Źródło:** Analiza; obiekty poza zasięgiem [ZATWIERDZONE – ludzie, 2026-12-15, D-022].
 
 ### 3.4 Walidacja danych
 
 #### REQ-10 – Walidacja pól obiektu
 
-- **Treść:** System musi uznać obiekt za niepoprawny i pominąć go przy wyborze (REQ-08), jeżeli: `distance_m` lub `rel_speed_mps` jest NaN albo ±∞; `distance_m < 0`; `distance_m > kMaxDistanceM`; `|rel_speed_mps| > kMaxRelSpeedMps`. Funkcja walidacji w `fcw_core` musi zwracać rodzaj błędu (np. `kInvalidDistance`, `kInvalidRelSpeed`), a nie tylko wartość logiczną.
-- **Uzasadnienie:** Dane z czujnika mogą być uszkodzone; NaN w porównaniach daje fałsz i może ukryć zagrożenie.
-- **Weryfikacja:** unit – po jednym przypadku dla NaN, +∞, −∞ w każdym polu, `distance_m` = −0.01, 200.0 (poprawne), 200.01 (niepoprawne), `rel_speed_mps` = ±50.0 (poprawne), ±50.01 (niepoprawne).
-- **Źródło:** ISO 15623:2013, 5.3.2 (`Vrel_max` ≥ 20 m/s, więc `kMaxRelSpeedMps` musi być ≥ 20 m/s); zasięg `dmax` w ISO 15623 5.7 [BRAK DANYCH – treść poza podglądem normy]; wartości [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-07.
+- **Treść:**
+  - **Niepoprawny:** system musi uznać obiekt za niepoprawny i pominąć go przy wyborze (REQ-08), jeżeli: `distance_m` lub `rel_speed_mps` jest NaN albo ±∞; `distance_m < 0`; `|rel_speed_mps| > kMaxRelSpeedMps`.
+  - **Poza zasięgiem:** obiekt ze skończoną `distance_m > kMaxDistanceM`, który poza tym jest poprawny (także według REQ-11), system musi uznać za będący poza zasięgiem i pominąć przy wyborze (REQ-08). To nie jest błąd i taki obiekt nie liczy się jako niepoprawny (REQ-12).
+  - Błędy mają pierwszeństwo: obiekt dalej niż `kMaxDistanceM`, który ma złą prędkość albo jakość, jest niepoprawny.
+  - Funkcja walidacji w `fcw_core` musi zwracać rodzaj błędu (np. `kInvalidDistance`, `kInvalidRelSpeed`), a dla obiektu poprawnego informację, czy jest w zasięgu, a nie tylko wartość logiczną.
+- **Uzasadnienie:** Dane z czujnika mogą być uszkodzone; NaN w porównaniach daje fałsz i może ukryć zagrożenie. Daleki obiekt nie oznacza natomiast awarii czujnika, więc nie powinien prowadzić do `kUnavailable`.
+- **Weryfikacja:** unit – po jednym przypadku dla NaN, +∞, −∞ w każdym polu, `distance_m` = −0.01 (niepoprawny), 200.0 (używany), 200.01 (poza zasięgiem, nie niepoprawny), `rel_speed_mps` = ±50.0 (poprawne), ±50.01 (niepoprawne); pierwszeństwo błędów przy `distance_m` = 200.01: prędkość NaN albo 50.01 → niepoprawny (`kInvalidRelSpeed`), jakość 49 → niepoprawny (`kLowQuality`).
+- **Źródło:** ISO 15623:2013, 5.3.2 (`Vrel_max` ≥ 20 m/s, więc `kMaxRelSpeedMps` musi być ≥ 20 m/s); zasięg `dmax` w ISO 15623 5.7 [BRAK DANYCH – treść poza podglądem normy]; wartości [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-07; obiekt poza zasięgiem nie jest błędem [ZATWIERDZONE – ludzie, 2026-12-15, D-022].
 
 #### REQ-11 – Jakość obiektu
 
-- **Treść:** System musi pominąć obiekt, którego jakość jest poniżej `kMinQualityPct` albo spoza zakresu 0–100 %.
+- **Treść:** System musi uznać za niepoprawny i pominąć obiekt, którego jakość jest poniżej `kMinQualityPct` albo spoza zakresu 0–100 %.
 - **Uzasadnienie:** Radar podaje pewność detekcji; obiekty niepewne powodują fałszywe alarmy.
-- **Weryfikacja:** unit – jakość 49 → pominięty, 50 → uwzględniony, 101 → pominięty jako niepoprawny.
+- **Weryfikacja:** unit – jakość 49 → niepoprawny (`kLowQuality`), 50 → uwzględniony, 101 → niepoprawny (`kInvalidQuality`).
 - **Źródło:** Wymaganie projektu (pole `quality` w ObjectList); reprezentacja i próg [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-08.
 
 #### REQ-12 – Walidacja całej listy
 
-- **Treść:** System musi odrzucić całą listę (nie zmienia poziomu i nie zeruje licznika timeoutu z REQ-14), jeżeli: liczba obiektów > `kMaxObjects`; `timestamp_ns` nie jest większy niż w ostatniej przyjętej liście; lista zawiera ≥ 1 obiekt i wszystkie są niepoprawne (REQ-10, REQ-11).
-- **Uzasadnienie:** Dane przestarzałe lub w całości uszkodzone nie mogą udawać „braku zagrożenia” ani podtrzymywać ważności danych.
-- **Weryfikacja:** unit – lista 33 obiektów; powtórzony i cofnięty `timestamp_ns`; lista 2 obiektów z NaN → odrzucona. integration – scenariusz z samymi uszkodzonymi danymi dłużej niż `kDataTimeoutMs` kończy się `kUnavailable`.
-- **Źródło:** Analiza; `kMaxObjects` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-09; reguła „wszystkie obiekty niepoprawne = lista odrzucona” [PROPOZYCJA – poza DEC]: nie było jej w tabeli, którą ludzie zatwierdzali, więc czeka na ich decyzję.
+- **Treść:** System musi odrzucić całą listę (nie zmienia poziomu i nie zeruje licznika timeoutu z REQ-14), jeżeli: liczba obiektów > `kMaxObjects` (liczą się wszystkie obiekty na liście, także poza zasięgiem); `timestamp_ns` nie jest większy niż w ostatniej przyjętej liście; lista zawiera ≥ 1 obiekt i wszystkie są niepoprawne (REQ-10, REQ-11). Każdą inną listę system musi przyjąć. Obiekt poza zasięgiem (REQ-10) nie jest niepoprawny, dlatego:
+  - lista, w której są tylko obiekty poza zasięgiem, jest przyjęta: daje wynik jak pusta lista (REQ-09) i zeruje licznik timeoutu;
+  - lista mieszana, np. jeden obiekt poza zasięgiem i jeden z NaN, też jest przyjęta, bo nie wszystkie obiekty są niepoprawne. Jeżeli nie ma w niej obiektu w zasięgu, wynik jest jak dla pustej listy.
+- **Uzasadnienie:** Dane przestarzałe lub w całości uszkodzone nie mogą udawać „braku zagrożenia” ani podtrzymywać ważności danych. Lista z dalekim, poprawnym obiektem jest dowodem, że czujnik działa.
+- **Weryfikacja:** unit – lista 33 obiektów; powtórzony i cofnięty `timestamp_ns`; lista 2 obiektów z NaN, lista 2 obiektów z jakością 49 oraz lista {NaN, jakość 49} → odrzucone, poziom i licznik bez zmian; sam obiekt 200.01 m → przyjęta, poziom jak dla pustej listy, licznik timeoutu wyzerowany (takie listy co `kCyclePeriodMs` dłużej niż `kDataTimeoutMs` nie dają `kUnavailable`); lista mieszana {200.01 m, NaN} → przyjęta, poziom jak dla pustej listy; 33 obiekty, wszystkie 200.01 m → odrzucona (`kTooManyObjects`). integration – scenariusz z samymi uszkodzonymi danymi dłużej niż `kDataTimeoutMs` kończy się `kUnavailable`.
+- **Źródło:** Analiza; `kMaxObjects` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-09; reguła „wszystkie obiekty niepoprawne = lista odrzucona” i przyjmowanie list z obiektami poza zasięgiem [ZATWIERDZONE – ludzie, 2026-12-15, D-022].
 
 #### REQ-13 – Provider nie filtruje danych
 
@@ -247,12 +253,12 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 - **Treść:** Obie aplikacje muszą logować wyłącznie przez `ara::log` (logger z `CreateLogger(ctx_id, opis, poziom)`, osobny 4-znakowy identyfikator kontekstu na aplikację), bez `std::cout`/`printf`. Minimalny zestaw wpisów:
   - Info: start i stop aplikacji, zgłoszenie `kRunning`, znalezienie usługi, każda **zmiana** poziomu ostrzeżenia (stary i nowy poziom, TTC, `id` obiektu);
-  - Warn: wejście w degradację i wyjście z niej, odrzucenie obiektu lub listy (rodzaj błędu), najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS`;
+  - Warn: wejście w degradację i wyjście z niej, niepoprawny obiekt lub odrzucona lista (rodzaj błędu), najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS`. Obiekt poza zasięgiem (REQ-10) nie jest błędem i nie daje wpisu Warn;
   - Error: każdy błąd z `ara::core::Result`, który zmienia przebieg programu.
   W pracy normalnej bez zmian poziomu aplikacja nie może logować na poziomie Info lub wyższym w każdym cyklu.
 - **Uzasadnienie:** Logi są głównym dowodem w testach integracyjnych i audycie; ograniczenie częstości chroni przed zalaniem logu.
 - **Weryfikacja:** integration – wpisy po scenariuszu z jedną eskalacją i jednym timeoutem; review – brak `std::cout`/`printf` w `apps/`.
-- **Źródło:** CAPI `log/src/log_lib/include/ara/log/logger_api.h:88` (`CreateLogger(cid, des, level)`), `log/src/log_lib/include/ara/log/common.h:69` (`LogLevel`); `kLogRateLimitS` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-16.
+- **Źródło:** CAPI `log/src/log_lib/include/ara/log/logger_api.h:88` (`CreateLogger(cid, des, level)`), `log/src/log_lib/include/ara/log/common.h:69` (`LogLevel`); `kLogRateLimitS` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-16; obiekt poza zasięgiem nie jest błędem: D-022.
 
 #### REQ-26 – Cykl życia procesu (`ara::exec`)
 
@@ -352,8 +358,8 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 | DEC-04 | Histereza `kTtcHysteresisS` | (a) 0.2 s; (b) 0.5 s; (c) 0.5 s + minimalny czas trwania poziomu 1 s | **(b)** | (a) może migotać przy szumie danych rzeczywistych; (c) dodaje drugi licznik czasu i więcej przypadków testowych | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-05 | `kMinClosingSpeedMps` | (a) 0 m/s (dokładnie); (b) 0.1 m/s; (c) 0.5 m/s | **(b)** | Chroni przed dzieleniem przez prawie zero i TTC rzędu tysięcy sekund; mieści się w limicie ISO (≤ 4.2 m/s) | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-06 | Odległość 0 | (a) `ttc_s = 0` gdy `rel_speed_mps ≤ 0`, brak TTC gdy > 0; (b) zawsze `ttc_s = 0`; (c) odległość 0 = obiekt niepoprawny | **(a)** | Kontakt i zbliżanie = najwyższe zagrożenie; oddalanie po kontakcie nie jest kolizją z przodu | **zatwierdzone** 2026-12-15 (D-020) |
-| DEC-07 | Zakresy walidacji | `kMaxDistanceM`: 150 / **200** / 250 m; `kMaxRelSpeedMps`: 20 (min. ISO) / **50** / 100 m/s | **200 m, 50 m/s** | 200 m obejmuje odległość dla TTC 4 s przy 180 km/h; 50 m/s = 180 km/h zbliżania, powyżej ISO minimum 20 m/s. Zasięg `dmax` z ISO 15623 5.7 [BRAK DANYCH] | **zatwierdzone** 2026-12-15 (D-020) |
-| DEC-08 | Pole `quality` | (a) `quality_pct` 0–100, próg 50; (b) enum `kInvalid/kLow/kHigh`, odrzucamy `kInvalid`; (c) bool `is_valid` | **(a)** | Liczba pozwala Data engineerowi testować próg. Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) nie należy do tej decyzji | **zatwierdzone** 2026-12-15 (D-020) |
+| DEC-07 | Zakresy walidacji | `kMaxDistanceM`: 150 / **200** / 250 m; `kMaxRelSpeedMps`: 20 (min. ISO) / **50** / 100 m/s | **200 m, 50 m/s** | 200 m obejmuje odległość dla TTC 4 s przy 180 km/h; 50 m/s = 180 km/h zbliżania, powyżej ISO minimum 20 m/s. Zasięg `dmax` z ISO 15623 5.7 [BRAK DANYCH]. Co oznacza przekroczenie 200 m, ustala osobno D-022 (REQ-10) | **zatwierdzone** 2026-12-15 (D-020) |
+| DEC-08 | Pole `quality` | (a) `quality_pct` 0–100, próg 50; (b) enum `kInvalid/kLow/kHigh`, odrzucamy `kInvalid`; (c) bool `is_valid` | **(a)** | Liczba pozwala Data engineerowi testować próg. Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) nie należy do tej decyzji, ludzie zatwierdzili ją osobno (D-022) | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy | **zatwierdzone** 2026-12-15 (D-019) |
@@ -388,7 +394,9 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 | Ostrzeżenie wstępne | `kPreliminary` – wczesny etap potencjalnie groźnej sytuacji (ISO 15623 3.6) |
 | Ostrzeżenie kolizyjne | `kCollision` – potrzebne pilne działanie kierowcy (ISO 15623 3.1) |
 | Histereza | Różnica progu włączenia i wyłączenia poziomu, chroni przed migotaniem |
-| Najgroźniejszy obiekt | Poprawny obiekt o najmniejszym TTC (REQ-08) |
+| Najgroźniejszy obiekt | Poprawny obiekt w zasięgu o najmniejszym TTC (REQ-08) |
+| Obiekt niepoprawny | Obiekt z uszkodzonymi danymi albo złą lub niską jakością (REQ-10, REQ-11) |
+| Obiekt poza zasięgiem | Poprawny obiekt dalej niż `kMaxDistanceM`; pomijany, ale nie jest błędem (REQ-10) |
 | Degradacja | Stan, w którym system nie ma aktualnych danych i publikuje `kUnavailable` |
 | Timeout danych | Przekroczenie `kDataTimeoutMs` bez poprawnej ObjectList |
 | ObjectList | Usługa `ara::com` Providera: lista obiektów z radaru |
@@ -426,3 +434,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.1.5 | 2026-12-15 | Wynik pomiaru F1-01 (F1-02): nowa podsekcja „Budżet opóźnienia”; `kMaxLatencyMs` – rekomendacja 20 ms, powtórka pomiaru w F3 (1.2, REQ-20, DEC-12); DEC-12 – dodany sposób odbioru ObjectList (rekomendacja: `SetReceiveHandler`), opóźnienie nie rozstrzyga field/event; REQ-14 – uwaga o wątkach; REQ-20 – doprecyzowany koniec pomiaru; REQ-21 – `Update()` bez zmiany wartości wysyła notyfikację. Żadna decyzja DEC nie jest zatwierdzona |
 | 0.1.6 | 2026-12-15 | Zgoda ludzi na wszystkie 17 decyzji DEC zgodnie z rekomendacjami (F1-05). D-019: DEC-01, 02, 03, 11, 12, 13, 17. D-020: DEC-04 (b) 0,5 s, DEC-05 (b) 0,1 m/s, DEC-06 (a), DEC-07 200 m i 50 m/s, DEC-08 (a) próg 50, DEC-09 32 obiekty i czas wysłania, DEC-10 50 ms, DEC-14 (a), DEC-15 1000 ms, DEC-16 1 s. Oznaczone w 1.1, 1.2, źródłach REQ i w tabeli DEC (nowa kolumna Status). Liczby, których DEC nie obejmują (REQ-01, 19, 20), mają znacznik [PROPOZYCJA – poza DEC]. Treść wymagań bez zmian, dokument nie jest zamrożony |
 | 0.1.7 | 2026-12-15 | Poprawki redakcyjne (F1-04a): REQ-14 i REQ-24 opisują wprost wybrany wariant DEC-12 (odbiór przez `SetReceiveHandler`, DriverWarning jako field); REQ-12 i DEC-08 – reguła „wszystkie obiekty niepoprawne = lista odrzucona” ma znacznik [PROPOZYCJA – poza DEC], `quality_pct` i próg 50 pozostają zatwierdzone (D-020). Sens wymagań bez zmian, dokument nie jest zamrożony |
+| 0.2 | 2026-12-15 | Decyzja ludzi D-022 (F1-04b): skończona odległość ponad 200 m to obiekt poza zasięgiem, a nie błąd; lista z takimi obiektami jest przyjęta, a lista z samymi niepoprawnymi odrzucona (REQ-10, REQ-12, w ślad za tym REQ-08, REQ-09, REQ-25, DEC-07, DEC-08, słownik). REQ-11: niska jakość nazwana wprost obiektem niepoprawnym, zgodnie z REQ-12. Dokument nie jest zamrożony |

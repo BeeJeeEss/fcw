@@ -2,16 +2,16 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.3** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-04a, F1-05, F1-06 |
-| Wymagania | `docs/requirements.md` DRAFT v0.1.7 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06 |
+| Wymagania | `docs/requirements.md` DRAFT v0.2 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
 
-- Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery.
+- Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery. Ludzie zatwierdzili też regułę spoza listy DEC: obiekty poza zasięgiem i odrzucanie listy (D-022).
 - **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje i której ludzie jeszcze nie potwierdzili. Najważniejsze: sekcja 10.
 - **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
 - Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
@@ -49,11 +49,11 @@ flowchart LR
 | Element | Wejście | Wynik | REQ |
 |---|---|---|---|
 | `ComputeTtc` | odległość, prędkość względna | `Ttc`: znacznik „jest TTC” i wartość w sekundach (bez `std::optional`, bo to C++17) | 01–03 |
-| `ValidateObject` | jeden obiekt | `Expected<void, FcwError>` | 10, 11 |
+| `ValidateObject` | jeden obiekt | `Expected<ObjectRange, FcwError>`; `ObjectRange` to `kInRange` albo `kOutOfRange` | 10, 11 |
 | `WarningLogic::ProcessList` | lista obiektów, czas bieżący | `Expected<WarningDecision, FcwError>` | 04–12, 15 |
 | `WarningLogic::CheckTimeout` | czas bieżący | czy system jest w degradacji i czy właśnie w nią wszedł | 14, 15 |
 
-`WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy oraz liczbę pominiętych obiektów według rodzaju błędu. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
+`WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy liczbę niepoprawnych obiektów według rodzaju błędu oraz, osobno, liczbę obiektów poza zasięgiem. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
 
 `WarningLogic` pamięta: poprzedni poziom, `timestamp_ns` ostatniej przyjętej listy, czas jej przyjęcia i stan degradacji. Lista odrzucona nie zmienia żadnego z tych pól (REQ-12). Po starcie logika jest w degradacji (REQ-15).
 
@@ -76,15 +76,38 @@ flowchart LR
 
 | `FcwError` | Kiedy | Skutek |
 |---|---|---|
-| `kInvalidDistance` | NaN, ±∞, < 0, > `kMaxDistanceM` | obiekt pominięty |
+| `kInvalidDistance` | `distance_m` NaN, ±∞ albo < 0 | obiekt pominięty |
 | `kInvalidRelSpeed` | NaN, ±∞, moduł > `kMaxRelSpeedMps` | obiekt pominięty |
 | `kInvalidQuality` | `quality_pct` > 100 | obiekt pominięty |
 | `kLowQuality` | `quality_pct` < `kMinQualityPct` | obiekt pominięty |
 | `kTooManyObjects` | więcej niż `kMaxObjects` obiektów | lista odrzucona |
 | `kStaleTimestamp` | `timestamp_ns` nie większy niż w ostatniej przyjętej liście | lista odrzucona |
-| `kAllObjectsInvalid` [PROPOZYCJA – poza DEC] | co najmniej 1 obiekt i wszystkie pominięte | lista odrzucona |
+| `kAllObjectsInvalid` (D-022) | co najmniej 1 obiekt i wszystkie niepoprawne, czyli każdy ma jeden z czterech pierwszych błędów | lista odrzucona |
 
-Kolejność sprawdzania jest taka jak w tabeli, osobno dla obiektu i dla listy; zwracany jest pierwszy błąd. Dzięki temu test ma jeden oczekiwany wynik. Reguła `kAllObjectsInvalid` (REQ-12) czeka na decyzję ludzi.
+Kolejność sprawdzania jest taka jak w tabeli, osobno dla obiektu i dla listy; zwracany jest pierwszy błąd. Dzięki temu test ma jeden oczekiwany wynik.
+
+**Obiekt poza zasięgiem (D-022, REQ-10)** nie jest błędem, więc nie ma kodu w `FcwError` ani w `FcwErrorDomain`. `ValidateObject` najpierw sprawdza wszystkie błędy, a dopiero potem zasięg:
+
+```mermaid
+flowchart TD
+    O["obiekt z listy"] --> E{"błąd odległości, prędkości<br/>albo jakości?"}
+    E -- "tak" --> I["FcwError<br/>niepoprawny, pominięty"]
+    E -- "nie" --> Z{"distance_m > kMaxDistanceM?"}
+    Z -- "tak" --> X["kOutOfRange<br/>poza zasięgiem, pominięty"]
+    Z -- "nie" --> U["kInRange<br/>bierze udział w wyborze (REQ-08)"]
+```
+
+`ProcessList` liczy obiekty niepoprawne i obiekty poza zasięgiem osobno. Po sprawdzeniu limitu i znacznika czasu lista jest odrzucona tylko wtedy, gdy ma co najmniej 1 obiekt, a liczba niepoprawnych jest równa liczbie wszystkich (REQ-12):
+
+| Obiekty na liście | Wynik `ProcessList` |
+|---|---|
+| brak | przyjęta, `t` = +∞ (REQ-09) |
+| tylko poza zasięgiem | przyjęta, jak pusta lista |
+| poza zasięgiem i niepoprawne, żadnego w zasięgu | przyjęta, jak pusta lista |
+| co najmniej jeden w zasięgu | przyjęta, wybór spośród obiektów w zasięgu |
+| tylko niepoprawne | odrzucona, `kAllObjectsInvalid` |
+
+Każda przyjęta lista odświeża czas dla timeoutu, przechodzi przez histerezę i kończy degradację (REQ-06, REQ-14, REQ-15). Limit `kMaxObjects` liczy wszystkie obiekty, także poza zasięgiem. Liczba obiektów poza zasięgiem w `WarningDecision` pozwala testom odróżnić taką listę od pustej; Consumer nie robi z niej wpisu Warn (REQ-25).
 
 **Błędy pliku scenariusza** (`ScenarioError`). Pola: `code` (`ScenarioErrorCode`) i `line` (numer wiersza pliku od 1, razem z nagłówkiem; 0 = błąd nie dotyczy wiersza). Reguły: `model/scenario_format.md`.
 
@@ -180,7 +203,7 @@ Usługa Providera. Jeden **event** `object_list` typu `ObjectListType`. Event, a
 | Pole | Typ | Jednostka | Zakres poprawny | Źródło |
 |---|---|---|---|---|
 | `id` | `uint32_t` | – | dowolny; nie musi być unikalny | REQ-08, REQ-22 |
-| `distance_m` | `double` | m | 0–200 (`kMaxDistanceM`) | DEC-07, REQ-10 |
+| `distance_m` | `double` | m | skończona, ≥ 0; obiekt używany do 200 włącznie (`kMaxDistanceM`), dalej jest poza zasięgiem, co nie jest błędem | DEC-07, D-022, REQ-10 |
 | `rel_speed_mps` | `double` | m/s | −50…50 (`kMaxRelSpeedMps`); ujemna = zbliżanie | DEC-01, DEC-07, REQ-10 |
 | `quality_pct` | `uint8_t` | % | 0–100; obiekt używany od 50 (`kMinQualityPct`) | DEC-08, REQ-11 |
 
@@ -394,7 +417,7 @@ Szczegóły sprawdzone w CAPI:
 | Aplikacja | Identyfikator kontekstu [PROPOZYCJA – poza DEC] | Info | Warn (najwyżej 1 na rodzaj na 1 s, DEC-16) | Error |
 |---|---|---|---|---|
 | `radar_provider` | `RADP` | start, `kRunning`, start odtwarzania, „koniec scenariusza”, stop | – | błąd pliku z numerem wiersza, błąd `ara::` |
-| `fcw_consumer` | `FCWC` | start, `kRunning`, znalezienie usługi, zmiana poziomu (stary, nowy, TTC, `id`), stop | wejście w degradację i wyjście, odrzucony obiekt albo lista | błąd `ara::` |
+| `fcw_consumer` | `FCWC` | start, `kRunning`, znalezienie usługi, zmiana poziomu (stary, nowy, TTC, `id`), stop | wejście w degradację i wyjście, niepoprawny obiekt, odrzucona lista; nie: obiekt poza zasięgiem | błąd `ara::` |
 
 Ograniczenie częstości nie dotyczy wejścia w degradację i wyjścia z niej: każde takie przejście ma swój wpis.
 
@@ -472,18 +495,18 @@ Do decyzji ludzi (poza DEC, szczegóły i rekomendacje przekazuje Orkiestrator):
 | Nr | Sprawa | Propozycja |
 |---|---|---|
 | 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku |
-| 4 | Open ACC 0,1 s a cykl 50 ms (`model/scenario_format.md`, sekcja 7) | interpolacja liniowa w generatorze |
+| 4 | Dane Open ACC (`model/scenario_format.md`, sekcja 7): próbki co 0,1 s a cykl 50 ms; wybór odcinków | interpolacja liniowa w generatorze; bez górnej granicy 200 m, bo po D-022 nie jest potrzebna |
 | 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | przyjąć 1e-9, 10 ms, 99 %, 60 s |
-| 6 | Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) i obiekty dalej niż 200 m | pytanie u ludzi; do decyzji obowiązuje obecna treść REQ-10 i REQ-12 |
 
 Punkty 3–5 ludzie zatwierdzają razem z zamrożeniem kontraktów.
 
-Ustalone (D-021):
+Ustalone:
 
-| Nr | Sprawa | Ustalenie |
-|---|---|---|
-| 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, zmieniane argumentem |
-| 2 | Parser scenariusza i wspólna domena błędów (2.2, 2.3) | osobne biblioteki `libs/scenario_reader` (bez `ara::`) i `libs/fcw_error_domain` |
+| Nr | Sprawa | Ustalenie | Decyzja |
+|---|---|---|---|
+| 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, zmieniane argumentem | D-021 |
+| 2 | Parser scenariusza i wspólna domena błędów (2.2, 2.3) | osobne biblioteki `libs/scenario_reader` (bez `ara::`) i `libs/fcw_error_domain` | D-021 |
+| 6 | Obiekty dalej niż 200 m i lista z samymi niepoprawnymi obiektami (2.2, REQ-10, REQ-12) | obiekt poza zasięgiem jest pomijany, a lista przyjęta; lista z samymi niepoprawnymi obiektami jest odrzucona | D-022 |
 
 Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), reakcja `emd` na wyjście przed `kRunning` (4.1), czekanie z zegarem monotonicznym w GCC 9 (5).
 
@@ -493,3 +516,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), na 17 zatwierdzonych decyzjach DEC (D-019, D-020); nazwy typów wspólne z ARXML (F1-06). Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-04a: `Expected<T, E>`, błędy pliku scenariusza i ich zamiana na `FcwErrorDomain` (2.2); ustalenia D-021 (2.3, 4.1, 10); `kAllObjectsInvalid` oznaczone [PROPOZYCJA – poza DEC]. Nie zamrożony |
+| 0.3 | 2026-12-15 | F1-04b, decyzja D-022: `ValidateObject` zwraca `ObjectRange`, obiekt poza zasięgiem nie jest błędem i jest liczony osobno; `kInvalidDistance` bez górnej granicy; `kAllObjectsInvalid` zatwierdzone (2.1, 2.2, 3.1, 6, 10). Nie zamrożony |

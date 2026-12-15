@@ -10,7 +10,7 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] Decyzje ludzi DEC-04…10 i DEC-14…16 (D-020)
 - [x] Szkic architektury i formatu scenariuszy (F1-04, F1-04a, przyjęte)
 - [x] Decyzja ludzi: obiekt dalej niż 200 m i lista z samymi niepoprawnymi obiektami (D-022)
-- [ ] D-022 wprowadzone do wymagań, architektury i formatu scenariuszy (F1-04b, zlecone)
+- [x] D-022 wprowadzone do wymagań, architektury i formatu scenariuszy (F1-04b, przyjęte)
 - [x] Szkic ARXML interfejsów (F1-06, przyjęty)
 - [ ] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, zlecone)
 - [ ] Zgoda ludzi na zamrożenie
@@ -75,7 +75,9 @@ Developerzy i Tester: bez zadań w F0.
 - Do ustalenia przed zamrożeniem: odbiorca DriverWarning, który dostanie poziom spoza 0–3, traktuje go jak `kUnavailable` (propozycja Architekta, model/README.md 2.2).
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
 - F1-04a, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, sens wymagań bez zmian): architektura v0.2, wymagania v0.1.7, format scenariuszy v0.2. Błąd pliku scenariusza niesie numer wiersza aż do logu.
-- F1-04b, Architekt (zlecone, M-028): reguła D-022 w REQ-10, REQ-12, tabeli błędów i formacie scenariuszy.
+- F1-04b, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC): wymagania v0.2, architektura v0.3, format scenariuszy v0.3.
+- Po F1-07, Architekt: opis pola `distance_m` w model/fcw_types.arxml („Valid range: 0 to 200”) jest nieaktualny po D-022, poprawić tylko opis; w docs/architecture.md, 2.1, brakuje przecinka po „`timestamp_ns` przyjętej listy”.
+- Skutek D-022 (do wiadomości): gdy obiekt wyjdzie poza 200 m, ostrzeżenie gaśnie od razu, jak przy pustej liście. Dotyczy tylko zbliżania szybszego niż ok. 44 m/s, bo przy wolniejszym TTC na 200 m przekracza 4,5 s.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.
 
@@ -93,7 +95,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Przed końcem F1 ludzie zatwierdzą zamrożenie wymagań i kontraktów, razem z regułami formatu scenariuszy, interpolacją Open ACC i kryteriami testów poza DEC (1e-9, 10 ms, 99 %, 60 s).
+- Przed końcem F1 ludzie zatwierdzą zamrożenie wymagań i kontraktów, razem z regułami formatu scenariuszy, interpolacją Open ACC, rezygnacją z granicy 200 m przy wyborze odcinków Open ACC i kryteriami testów poza DEC (1e-9, 10 ms, 99 %, 60 s).
 
 
 Rozstrzygnięte: Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

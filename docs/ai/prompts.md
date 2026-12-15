@@ -862,3 +862,5 @@ Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/*.md. Bez com
 W odpowiedzi: zmienione miejsca i rzeczy, które wymagają jeszcze decyzji.
 REQ: 08, 09, 10, 11, 12, 14, 25.
 ```
+
+Wynik F1-04b (M-028): przyjęte. Opis `distance_m` w ARXML i jeden przecinek do poprawy po F1-07.
