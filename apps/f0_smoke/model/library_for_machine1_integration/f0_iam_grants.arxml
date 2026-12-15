@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F0 smoke: granty IAM dla F0CounterService na Machine1.
+  - Elementy grantow: wzorzec samples/helloworld-cm/model/library_for_machine1_integration/client_deployment.arxml (pakiet Grant)
+    oraz isoft/arxmls/models/development_machines/machine1/processes/ucmmd/deployment/grant.arxml.
+  - ara-gen zbiera granty tylko z MACHINE/MODULE-INSTANTIATIONS/IAM-MODULE-INSTANTIATION/GRANT-REFS
+    (isoft/ara-gen/generator/parser/iam_builder.py:79-95); proces wyznacza z SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING
+    instancji (iam_builder.py:292-313), DESIGN-REF jest opcjonalny.
+  - Machine1 ma LOCAL-COM-ACCESS-CONTROL-ENABLED=false i REMOTE...=false
+    (isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/iam.arxml:38-39),
+    wiec granty nie sa dzis egzekwowane; sa po to, by model byl kompletny po wlaczeniu IAM.
+  - IamModuleInstantiation jest dzielona miedzy pliki i scalana (wzorzec platformy) [NIEPEWNE: scalanie z pliku aplikacji].
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <ELEMENTS>
+            <MACHINE>
+              <SHORT-NAME>Machine1</SHORT-NAME>
+              <MODULE-INSTANTIATIONS>
+                <IAM-MODULE-INSTANTIATION>
+                  <SHORT-NAME>IamModuleInstantiation</SHORT-NAME>
+                  <GRANT-REFS>
+                    <GRANT-REF DEST="COM-OFFER-SERVICE-GRANT">/F0Smoke/Grants/f0_provider_offer_counter_service</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/F0Smoke/Grants/f0_provider_send_counter</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/F0Smoke/Grants/f0_consumer_find_counter_service</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/F0Smoke/Grants/f0_consumer_subscribe_counter</GRANT-REF>
+                  </GRANT-REFS>
+                </IAM-MODULE-INSTANTIATION>
+              </MODULE-INSTANTIATIONS>
+            </MACHINE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>F0Smoke</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Grants</SHORT-NAME>
+          <ELEMENTS>
+            <COM-OFFER-SERVICE-GRANT>
+              <SHORT-NAME>f0_provider_offer_counter_service</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/ProvidedCounterInstance</SERVICE-INSTANCE-REF>
+            </COM-OFFER-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>f0_provider_send_counter</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="PROVIDED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/ProvidedCounterInstance</SERVICE-INSTANCE-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/F0Smoke/SomeipDeployments/F0CounterService/counter</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>f0_consumer_find_counter_service</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/RequiredCounterInstance</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>f0_consumer_subscribe_counter</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/RequiredCounterInstance</SERVICE-INSTANCE-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/F0Smoke/SomeipDeployments/F0CounterService/counter</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

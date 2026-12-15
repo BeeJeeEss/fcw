@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F0 smoke: service interface F0CounterService (event counter, uint32).
+  Wzorzec: samples/helloworld-cm/model/library_common/service_interfaces.arxml
+  Typ: /AUTOSAR/StdTypes/uint32_t (isoft/arxmls/models/common/AUTOSAR_MOD_StandardTypes.arxml:28-31,69)
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>F0Smoke</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Interfaces</SHORT-NAME>
+          <ELEMENTS>
+            <SERVICE-INTERFACE>
+              <SHORT-NAME>F0CounterService</SHORT-NAME>
+              <NAMESPACES>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>fcw</SHORT-NAME>
+                  <SYMBOL>fcw</SYMBOL>
+                </SYMBOL-PROPS>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>f0</SHORT-NAME>
+                  <SYMBOL>f0</SYMBOL>
+                </SYMBOL-PROPS>
+              </NAMESPACES>
+              <MAJOR-VERSION>1</MAJOR-VERSION>
+              <MINOR-VERSION>0</MINOR-VERSION>
+              <EVENTS>
+                <VARIABLE-DATA-PROTOTYPE>
+                  <SHORT-NAME>counter</SHORT-NAME>
+                  <TYPE-TREF DEST="STD-CPP-IMPLEMENTATION-DATA-TYPE">/AUTOSAR/StdTypes/uint32_t</TYPE-TREF>
+                </VARIABLE-DATA-PROTOTYPE>
+              </EVENTS>
+            </SERVICE-INTERFACE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

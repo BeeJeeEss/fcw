@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F0 smoke: deployment f0_consumer na Machine1 (proces, mapowania, startup config).
+  Wzorzec: samples/helloworld-cm/model/library_for_machine1_integration/client_deployment.arxml
+  Roznice wobec wzorca: brak zmiennej srodowiskowej "proxy" [NIEPEWNE: czy jest potrzebna],
+  TERMINATION-BEHAVIOR NOT-SELF-TERMINATING (konsument dziala do SIGTERM),
+  stan FG tylko F0Group.Running. Granty: f0_iam_grants.arxml.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>F0ConsumerDeployment</SHORT-NAME>
+      <ELEMENTS>
+        <PROCESS-TO-MACHINE-MAPPING-SET>
+          <SHORT-NAME>mappingSet</SHORT-NAME>
+          <PROCESS-TO-MACHINE-MAPPINGS>
+            <PROCESS-TO-MACHINE-MAPPING>
+              <SHORT-NAME>ConsumerMapping</SHORT-NAME>
+              <MACHINE-REF DEST="MACHINE">/ISOFT/Development/Machine1</MACHINE-REF>
+              <PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</PROCESS-REF>
+            </PROCESS-TO-MACHINE-MAPPING>
+          </PROCESS-TO-MACHINE-MAPPINGS>
+        </PROCESS-TO-MACHINE-MAPPING-SET>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>dltLogChannelToProcessMapping_f0_consumer_default</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/f0_consumer_log/default</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>dltLogChannelToProcessMapping_f0_consumer_com</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/f0_consumer_log/com</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>dltLogChannelToProcessMapping_f0_consumer_nai</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/f0_consumer_log/nai</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+          <SHORT-NAME>F0CounterService_RequiredServiceInstance_toMachine</SHORT-NAME>
+          <COMMUNICATION-CONNECTOR-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</COMMUNICATION-CONNECTOR-REF>
+          <SERVICE-INSTANCE-REFS>
+            <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/RequiredCounterInstance</SERVICE-INSTANCE-REF>
+          </SERVICE-INSTANCE-REFS>
+        </SOMEIP-SERVICE-INSTANCE-TO-MACHINE-MAPPING>
+        <PROCESS>
+          <SHORT-NAME>f0_consumer_process</SHORT-NAME>
+          <DESIGN-REF DEST="PROCESS-DESIGN">/F0ConsumerApp/ConsumerDesign</DESIGN-REF>
+          <EXECUTABLE-REF DEST="EXECUTABLE">/F0ConsumerApp/exe/f0_consumer</EXECUTABLE-REF>
+          <PROCESS-STATE-MACHINE>
+            <SHORT-NAME>processStatMachine</SHORT-NAME>
+            <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/ISOFT/ProcessModes/ProcessStateMachine</TYPE-TREF>
+          </PROCESS-STATE-MACHINE>
+          <STATE-DEPENDENT-STARTUP-CONFIGS>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/F0Smoke/FunctionGroupsSet/F0Group</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/F0Smoke/F0Group/Running</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F0ConsumerDeployment/startup_set/f0_consumer_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
+          </STATE-DEPENDENT-STARTUP-CONFIGS>
+        </PROCESS>
+        <STARTUP-CONFIG-SET>
+          <SHORT-NAME>startup_set</SHORT-NAME>
+          <STARTUP-CONFIGS>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>f0_consumer_config</SHORT-NAME>
+              <SCHEDULING-POLICY>RR</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+            </STARTUP-CONFIG>
+          </STARTUP-CONFIGS>
+        </STARTUP-CONFIG-SET>
+        <SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+          <SHORT-NAME>F0CounterService_RequiredServiceInstance_toPort</SHORT-NAME>
+          <PORT-PROTOTYPE-IREF>
+            <CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF DEST="ROOT-SW-COMPONENT-PROTOTYPE">/F0ConsumerApp/exe/f0_consumer/consumer</CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF>
+            <TARGET-PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/F0ConsumerApp/swc/consumer/counter_RPort</TARGET-PORT-PROTOTYPE-REF>
+          </PORT-PROTOTYPE-IREF>
+          <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/F0ConsumerApp/ConsumerDesign</PROCESS-DESIGN-REF>
+          <PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</PROCESS-REF>
+          <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/F0Smoke/SomeipInstances/RequiredCounterInstance</SERVICE-INSTANCE-REF>
+        </SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+      </ELEMENTS>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

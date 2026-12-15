@@ -339,3 +339,54 @@ Bez zmian zostaje:
 
 Jeśli masz teraz otwarte pytanie do ludzi, wyślij je Orkiestratorowi przy najbliższym raporcie. Na tę wiadomość nie odpowiadaj.
 ```
+
+## M-009 · 2026-12-15 · Orkiestrator → Integrator CAPI · Przyjęcie F0-05, poprawka F0-05a, decyzja o pip
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F0-05: sprawdziłem komendami i wszystko przechodzi: bash -n 6/6, XML 11/11, clang-format, cpplint, git w ~/merit/capi czysty. Jedna poprawka przed commitem.
+
+Poprawka F0-05a: brakuje linii copyright (D-012, AGENTS.md → Zasady; reguła obejmuje teraz także *.cmake) w 8 plikach:
+- apps/f0_smoke/CMakeLists.txt
+- apps/f0_smoke/cmake/f0_smoke_warnings.cmake
+- apps/f0_smoke/{provider,consumer}/CMakeLists.txt
+- apps/f0_smoke/{provider,consumer}/src/CMakeLists.txt
+- apps/f0_smoke/{provider,consumer}/files/aragen-helper.cmake
+Pierwsza linia każdego z nich ma brzmieć: `# Copyright 2026 Borys Strzeboński, Konrad Sawina`. Istniejące komentarze przesuń niżej. Nic więcej nie zmieniaj.
+
+Gotowe, gdy ta komenda nic nie wypisze:
+grep -L "^# Copyright 2026 Borys" $(find apps/f0_smoke -name CMakeLists.txt -o -name '*.cmake')
+
+Decyzja w sprawie pip w kontenerze: nie teraz. Zostaje D-010, czyli narzędzia na hoście, i nie dodajesz flagi do capi_up.sh. Wrócimy do tego, jeśli w F2 lint w kontenerze okaże się potrzebny.
+
+Sygnału od ludzi jeszcze nie ma. Kroków 1–5 nie uruchamiaj. Gdy go dostanę, zlecę je osobno. Zgłoś mi, gdy poprawka będzie gotowa.
+```
+
+Wynik: F0-05a zrobione, sprawdzone przez Orkiestratora (`grep -L` nic nie wypisuje).
+
+## M-010 · 2026-12-15 · Orkiestrator → Build & Quality · F0-04b copyright w plikach CMake
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-04b, mała poprawka. W Twoich plikach brakuje linii copyright (D-012, AGENTS.md → Zasady). Reguła obejmuje teraz wprost także *.cmake. Pliki:
+- CMakeLists.txt
+- cmake/FcwCapi.cmake
+- cmake/FcwCompilerSettings.cmake
+- cmake/FcwGoogleTest.cmake
+- cmake/FcwOptions.cmake
+- cmake/FcwQuality.cmake
+- cmake/FcwSanitizers.cmake
+- cmake/fcw_quality.py
+Pierwsza linia: `# Copyright 2026 Borys Strzeboński, Konrad Sawina`. W fcw_quality.py, jeśli ma shebang, linia idzie zaraz po nim. Istniejące komentarze przesuń niżej, treści nie zmieniaj.
+
+Twoją niezatwierdzoną zmianę komentarzy w cmake/FcwCapi.cmake (ustalenia z Integratorem) przyjmuję, wejdzie do tego samego commitu.
+
+Decyzja w sprawie pip w kontenerze: nie teraz. Zostaje D-010 (narzędzia na hoście), capi_up.sh nie dostaje flagi.
+
+Gotowe, gdy:
+1. `grep -L "Copyright 2026 Borys" CMakeLists.txt cmake/*` nic nie wypisze,
+2. `cmake --workflow --preset ci` zwróci 0 (PATH z AGENTS.md → Komendy).
+Zgłoś mi wynik obu komend.
+```

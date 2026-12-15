@@ -1,0 +1,3 @@
+# Katalog builda tworzony przez build.sh (<prj>/.build) i logi f0_run.sh.
+.build/
+.run/

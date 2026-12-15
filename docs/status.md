@@ -18,11 +18,12 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 |---|---|---|---|
 | F0-00 | Orkiestrator | Struktura repo, AGENTS.md, dokumenty w docs/ | zrobione |
 | F0-01 | Integrator CAPI | Rozpoznanie CAPI (tylko czytanie), szkic skilla capi-integration, propozycja montowania repo w kontenerze, plan pustych aplikacji | zrobione, przyjęte (SKILL.md, f0_plan.md) |
-| F0-05 | Integrator CAPI | Przygotowanie smoke F0 w apps/f0_smoke/ + scripts/ (bez uruchamiania) | wysłane 2026-12-15, czeka na raport |
+| F0-05 | Integrator CAPI | Przygotowanie smoke F0 w apps/f0_smoke/ + scripts/ (bez uruchamiania) | zrobione statycznie, nic nie uruchomione; sprawdzone przez Orkiestratora: bash -n 6/6, XML 11/11, clang-format i cpplint OK, ~/merit/capi czysty. Brak copyright w 8 plikach CMake → poprawka F0-05a zrobiona (sprawdzone grep). Przyjęte. 15 punktów [NIEPEWNE] do sprawdzenia przy pierwszym uruchomieniu |
 | F0-02 | Architekt | Szkic wymagań REQ-xx w docs/requirements.md (bez ARXML) | zrobione: DRAFT v0.1, 27 REQ, 17 decyzji DEC-01…17 dla ludzi |
 | F0-03 | Data engineer | Pobranie i rozpoznanie Open ACC, raport kolumn, propozycja wyliczeń | w toku: pobrane Casale i AstaZero (~110 MB), reszta w tle |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
+| F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | wysłane 2026-12-15, czeka na raport |
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
@@ -41,7 +42,7 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 - Architekt → Integrator: odpowiedziane (b) i (c) z przeglądu kodu, wpisane do REQ v0.1.2; (a) i field w działaniu → F0-06.
 
-- Build & Quality → Integrator (kopia: Orkiestrator), 2026-12-15: tryb z CAPI – (a) `build.sh -i` czy bezpośredni cmake, (b) f0_smoke jako osobny projekt czy przez główny CMakeLists, (c) pip z narzędziami jakości w kontenerze, (d) potwierdzenie ścieżki `gen/` po pierwszym buildzie.
+- Build & Quality → Integrator: tryb z CAPI – odpowiedziane. (a) f0_smoke przez `build.sh -i` (nie przyjmuje dodatkowych argumentów CMake; `make install` konieczny), tryb CAPI FCW: bezpośredni cmake z toolchainem SDK, do ustalenia w F2; (b) f0_smoke to osobny projekt; (c) pip w kontenerze: nie teraz, zostaje D-010 (decyzja Orkiestratora); (d) `gen/` = `${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}` z kodu SDK, potwierdzenie (flags.make) po pierwszym buildzie.
 
 ## Blokady
 

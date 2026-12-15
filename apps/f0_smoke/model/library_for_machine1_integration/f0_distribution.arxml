@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F0 smoke: software cluster F0Smoke (oba exe i oba procesy, FG F0Group).
+  Wzorzec: samples/helloworld-cm/model/library_for_machine1_integration/client_distribution.arxml
+  UUID pakietu VER_100 skopiowany ze wzorca (ten sam pakiet, scalany z platforma);
+  UUID klastra nowy (uuidgen).
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <AR-PACKAGES>
+            <AR-PACKAGE>
+              <SHORT-NAME>SoftwareClusters1</SHORT-NAME>
+              <AR-PACKAGES>
+                <AR-PACKAGE UUID="0adf1f4d-bb51-41e6-87f1-ac9008cd541c">
+                  <SHORT-NAME>VER_100</SHORT-NAME>
+                  <ELEMENTS>
+                    <SOFTWARE-CLUSTER UUID="48387426-2e8d-42c3-92d8-33bab76fc37d">
+                      <SHORT-NAME>F0Smoke</SHORT-NAME>
+                      <CATEGORY>APPLICATION_LAYER</CATEGORY>
+                      <CLAIMED-FUNCTION-GROUP-REFS>
+                        <CLAIMED-FUNCTION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/F0Smoke/FunctionGroupsSet/F0Group</CLAIMED-FUNCTION-GROUP-REF>
+                      </CLAIMED-FUNCTION-GROUP-REFS>
+                      <CONTAINED-AR-ELEMENT-REFS>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ProviderApp/exe/f0_provider</CONTAINED-AR-ELEMENT-REF>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/F0ConsumerApp/exe/f0_consumer</CONTAINED-AR-ELEMENT-REF>
+                      </CONTAINED-AR-ELEMENT-REFS>
+                      <CONTAINED-PROCESS-REFS>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ProviderDeployment/f0_provider_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/F0ConsumerDeployment/f0_consumer_process</CONTAINED-PROCESS-REF>
+                      </CONTAINED-PROCESS-REFS>
+                      <TYPE-APPROVAL>e1*2024/123*4567*89</TYPE-APPROVAL>
+                      <VENDOR-ID>1</VENDOR-ID>
+                      <VERSION>1.1.0</VERSION>
+                    </SOFTWARE-CLUSTER>
+                  </ELEMENTS>
+                </AR-PACKAGE>
+              </AR-PACKAGES>
+            </AR-PACKAGE>
+          </AR-PACKAGES>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>
