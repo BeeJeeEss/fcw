@@ -21,7 +21,9 @@ W praktyce używaj skryptów z `scripts/` (sekcja h): `capi_up.sh` montuje FCW p
 
 Wymagania hosta/kontenera: Ubuntu 20.04, Python 3.8 (`docs/building_and_running_CAPI.rst:38-39`), pakiety apt/pip (`docs/building_and_running_CAPI.rst:45-53`). Obraz devcontainera już je ma: `FROM mcr.microsoft.com/devcontainers/base:ubuntu20.04` (`.devcontainer/Dockerfile:29`), apt (`.devcontainer/Dockerfile:41-55`), pip z przypiętymi wersjami (`.devcontainer/Dockerfile:57-66`). Samo `docker run` obrazu nie wystarcza (`.devcontainer/README.rst:35`).
 
-Kroki (w kontenerze; zmienne z sekcji b są już ustawione przez obraz) [NIESPRAWDZONE – do weryfikacji po buildzie]:
+Kroki (w kontenerze; zmienne z sekcji b są już ustawione przez obraz). Wszystkie trzy mają log z uruchomienia [ZAOBSERWOWANE]:
+- kroki 1–2 wykonali ludzie (2026-12-15): `~/merit/capi/build/sdk-utils.log` (koniec: `package apall built status: Finished`) i `~/merit/capi/build/sdk/sdk-utils.log` (`packing SDK ... Done`). Logi potwierdzają wynik, ale nie zapisują samej linii polecenia; komenda w tabeli jest z README.
+- krok 3 wykonał Integrator przez `scripts/capi_up.sh --recreate --install-sdk` (F0-07): `fcw_logs/f0/01_capi_up.log:106-113` (`OK: SDK zainstalowane`).
 
 | # | Krok | Komenda | Źródło | Wynik |
 |---|------|---------|--------|-------|
@@ -101,10 +103,10 @@ Wzorce API ara::com (z sampla i nagłówków CAPI):
 
 - Wejście: katalogi/pliki ARXML (wszystkie `*.arxml` rekursywnie z podanych katalogów; `isoft/ara-gen/cmake/ara-gen.cmake:137-150`). W samplu: `${ARA_ARXMLS_DIR}/common`, `model/library_common`, `model/app`, `model/library_for_machine1_integration`, `${ARA_ARXMLS_DIR}/development_machines/system`, `.../machine1/common` (`samples/helloworld-cm/client/CMakeLists.txt:39-59`). `ARA_ARXMLS_DIR` = zainstalowane `share/ara-arxmls` z `isoft/arxmls/models` (`isoft/arxmls/CMakeLists.txt:125,142-145`).
 - Tryby `-g ALL|CODE|PROJECT|PROJECT_UPDATE`, `-e <exe FQN>`, `-p <process>`, `-m <machine>`, `--someip-libs`, `--list-files` itd. (`isoft/ara-gen/README.md:100-175`).
-- Ręcznie (z dokumentacji) [NIESPRAWDZONE – do weryfikacji po buildzie]:
-  - kod: `aragen -g CODE -e /ClientApp/exe/clientd -o ./output/gen ./isoft/arxmls ./samples/helloworld-cm` (`isoft/ara-gen/README.md:290`)
-  - szkielet projektu CMake: `aragen -g PROJECT -e /ClientApp/exe/clientd -o ./output ./isoft/arxmls ./samples/helloworld-cm` (`isoft/ara-gen/README.md:284`)
-  - manifesty procesu: `-p /ClientDeployment/client_process` (`:296`); maszyny: `-m /ISOFT/Development/Machine1` (`:302`).
+- Ręcznie (komendy z dokumentacji; nikt z nas nie wpisał ich z palca, oznaczenie mówi, czy dany tryb `aragen` ma log z uruchomienia przez CMake albo `config.sh`):
+  - kod: `aragen -g CODE -e /ClientApp/exe/clientd -o ./output/gen ./isoft/arxmls ./samples/helloworld-cm` (`isoft/ara-gen/README.md:290`). Tryb `-g CODE -e <exe>` działa: woła go build (`B1_f0_build.log:66-74`, `Generating f0_provider-build-helper-library_CodeGenerated.stamp`; pełna linia w `.build/provider/CMakeFiles/f0_provider-build-helper-library_CodeGenerated.dir/build.make:102`, tam `-e f0_provider`, czyli krótka nazwa, nie FQN) [ZAOBSERWOWANE]
+  - szkielet projektu CMake: `aragen -g PROJECT -e /ClientApp/exe/clientd -o ./output ./isoft/arxmls ./samples/helloworld-cm` (`isoft/ara-gen/README.md:284`) [NIESPRAWDZONE – brak logu z uruchomienia]
+  - manifesty procesu: `-p /ClientDeployment/client_process` (`:296`); maszyny: `-m /ISOFT/Development/Machine1` (`:302`). Oba tryby działają w jednym wywołaniu `aragen -m ... -p <lista procesów> --software-cluster ...`, które robi `config.sh` (`B2_f0_config.log:297-298`, `returncode:0`) [ZAOBSERWOWANE].
   - Binarka w SDK: `${SDK_INST_DIR}/ara-sysroot/ara/framework/1.0.0/bin/aragen` (`CMakeCache.txt:18`) [ZAOBSERWOWANE]; w źródłach wrapper `isoft/ara-gen/aragen` (`isoft/ara-gen/README.md:57-58`).
   - Alternatywa: `${SDK_INST_DIR}/ara-sysroot/build.sh -g PROJECT_CONFIG_DIR` (projectGenerate + `generateCodeConfig.json`) (`isoft/sdk-utils/src/template/sdk-build.sh.template:83-92,109-117`) [NIEPEWNE – format configu nieczytany].
 - Z CMake (tak robi sample):
@@ -168,7 +170,7 @@ Format: objaw → przyczyna → poprawka → źródło. Wszystko z lektury; po p
 | `GetNewSamples` co poll zwraca `ComError:2` „Application holds more SamplePtrs than commited in Subscribe()” | binding nsomeip zwraca `ComErrc::kMaxSamplesReached` także przy **pustej** kolejce („no new samples”) | traktuj `kMaxSamplesReached` przy pollingu jako brak próbek (consumer F0); CAPI i tak loguje własne Warn „no new samples” | `com/com/src/nsomeip/include/ara/com/internal/nsomeip/proxy/nsomeip_event.h:308-314`, `com_error_domain.h:59` |
 | Po `config.sh` innej aplikacji znika poprzednia (np. `CMDemo_client`) | configMachine czyści katalog `swcls/` w sysroot i wdraża tylko podane `-a` | po zmianie aplikacji zawsze `config.sh` od nowa; na raz jedna aplikacja | `B2_f0_config.log:309` („cleanDir, entry:<DirEntry 'CMDemo_client'> is removed”) |
 | Proces zabity SIGKILL przy zmianie FG na Off | nie zakończył się w `ExitTimeout` (domyślnie 5 s, `DefaultExitTimeout: 5`) | obsłuż SIGTERM i wyjdź z pętli; nie blokuj na `future.get()` bez timeoutu | `A4_hw_ara_loader.log` |
-| Field: pierwsza próbka u subskrybenta to dopiero następny `Update`, brak wartości bieżącej | ten sam proxy subskrybuje **najpierw event, potem field** (dwa `Subscribe` tuż po sobie): initial value fieldu nie przychodzi (2/2 przebiegi). Field subskrybowany sam (4/4) albo przed eventem (2/2): wartość bieżąca po ~22 ms | subskrybuj fieldy **przed** eventami; po `Subscribe` zrób raz `Get()` jako zabezpieczenie | F0-06 [ZAOBSERWOWANE]; przyczyna [NIEPEWNE]: logika initial events w `isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575` (jedno initial na komunikat SD, PRS_SOMEIPSD_00571/572) |
+| Field: pierwsza próbka u subskrybenta to dopiero następny `Update`, brak wartości bieżącej | ten sam proxy subskrybuje **najpierw event, potem field** (dwa `Subscribe` tuż po sobie): initial value fieldu nie przychodzi (2/2 przebiegi). Field subskrybowany sam (4/4) albo przed eventem (2/2): wartość bieżąca po ~22 ms (z odpytywaniem co 20 ms, `kPollPeriod` w `probe_consumer/src/main.cc`, więc to nie czas transportu) | subskrybuj fieldy **przed** eventami; po `Subscribe` zrób raz `Get()` jako zabezpieczenie | F0-06 [ZAOBSERWOWANE]; przyczyna [NIEPEWNE]: logika initial events w `isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575` (jedno initial na komunikat SD, PRS_SOMEIPSD_00571/572) |
 | `ParseError: not well-formed` w ARXML z komentarzem | `--` (np. `--late`) jest niedozwolone w komentarzu XML | nie pisz `--` w `<!-- -->` | XML 1.0; F0-06 |
 | Brak grantów IAM | na Machine1 egzekwowanie IAM jest wyłączone, więc brak grantu nie blokuje; F0 i tak deklaruje granty (offer/find/event) na przyszłość | – | `isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/iam.arxml:38-39`; `isoft/ara-gen/generator/parser/iam_builder.py:79-95,292-313` |
 
@@ -222,7 +224,17 @@ V=~/OpenBot/Shared/fcw_tools/venv/bin; $V/clang-format --dry-run --Werror apps/f
 
 ## i) ara::com: double i field na Machine1 (F0-06, 2026-12-15)
 
-Wszystko [ZAOBSERWOWANE] w 4 przebiegach `scripts/f0_probe_run.sh` (logi `~/OpenBot/Shared/fcw_logs/f0/F06_*`), lokalnie na Machine1 przez SOME/IP (nsomeip).
+Wszystko [ZAOBSERWOWANE] w 4 przebiegach `scripts/f0_probe_run.sh` (logi `~/OpenBot/Shared/fcw_logs/f0/F06_*`), lokalnie na Machine1 przez SOME/IP (nsomeip). Wynik każdego kryterium osobno:
+
+| Co sprawdzono | Wynik | Log |
+|---------------|-------|-----|
+| `double` bit w bit (REQ-13) | 4/4 | `F06_probe_run{1,2,3,4}.log`, `REQ-13: PASS` |
+| każdy `Update` wykonany **po** `Subscribe` dociera | 4/4 | `F06_probe{1,2,3,4}_ara_loader.log` |
+| spóźniony subskrybent dostaje wartość bieżącą | 4/4 | `F06_probe_run{1,2,3,4}.log`, punkt c |
+
+**Przebieg 2 ma w logu `DEC-12 (c): FAIL`** (`F06_probe_run2.log:22-25`, odebrane `[3, 4]`). Ówczesne kryterium b wymagało wszystkich poziomów 1..4, a konsument znalazł usługę dopiero po `Update` 1 i 2: `Update` 1 o 16.340, 2 o 17.343, `Subscribe` o 17.671, `Update` 3 o 18.345, 4 o 19.347 (`F06_probe2_ara_loader.log:2883-3915`). Poziomy 3 i 4, wysłane po `Subscribe`, oba doszły. Po tym przebiegu kryterium b w skrypcie brzmi „dociera każdy `Update` po `Subscribe`”; przebiegi 3 i 4 oceniono już tak.
+
+**Czasy ~20 i ~22 ms poniżej zawierają odpytywanie co 20 ms** (`kPollPeriod` w `apps/f0_smoke/probe_consumer/src/main.cc`), więc nie są czasem transportu. Pomiar samego transportu: sekcja j.
 
 **double (REQ-13):** event typu `/AUTOSAR/StdTypes/double` przenosi 64 bity bez zmian dla: `0.0`, `-0.0`, `1.5`, `-123.25`, `DBL_MAX`, `DBL_MIN`, `denorm_min` (`0x0000000000000001`), `+inf`, `-inf`, quiet NaN (`0x7ff8000000000000`) i NaN z payloadem `0x7ff8000000000abc`. Bity porównywane przez `memcpy` do `uint64_t`; ara::log nie ma publicznego hex dla 64 bitów, formatujemy ręcznie.
 
@@ -230,8 +242,8 @@ Wszystko [ZAOBSERWOWANE] w 4 przebiegach `scripts/f0_probe_run.sh` (logi `~/Open
 - ARXML: `<FIELD>` z `HAS-GETTER true`, `HAS-NOTIFIER true`, `HAS-SETTER false` (wzorzec `ucm/service_interface/package_management.arxml:56-64`); w deploymencie `SOMEIP-FIELD-DEPLOYMENT` z `<GET>` (METHOD-ID) i `<NOTIFIER>` (EVENT-ID), eventgroup wskazuje `.../<deployment>/<field>/<field>_notifier` (`service_interface_someip/package_management.arxml:38-53,159-167`).
 - `OfferService()` bez wcześniejszego `Update()` zwraca `ComError:6:Field Value is not valid` (`ComErrc::kFieldValueIsNotValid`, `com_error_domain.h:63`); źródło: wygenerowany `OfferService` woła `EnsureAvailable()` (`ara-gen templates/service/skeleton_service_h.j2:110-121`, `skeleton/field.h:958-977`).
 - `Update(initial)` **przed** `OfferService()` zwraca sukces, potem `OfferService()` OK.
-- Każdy `Update` po subskrypcji dociera do subskrybenta (w ciągu ~20 ms).
-- Spóźniony subskrybent (Subscribe ~6,2 s po ostatnim `Update`, 4/4 przebiegi) dostaje wartość bieżącą ~22 ms po `Subscribe` (initial event SOME/IP SD).
+- Każdy `Update` po subskrypcji dociera do subskrybenta, 4/4 przebiegi (w ciągu ~20 ms, z odpytywaniem co 20 ms).
+- Spóźniony subskrybent (Subscribe ~6,2 s po ostatnim `Update`, 4/4 przebiegi) dostaje wartość bieżącą ~22 ms po `Subscribe`, z odpytywaniem co 20 ms (initial event SOME/IP SD).
 - `Get()` (proxy, `Future<T>`, `proxy/field.h:762`) zwraca wartość bieżącą bez `RegisterGetHandler` po stronie skeletonu (CAPI odpowiada z ostatniej wartości, `skeleton/field.h:1030`).
 - **Pułapka:** gdy proxy subskrybuje event i zaraz potem field, initial value fieldu nie przychodzi (sekcja g). Reguła: fieldy subskrybuj przed eventami, a po `Subscribe` wywołaj raz `Get()`.
 - Typ struct: `impl_type_<nazwa_lowercase>.h` w `gen/<exe>/includes/<namespace>/`, pola jak SHORT-NAME elementów (`level`, `source_timestamp_ns`); nagłówek proxy/skeleton włącza go sam.

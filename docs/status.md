@@ -25,7 +25,8 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-09 | Orkiestrator | docs/learning.md dla F0 | zrobione |
 | F0-10 | Audytor | Przegląd po F0 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 4 ważne, 6 drobnych. AUD-08, 09, 10 poprawione przez Orkiestratora; AUD-01 doprecyzowany (przebieg 2: oba Update po Subscribe doszły) |
 | F0-11 | Architekt | Poprawki docs/requirements.md (AUD-01…05), DRAFT v0.1.4 | zrobione, przyjęte (diff sprawdzony przez Orkiestratora; 27 REQ, 17 DEC, decyzje DEC nadal czekają na ludzi) |
-| F0-12 | Integrator CAPI | Poprawki skilla i komentarzy f0_smoke (AUD-01, AUD-06) | w toku (M-017) |
+| F0-12 | Integrator CAPI | Poprawki skilla i komentarzy f0_smoke (AUD-01, AUD-06) | zrobione, przyjęte; `ci` → exit 0 (sprawdzone przez Orkiestratora). Komentarze w provider/src/main.cc przebuduje build F1-01; sekcja j skilla powstanie w F1-01 |
+| F0-12a | Integrator CAPI | Pozostałe nieaktualne [NIEPEWNE] w f0_smoke/cmake i scripts/ | w toku, razem z F1-01 (M-019) |
 | F0-13 | Build & Quality | Aktualizacja reports/static-analysis.md (AUD-07) | w toku (M-018) |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |

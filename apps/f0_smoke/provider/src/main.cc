@@ -24,7 +24,8 @@
 // Naglowek generowany przez ara-gen:
 //   <namespaces>/<interfejs_lowercase>_skeleton.h
 // (wzorzec: hello/world/cm/servicehelloworld_skeleton.h w helloworld-cm).
-// [NIEPEWNE] dokladna nazwa pliku i klasy do potwierdzenia po 1. aragen.
+// Nazwe pliku i klase fcw::f0::skeleton::F0CounterServiceSkeleton potwierdzil
+// build F0-07 (aragen + kompilacja z -Werror).
 #include "fcw/f0/f0counterservice_skeleton.h"
 
 namespace {
@@ -71,7 +72,8 @@ int RunProvider(ara::log::Logger& logger) {
   // Skeleton::Create<TSkeleton>(InstanceSpecifier const&, mode = kEvent)
   // noexcept: com/com/src/com/include/ara/com/internal/skeleton/skeleton.h:348
   // Interfejs bez metod, wiec wygenerowany skeleton nie ma metod czysto
-  // wirtualnych i mozna go tworzyc bez klasy pochodnej [NIEPEWNE].
+  // wirtualnych i mozna go tworzyc bez klasy pochodnej. Potwierdzone w F0-07:
+  // kompiluje sie, Create() zwraca wartosc, a wyslane eventy odebral consumer.
   auto skeleton_result = CounterSkeleton::Create(spec_result.Value());
   if (!skeleton_result) {
     logger.LogError() << "F0 provider: skeleton create failed: "

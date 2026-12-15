@@ -601,6 +601,8 @@ Wspólne ograniczenia: dozwolone katalogi scripts/, .claude/skills/capi-integrat
 REQ: 13, 20, 21, 24.
 ```
 
+Wynik F0-12: przyjęty (diff i `ci` → exit 0 sprawdzone przez Orkiestratora). F1-01 w toku.
+
 ## M-018 · 2026-12-15 · Orkiestrator → Build & Quality · F0-13 aktualizacja raportu analizy
 
 ```text
@@ -615,4 +617,16 @@ Do zrobienia:
 Kryteria akceptacji: ci kończy się kodem 0, liczby w raporcie zgadzają się z wyjściem komendy, zmieniony tylko reports/static-analysis.md.
 Ograniczenia: Integrator CAPI zmienia równolegle apps/f0_smoke; jeśli bramka zgłosi błąd w tych plikach, podaj mi go i nie poprawiaj. Nie wchodź do kontenera CAPI. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz. Nie ruszaj reports/audit.md.
 REQ: brak (jakość).
+```
+
+## M-019 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-12a pozostałe [NIEPEWNE]
+
+```text
+F0-12 przyjęte. Jedna mała poprawka, F0-12a, zrób ją razem z F1-01 (nie przerywaj pomiaru).
+
+Cel: domknąć AUD-06 w pozostałych miejscach, które sam wskazałeś: apps/f0_smoke/cmake/f0_smoke_warnings.cmake:18, scripts/f0_run.sh:130, scripts/f0_config.sh:90, scripts/lib/capi_common.sh:77.
+W każdym: jeśli bieg F0-07, F0-06 albo F1-01 to potwierdził, zastąp [NIEPEWNE] informacją, co potwierdziło (nazwa logu lub flags.make). Jeśli nie masz dowodu, zostaw [NIEPEWNE]. Zmieniaj tylko komentarze.
+Kryterium: w wyniku F1-01 podaj, które z 4 miejsc zostały niepewne i dlaczego; bash -n dla zmienionych skryptów kończy się kodem 0.
+Sekcja j w SKILL.md ma powstać w F1-01, bo sekcja i już do niej odsyła.
+Dozwolone katalogi i ograniczenia jak w poprzednim zleceniu.
 ```
