@@ -2,10 +2,10 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1.2** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
+| Status | **DRAFT v0.1.3** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F0-02 |
+| Zlecenie | F0-02, F0-08 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -148,12 +148,12 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Weryfikacja:** unit – lista 33 obiektów; powtórzony i cofnięty `timestamp_ns`; lista 2 obiektów z NaN → odrzucona. integration – scenariusz z samymi uszkodzonymi danymi dłużej niż `kDataTimeoutMs` kończy się `kUnavailable`.
 - **Źródło:** Analiza; `kMaxObjects` [PROPOZYCJA – decyzja ludzi], DEC-09; reguła „wszystkie niepoprawne = lista niepoprawna” [PROPOZYCJA – decyzja ludzi], DEC-08.
 
-#### REQ-13 – Provider nie filtruje danych [ZALEŻY OD WERYFIKACJI CAPI]
+#### REQ-13 – Provider nie filtruje danych
 
 - **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik, którego nie da się sparsować składniowo.
 - **Uzasadnienie:** Walidacja należy do Consumera (REQ-10–REQ-12); tylko tak da się ją przetestować przez `ara::com`.
 - **Weryfikacja:** integration – scenariusz z NaN w `distance_m`; log Consumera pokazuje odrzucenie obiektu wg REQ-10.
-- **Źródło:** Analiza (testowalność); **[ZALEŻY OD WERYFIKACJI CAPI]** czy serializacja `ara::com` w CAPI przenosi NaN/±∞ bez zmian. Według przeglądu kodu przez Integratora: tak, serializer SOME/IP kopiuje 8 bajtów `double` (zmienia tylko kolejność bajtów), bez sprawdzania wartości (`com/com/src/nsomeip/include/ara/com/internal/nsomeip/nsomeip_serialize_stream.h:1171-1188`, `:1303-1313`). Test Provider → Consumer z porównaniem bitów – po buildzie CAPI. Jeżeli nie przenosi, przypadki NaN/±∞ testujemy tylko jednostkowo (REQ-10), a REQ-13 zawęża się do wartości skończonych.
+- **Źródło:** Analiza (testowalność); test F0-06 (2026-12-15): serializacja `ara::com` (SOME/IP, nsomeip) na Machine1 przenosi `double` bit w bit, 4/4 przebiegi, dla 11 wartości: `0.0`, `-0.0`, `1.5`, `-123.25`, `DBL_MAX`, `DBL_MIN`, subnormalna (`0x0000000000000001`), `+inf`, `-inf`, quiet NaN (`0x7ff8000000000000`) i NaN z payloadem `0x7ff8000000000abc` (porównanie bitów po `memcpy` do `uint64_t`; `.claude/skills/capi-integration/SKILL.md`, sekcja i). Zgodne z przeglądem kodu Integratora (`com/com/src/nsomeip/include/ara/com/internal/nsomeip/nsomeip_serialize_stream.h:1171-1188`, `:1303-1313`).
 
 ### 3.5 Timeout danych i stan degradacji
 
@@ -236,9 +236,10 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 #### REQ-24 – Usługa DriverWarning (`ara::com`)
 
 - **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`. Jeżeli DEC-12 wybierze field: przed `OfferService()` Consumer musi ustawić wartość początkową `kUnavailable` przez `Update()` (bez niej `OfferService()` zwraca `kFieldValueIsNotValid`), a nowy subskrybent i wywołanie `Get` muszą zwracać bieżący poziom.
+- **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) dostawał ją po ~22 ms. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`).
 - **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
-- **Weryfikacja:** integration – testowy subskrybent odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza.
-- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`); nie sprawdzone w działaniu.
+- **Weryfikacja:** integration – testowy subskrybent (zgodnie z uwagą wyżej) odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza; dla fielda dodatkowo: subskrybent startujący po Consumerze dostaje bieżący poziom bez czekania na zmianę, a `Get` zwraca bieżący poziom.
+- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`). Field (notifier + getter, bez settera) potwierdzony w działaniu w teście F0-06, 4/4 przebiegi: `OfferService()` bez `Update()` zwraca `ComError:6` (`kFieldValueIsNotValid`, `com_error_domain.h:63`); każdy `Update` po `Subscribe` dociera do subskrybenta; spóźniony subskrybent dostaje bieżącą wartość po 21–23 ms; `Get` zwraca bieżącą wartość bez `RegisterGetHandler` po stronie skeletonu (`skeleton/field.h:1030`). Szczegóły: `.claude/skills/capi-integration/SKILL.md`, sekcje g i i.
 
 #### REQ-25 – Logowanie (`ara::log`)
 
@@ -338,7 +339,7 @@ Uproszczenie: pomija narastanie siły hamowania (ok. 0.2 s wg A.4), więc rzeczy
 | DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach |
 | DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] |
 | DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy |
-| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (notifier + getter), pola `level` + `source_timestamp_ns` | **(c)**, zapasowo (a) – zmiana w v0.1.2 | Field pasuje do „bieżącego poziomu”: nowy subskrybent i `Get` dostają aktualną wartość, a wymagana wartość początkowa to naturalnie `kUnavailable` (REQ-15). `ara-gen` i binding obsługują field (Integrator, przegląd kodu; wzorzec UCM), ale nie sprawdziliśmy tego w działaniu – jeśli test F0/F1 nie przejdzie, wracamy do (a), sprawdzonego w `helloworld-cm`. `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / **20** / 50 ms |
+| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (notifier + getter), pola `level` + `source_timestamp_ns` | **(c)**, zapasowo (a) – zmiana w v0.1.2 | Field pasuje do „bieżącego poziomu”: nowy subskrybent i `Get` dostają aktualną wartość, a wymagana wartość początkowa to naturalnie `kUnavailable` (REQ-15). `ara-gen` i binding obsługują field – potwierdzone w działaniu w teście F0-06 (4/4: wymóg `Update` przed `OfferService`, dostarczanie zmian, wartość dla spóźnionego subskrybenta, `Get`). Pułapka po stronie odbiorcy (kolejność subskrypcji event/field) jest opisana w REQ-24 jako uwaga dla odbiorców; DriverWarning w (c) ma tylko jeden field, więc w samej usłudze ten przypadek nie zachodzi. (a) zostaje wariantem zapasowym. `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / **20** / 50 ms |
 | DEC-13 | Kryterium najgroźniejszego obiektu | (a) min TTC; (b) najbliższy obiekt (ISO 15623 3.19); (c) max wymagane opóźnienie `A_req` (ISO 15623 3.17) | **(a)** | Spójne z progami TTC; (b) pomija szybko zbliżający się dalszy obiekt; (c) wymaga przyspieszeń, których nie mamy |
 | DEC-14 | Typ błędu w `fcw_core` | (a) własny `Expected<T, FcwError>`-podobny typ; (b) kod błędu + parametr wyjściowy; (c) `std::optional` + osobny kod | **(a)** | Ten sam styl co `ara::core::Result`, prosta konwersja w Consumerze |
 | DEC-15 | `kShutdownTimeoutMs` | 500 / **1000** / 3000 ms | **1000 ms** | Pętla `helloworld-cm` śpi 1000 ms; nasza pętla cyklu 50 ms mieści się z zapasem |
@@ -402,3 +403,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.1 | 2026-12-15 | Pierwszy szkic (F0-02) |
 | 0.1.1 | 2026-12-15 | REQ-13 oznaczone [ZALEŻY OD WERYFIKACJI CAPI]; REQ-17 uzupełnione o ustalenie o `-fno-exceptions` (tylko `fcw_core`) |
 | 0.1.2 | 2026-12-15 | Odpowiedzi Integratora CAPI: REQ-13 (NaN/±∞ przechodzą wg kodu, test po buildzie), REQ-26 (bez `kTerminating`, własny handler SIGTERM, limit `EXIT-TIMEOUT-VALUE`), REQ-24 i DEC-12 (rekomendacja zmieniona z eventu na field, event jako zapas) |
+| 0.1.3 | 2026-12-15 | Wyniki testu F0-06 (F0-08): REQ-13 – zdjęte [ZALEŻY OD WERYFIKACJI CAPI], `double` (w tym NaN/±∞) przechodzi bit w bit; REQ-24 i DEC-12 – wariant (c) field potwierdzony w działaniu, dodana uwaga dla odbiorców DriverWarning (fieldy przed eventami, raz `Get()` po `Subscribe`). DEC-12 nadal czeka na decyzję ludzi (Q-004) |

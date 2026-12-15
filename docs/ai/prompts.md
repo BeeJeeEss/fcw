@@ -506,3 +506,5 @@ Wyjście:
 Kryterium akceptacji: `grep -c "ZALEŻY OD WERYFIKACJI CAPI" docs/requirements.md` pokazuje o 1 mniej niż teraz (lub 0, jeśli REQ-13 było jedynym), liczba REQ i DEC się nie zmienia, wersja to DRAFT v0.1.3.
 Dozwolone pliki: docs/requirements.md. Zgłoś mi wynik.
 ```
+
+Wynik F0-08: DRAFT v0.1.3 przyjęty (grep: oznaczenie 4→3, 27 REQ, 17 DEC). Otwarte na F1: pomiar opóźnienia SOME/IP przed decyzją kMaxLatencyMs.

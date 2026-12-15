@@ -26,7 +26,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-07 | Integrator CAPI | Uruchomienie bramki F0: recreate kontenera + SDK (D-007), (A) klient helloworld-cm na Machine1, (B) para f0_smoke przez ara::com; logi w ~/OpenBot/Shared/fcw_logs/f0/ | zrobione, przyjęte; bramka F0 PASS (logi sprawdzone przez Orkiestratora). 14 z 15 [NIEPEWNE] wyjaśnione, otwarte: zmienna `proxy=` ze STARTUP-CONFIG sampla |
 | F0-06 | Integrator CAPI | Test w działaniu: (1) bity double z NaN/±inf/-0.0/subnormalną przez SOME/IP (REQ-13); (2) field notifier+getter: Update przed Offer, kolejne Update, późny subskrybent, Get (REQ-24, DEC-12) | zrobione, przyjęte (logi sprawdzone przez Orkiestratora): REQ-13 PASS (11 wartości bit w bit, 4/4), DEC-12 (c) PASS a–d (4/4). Finding: event subskrybowany przed fieldem gubi wartość początkową fieldu → reguła: fieldy przed eventami + Get() po Subscribe |
-| F0-08 | Architekt | Wyniki F0-06 do docs/requirements.md (DRAFT v0.1.3): REQ-13 bez [ZALEŻY OD WERYFIKACJI CAPI], DEC-12 (c) potwierdzony, reguła subskrypcji | wysłane 2026-12-15, czeka na raport |
+| F0-08 | Architekt | Wyniki F0-06 do docs/requirements.md (DRAFT v0.1.3): REQ-13 bez [ZALEŻY OD WERYFIKACJI CAPI], DEC-12 (c) potwierdzony, reguła subskrypcji | zrobione, przyjęte: DRAFT v0.1.3, REQ-13 bez oznaczenia weryfikacji, reguła subskrypcji jako uwaga w REQ-24 (27 REQ, 17 DEC bez zmian) |
 | F0-04c | Build & Quality | Potwierdzenie gen/ w komentarzach i raporcie; fcw_quality.py pomija ukryte katalogi i drzewa buildu (ci wracał 1 po buildzie F0) | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora) |
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
@@ -40,6 +40,10 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 | ID | Agent | Zadanie |
 |---|---|---|
 | F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) |
+
+## Do F1
+
+- Architekt: zmierzyć czas samego przesłania SOME/IP przy 20 Hz (F0-06 pokazał 4–21 ms od Update do odbioru) przed przedstawieniem ludziom `kMaxLatencyMs` (DEC-12: 10/20/50 ms, REQ-20).
 
 ## Otwarte pytania między agentami
 
