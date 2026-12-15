@@ -51,8 +51,8 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 | `docs/requirements.md`, `docs/architecture.md`, `model/` (kontrakty, ARXML interfejsów) | Architekt |
 | `config/` (manifesty), `scripts/`, `.claude/skills/capi-integration/` | Integrator CAPI |
 | `apps/f0_smoke/` (tylko F0: para f0_provider/f0_consumer z jednym eventem – ARXML, manifesty, kod, CMake) | Integrator CAPI |
-| `apps/radar_provider/` | Developer C++ – Provider |
-| `apps/fcw_consumer/`, `libs/fcw_core/` | Developer C++ – Consumer |
+| `apps/radar_provider/`, `libs/scenario_reader/` | Developer C++ – Provider |
+| `apps/fcw_consumer/`, `libs/fcw_core/`, `libs/fcw_error_domain/` | Developer C++ – Consumer |
 | `tools/scenario_gen/`, `data/scenarios/` | Data engineer |
 | `tests/`, `docs/test-traceability.md` | Tester |
 | `CMakeLists.txt` (główny), `cmake/`, `CMakePresets.json`, `.clang-format`, `.clang-tidy`, `CPPLINT.cfg`, `reports/` (poza `audit.md`) | Build & Quality |
@@ -65,7 +65,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 - **Styl:** Google C++ Style Guide. Pliki `snake_case.h` / `snake_case.cc`, typy i funkcje `PascalCase`, zmienne `snake_case`, pola klas z `_` na końcu, stałe `kNazwa`, jednostki w nazwach (`distance_m`, `rel_speed_mps`), bez `using namespace`.
 - **Repo jest publiczne** (D-016): wszystko, co trafia do repo, widzi każdy. Bez haseł, kluczy i tokenów, bez danych osobowych, bez surowych danych Open ACC i logów z uruchomień (te leżą w `~/OpenBot/Shared/fcw_data/` i `fcw_logs/`).
 - **Copyright** (D-012): pierwsza linia każdego pliku źródłowego (`.h`, `.cc`, `.py`, `.sh`, `CMakeLists.txt`, `*.cmake`): `// Copyright 2026 Borys Strzeboński, Konrad Sawina` (w plikach z komentarzem `#` – `# Copyright …`; w skryptach z shebangiem linia zaraz po nim). Wymaga tego cpplint (`legal/copyright`).
-- **Bez wyjątków.** Błędy zwracamy przez `ara::core::Result` (i własną domenę błędów FCW). `fcw_core` nie zależy od `ara::`.
+- **Bez wyjątków.** Aplikacje zwracają błędy przez `ara::core::Result` z domeną błędów FCW. `fcw_core` i `scenario_reader` nie zależą od `ara::` i zwracają własny typ „wynik albo błąd” (DEC-14); zamiana jest na granicy aplikacji.
 - **Nie zgadujemy API `ara::`.** Sprawdzamy w nagłówkach CAPI (`~/merit/capi`) i w `.claude/skills/capi-integration/SKILL.md`. Niepewne rzeczy oznaczamy wprost: **[NIEPEWNE]**.
 - Kod z `ara-gen` i nazwy API `ara::` zostają bez zmian. Kod generowany regenerujemy, nie edytujemy; jest wyłączony z lintera.
 - Standard C++ wyznacza toolchain CAPI: **C++14** (g++ 9.4.0, CMake 3.16.3; `isoft/apcommon-cmake-modules/src/isoft-cmake-common.cmake:126-137`, `BUILD_WITH_CXX17=OFF`). Bez funkcji z C++17 (np. `std::optional`, `std::string_view`, structured bindings).

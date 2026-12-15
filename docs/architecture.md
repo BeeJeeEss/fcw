@@ -1,0 +1,428 @@
+# Architektura systemu FCW
+
+| Pole | Wartość |
+|---|---|
+| Status | **DRAFT v0.1** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Właściciel | Architekt |
+| Data | 2026-12-15 |
+| Zlecenie | F1-04, F1-05, F1-06 |
+| Wymagania | `docs/requirements.md` DRAFT v0.1.6 |
+| Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
+
+## 1. Jak czytać ten dokument
+
+- Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery.
+- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje. Lista: sekcja 10.
+- **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
+- Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
+
+## 2. Komponenty
+
+```mermaid
+flowchart LR
+    F[("plik scenariusza")] --> SR
+    subgraph PP["proces radar_provider"]
+        SR["scenario_reader<br/>bez ara::"] --> PA["provider_app"]
+    end
+    PA -- "ObjectList: event object_list" --> R
+    subgraph CP["proces fcw_consumer"]
+        R["object_list_receiver"] --> CA["consumer_app<br/>pętla główna"]
+        CA <--> L["fcw_core<br/>bez ara::"]
+        CA --> W["warning_publisher"]
+    end
+    W -- "DriverWarning: field driver_warning" --> T["odbiorca albo test"]
+    EM["emd (ara::exec)"] -. "start, SIGTERM" .-> PP
+    EM -. "start, SIGTERM" .-> CP
+```
+
+| Komponent | Odpowiada za | Nie robi |
+|---|---|---|
+| `radar_provider` | wczytanie i sprawdzenie całego pliku scenariusza, publikację jednej ObjectList na cykl, `timestamp_ns` | nie filtruje wartości (REQ-13), nie liczy TTC |
+| `fcw_consumer` | wyszukanie usługi, odbiór, zegar, publikację DriverWarning, logi, zamianę typów i błędów | nie zawiera reguł FCW |
+| `fcw_core` | TTC, walidację obiektów i list, wybór obiektu, poziomy z histerezą, logikę timeoutu | nie zna `ara::`, nie czyta zegara, nie loguje, nie tworzy wątków |
+| `scenario_reader` [PROPOZYCJA – poza DEC] | zamianę pliku na listę ramek albo błąd z numerem wiersza | nie zna `ara::`, nie publikuje |
+
+### 2.1 Granica `fcw_core`
+
+`fcw_core` to biblioteka C++14 budowana z `-fno-exceptions` (REQ-17, REQ-18). Przestrzeń nazw: `fcw::core`. Czas dostaje jako argument, więc testy jednostkowe podają własny zegar.
+
+| Element | Wejście | Wynik | REQ |
+|---|---|---|---|
+| `ComputeTtc` | odległość, prędkość względna | `Ttc`: znacznik „jest TTC” i wartość w sekundach (bez `std::optional`, bo to C++17) | 01–03 |
+| `ValidateObject` | jeden obiekt | `Expected<void>` z rodzajem błędu | 10, 11 |
+| `WarningLogic::ProcessList` | lista obiektów, czas bieżący | `Expected<WarningDecision>` | 04–12, 15 |
+| `WarningLogic::CheckTimeout` | czas bieżący | czy system jest w degradacji i czy właśnie w nią wszedł | 14, 15 |
+
+`WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy oraz liczbę pominiętych obiektów według rodzaju błędu. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
+
+`WarningLogic` pamięta: poprzedni poziom, `timestamp_ns` ostatniej przyjętej listy, czas jej przyjęcia i stan degradacji. Lista odrzucona nie zmienia żadnego z tych pól (REQ-12). Po starcie logika jest w degradacji (REQ-15).
+
+### 2.2 Błędy: `fcw_core` a `ara::core::Result`
+
+Sprzeczność w AGENTS.md („błędy zwracamy przez `ara::core::Result`” i „`fcw_core` nie zależy od `ara::`”) rozwiązuje DEC-14:
+
+1. `fcw_core` zwraca własny szablon `Expected<T>`: albo wartość, albo kod `FcwError`. Nie rzuca wyjątków. Odczyt wartości bez sprawdzenia to błąd programisty i kończy się asercją.
+2. `fcw_consumer` zamienia kod `FcwError` 1:1 na kod domeny `FcwErrorDomain` i dalej używa `ara::core::Result<T>` (REQ-16, REQ-18).
+3. Zamiana jest w jednym pliku Consumera (`type_conversion.cc`), jako `switch` bez gałęzi `default`, żeby kompilator ostrzegł o brakującym kodzie.
+
+| `FcwError` | Kiedy | Skutek |
+|---|---|---|
+| `kInvalidDistance` | NaN, ±∞, < 0, > `kMaxDistanceM` | obiekt pominięty |
+| `kInvalidRelSpeed` | NaN, ±∞, moduł > `kMaxRelSpeedMps` | obiekt pominięty |
+| `kInvalidQuality` | `quality_pct` > 100 | obiekt pominięty |
+| `kLowQuality` | `quality_pct` < `kMinQualityPct` | obiekt pominięty |
+| `kTooManyObjects` | więcej niż `kMaxObjects` obiektów | lista odrzucona |
+| `kStaleTimestamp` | `timestamp_ns` nie większy niż w ostatniej przyjętej liście | lista odrzucona |
+| `kAllObjectsInvalid` | co najmniej 1 obiekt i wszystkie pominięte | lista odrzucona |
+
+Kolejność sprawdzania jest taka jak w tabeli, osobno dla obiektu i dla listy; zwracany jest pierwszy błąd. Dzięki temu test ma jeden oczekiwany wynik.
+
+**Domena błędów.** Klasa bazowa `ara::core::ErrorDomain` (`core/src/core-types/include/ara/core/error_domain.h`) wymaga metody `ThrowAsException`. REQ-17 zabrania `throw`, więc w `FcwErrorDomain` ta metoda woła `ara::core::Abort` (`core/src/core-types/include/ara/core/abort.h:90`). Nasz kod nigdy jej nie woła. Wzorzec domeny: `com/com/src/com/include/ara/com/com_error_domain.h:101-207`. Numer domeny nie może powtarzać numerów CAPI (np. `com_error_domain.h:105`, `core_error_domain.h:94`); reguła, że własne numery mają wyzerowany najwyższy bit, jest [NIEPEWNE]. `FcwErrorDomain` zawiera też błędy aplikacji: nie da się otworzyć scenariusza, błąd składni scenariusza, brak argumentu.
+
+**Proponowane zdanie do AGENTS.md** (plik prowadzi Orkiestrator): „Aplikacje zwracają błędy przez `ara::core::Result` z domeną błędów FCW. `fcw_core` i inne biblioteki bez `ara::` zwracają własny typ wynik albo błąd; zamiana jest na granicy aplikacji.”
+
+### 2.3 Pliki i D-017
+
+D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
+
+| Katalog | Plik | Zawartość |
+|---|---|---|
+| `apps/radar_provider/` | `main.cc` | `Initialize`/`Deinitialize`, logger, handler SIGTERM, argumenty, kod wyjścia |
+| | `provider_app.{h,cc}` | Skeleton, `kRunning`, pętla odtwarzania, zatrzymanie |
+| | `frame_conversion.{h,cc}` | ramka scenariusza → typ z `ara-gen` |
+| `apps/fcw_consumer/` | `main.cc` | jak wyżej |
+| | `consumer_app.{h,cc}` | pętla główna, timeout, kolejność startu i zatrzymania |
+| | `object_list_receiver.{h,cc}` | wyszukanie usługi, proxy, subskrypcja, pobranie próbek |
+| | `warning_publisher.{h,cc}` | Skeleton DriverWarning, wartość początkowa, `Update()` |
+| | `type_conversion.{h,cc}` | typy z `ara-gen` ↔ `fcw_core`, `FcwError` → `FcwErrorDomain` |
+| | `rate_limited_log.{h,cc}` | najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS` (DEC-16) |
+| `libs/fcw_core/` | `expected.h`, `types.h`, `constants.h`, `ttc.{h,cc}`, `object_validator.{h,cc}`, `warning_logic.{h,cc}` | sekcja 2.1 |
+| `libs/scenario_reader/` [PROPOZYCJA – poza DEC] | `scenario_reader.{h,cc}` | parser formatu z `model/scenario_format.md`; zwraca `Expected` z `fcw_core` |
+| `libs/fcw_error_domain/` [PROPOZYCJA – poza DEC] | `fcw_error_domain.h` | `FcwErrorDomain` wspólna dla obu aplikacji |
+
+Dwa nowe katalogi w `libs/` nie mają jeszcze właściciela w AGENTS.md.
+
+## 3. Interfejsy
+
+Nazwy w tej sekcji są takie same jak w ARXML (`model/fcw_types.arxml`, `model/fcw_service_interfaces.arxml`). Przestrzeń nazw kodu wygenerowanego: `fcw::service`. Wersja obu interfejsów: 1.0.
+
+### 3.1 ObjectList
+
+Usługa Providera. Jeden **event** `object_list` typu `ObjectListType`. Event, a nie field, bo lista jest próbką pomiaru, a nie stanem: spóźniony odbiorca nie powinien dostać starej listy (REQ-12, REQ-14).
+
+`ObjectListType`:
+
+| Pole | Typ | Jednostka | Zakres poprawny | Źródło |
+|---|---|---|---|---|
+| `timestamp_ns` | `uint64_t` | ns | większy niż w poprzedniej przyjętej liście; czas wysłania z `ara::core::SteadyClock` Providera | DEC-09, REQ-12, REQ-27 |
+| `objects` | `RadarObjectVectorType` | – | 0–32 obiekty (`kMaxObjects`) | DEC-09, REQ-09, REQ-12 |
+
+`RadarObjectType` (element listy):
+
+| Pole | Typ | Jednostka | Zakres poprawny | Źródło |
+|---|---|---|---|---|
+| `id` | `uint32_t` | – | dowolny; nie musi być unikalny | REQ-08, REQ-22 |
+| `distance_m` | `double` | m | 0–200 (`kMaxDistanceM`) | DEC-07, REQ-10 |
+| `rel_speed_mps` | `double` | m/s | −50…50 (`kMaxRelSpeedMps`); ujemna = zbliżanie | DEC-01, DEC-07, REQ-10 |
+| `quality_pct` | `uint8_t` | % | 0–100; obiekt używany od 50 (`kMinQualityPct`) | DEC-08, REQ-11 |
+
+- „Zakres poprawny” sprawdza Consumer. Interfejs przenosi też wartości spoza zakresu, bo Provider nie filtruje (REQ-13).
+- Lista ma zmienną długość (`ara::core::Vector`). Limit 32 nie jest zapisany w typie: ARXML i `ara-gen` go nie wymuszają (`model/README.md`), a test REQ-12 musi móc wysłać 33 obiekty.
+- `double` zamiast `float`: REQ-01 wymaga błędu względnego ≤ 1e-9, a wartości z pliku mają przejść bez zmian (REQ-13, F0-06).
+
+**Rozmiar [ANALIZA].** Obiekt: 4 + 8 + 8 + 1 = 21 B. Lista 32 obiektów: 32 × 21 + 8 (`timestamp_ns`) + 4 (pole długości listy, domyślne w `N/nsomeip_serialize_base.h:157`) + 16 (nagłówek SOME/IP) = 700 B. Struktury domyślnie nie mają pola długości (`:190`). To mniej niż 1400 B, powyżej których nsomeip dzieli wiadomość UDP (`isoft/nsomeip/src/nsomeip/net/nsi_endpoint_dgram.c:164-167`). To, czy 1400 B obejmuje nagłówki, jest [NIEPEWNE], ale zapas jest dwukrotny.
+
+### 3.2 DriverWarning
+
+Usługa Consumera. Jeden **field** `driver_warning` typu `DriverWarningType`, z notifierem i getterem, bez settera (DEC-12).
+
+`DriverWarningType`:
+
+| Pole | Typ | Jednostka | Zakres poprawny | Źródło |
+|---|---|---|---|---|
+| `level` | `WarningLevelType` (na `uint8_t`) | – | 0–3, tabela niżej | DEC-02, REQ-04 |
+| `source_timestamp_ns` | `uint64_t` | ns | `timestamp_ns` ostatniej przyjętej ObjectList; 0, gdy żadnej jeszcze nie było | DEC-12, REQ-20 |
+
+`WarningLevelType`:
+
+| Wartość | Nazwa | Znaczenie |
+|---|---|---|
+| 0 | `kNone` | brak ostrzeżenia |
+| 1 | `kPreliminary` | ostrzeżenie wstępne |
+| 2 | `kCollision` | ostrzeżenie kolizyjne |
+| 3 | `kUnavailable` | funkcja niedostępna (degradacja) |
+
+Co publikuje Consumer:
+
+| Sytuacja | `level` | `source_timestamp_ns` |
+|---|---|---|
+| przed `OfferService()` (REQ-24) | `kUnavailable` | 0 |
+| lista przyjęta | nowy poziom | czas z tej listy |
+| lista odrzucona, system nie jest w degradacji | poziom bez zmian | czas z ostatniej przyjętej listy |
+| degradacja, co `kCyclePeriodMs` (REQ-21) | `kUnavailable` | czas z ostatniej przyjętej listy albo 0 |
+
+Pomiar REQ-20 liczy tylko pierwszą publikację z danym `source_timestamp_ns`, więc powtórzenia go nie psują.
+
+### 3.3 Kolejność subskrypcji (F0-06)
+
+Odbiorca, który subskrybuje kilka elementów jednej usługi: **najpierw fieldy, potem eventy, a po `Subscribe` fielda raz `Get()`**. W innej kolejności wartość bieżąca fielda nie przyszła w 2 z 2 przebiegów (`.claude/skills/capi-integration/SKILL.md`, sekcja i).
+
+Obie nasze usługi mają po jednym elemencie, więc sama kolejność nie ma w nich znaczenia. Testowy odbiorca DriverWarning i tak woła `Get()` po `Subscribe`. ObjectList nie ma fielda, więc `fcw_consumer` nie woła `Get()`.
+
+## 4. Sekwencje
+
+### 4.1 Start
+
+```mermaid
+sequenceDiagram
+    participant EM as emd
+    participant P as radar_provider
+    participant C as fcw_consumer
+    participant T as odbiorca DriverWarning
+    EM->>C: start procesu
+    C->>C: Initialize, logger, handler SIGTERM
+    C->>C: Create DriverWarning, Update(kUnavailable, 0)
+    C->>T: OfferService DriverWarning
+    C->>EM: kRunning
+    C->>C: StartFindService(ObjectList)
+    loop co 50 ms, dopóki nie ma poprawnej listy
+        C->>T: Update(kUnavailable)
+    end
+    EM->>P: start procesu
+    P->>P: Initialize, logger, handler SIGTERM
+    P->>P: wczytanie i sprawdzenie całego pliku
+    alt plik błędny
+        P->>P: wpis Error, Deinitialize
+        P-->>EM: EXIT_FAILURE, nic nie opublikowano
+    else plik poprawny
+        P->>C: OfferService ObjectList
+        P->>EM: kRunning
+        C->>C: uchwyt usługi trafia do pętli głównej
+        C->>P: Create proxy, SetReceiveHandler, Subscribe
+        P->>P: opóźnienie startu odtwarzania
+        P->>C: pierwsza ramka
+    end
+```
+
+- Kolejność startu procesów jest dowolna (REQ-23).
+- Odwrotna kolejność `kRunning` i sprawdzenia pliku ukryłaby błąd scenariusza przed `emd`. Jak `emd` reaguje na wyjście procesu przed `kRunning`: [NIEPEWNE].
+- **Opóźnienie startu odtwarzania** `kStartDelayMs` [PROPOZYCJA – poza DEC]: Skeleton nie daje Providerowi informacji o subskrybentach (w `P/skeleton/` nie ma takiej funkcji), a próbki wysłane przed subskrypcją przepadają. W F0-06 (przebieg 2) subskrypcja przyszła ok. 1,3 s po pierwszym `Update`, w F1-01 przyjęto 8 s (`apps/f0_smoke/probe_provider/src/latency_provider.cc:27`). Proponujemy 3000 ms, podawane argumentem. Bez tego test „N ramek → N list” (REQ-27) będzie czasem gubił początek.
+
+### 4.2 Normalny cykl
+
+```mermaid
+sequenceDiagram
+    participant P as radar_provider
+    participant H as wątek CAPI (handler)
+    participant M as pętla główna Consumera
+    participant L as fcw_core
+    participant T as odbiorca DriverWarning
+    P->>P: sleep_until(start + k × 50 ms)
+    P->>P: timestamp_ns = SteadyClock
+    P->>H: Send(ObjectList)
+    H->>M: znacznik „są dane”, obudzenie
+    M->>M: GetNewSamples
+    M->>L: ProcessList(lista, teraz)
+    L-->>M: WarningDecision albo FcwError
+    M->>T: Update(level, source_timestamp_ns)
+    M->>M: log, jeśli zmienił się poziom albo był błąd
+    Note over P,T: od timestamp_ns do końca Update najwyżej 20 ms (REQ-20)
+```
+
+Provider liczy terminy bezwzględnie (od startu odtwarzania), więc odchyłki nie sumują się (REQ-19).
+
+### 4.3 Brak danych i timeout (REQ-14)
+
+```mermaid
+sequenceDiagram
+    participant P as radar_provider
+    participant M as pętla główna Consumera
+    participant L as fcw_core
+    participant T as odbiorca DriverWarning
+    P->>M: ostatnia poprawna lista, czas t0
+    M->>T: Update(poziom)
+    Note over P: Provider milczy albo listy są odrzucane
+    M->>M: czeka najwyżej do t0 + 150 ms
+    M->>M: najpierw sprawdza, czy są nowe dane
+    M->>L: CheckTimeout(teraz)
+    L-->>M: wejście w degradację
+    M->>T: Update(kUnavailable), najpóźniej t0 + 200 ms
+    M->>M: wpis Warn
+    loop co 50 ms
+        M->>T: Update(kUnavailable)
+    end
+    P->>M: poprawna lista
+    M->>L: ProcessList, poziom poprzedni = kNone
+    M->>T: Update(poziom)
+    M->>M: wpis Warn o wyjściu z degradacji
+```
+
+### 4.4 Koniec scenariusza (REQ-27, DEC-17)
+
+```mermaid
+sequenceDiagram
+    participant P as radar_provider
+    participant C as fcw_consumer
+    participant T as odbiorca DriverWarning
+    P->>C: ostatnia ramka
+    C->>T: Update(poziom)
+    P->>P: wpis Info „koniec scenariusza”
+    Note over P: usługa nadal oferowana, brak nowych list
+    C->>T: Update(kUnavailable) po 150–200 ms
+    P->>P: czeka na SIGTERM
+```
+
+### 4.5 Zatrzymanie przez SIGTERM (REQ-26)
+
+```mermaid
+sequenceDiagram
+    participant EM as emd
+    participant S as handler SIGTERM
+    participant M as pętla główna
+    participant A as ara::com
+    EM->>S: SIGTERM
+    S->>S: ustawia znacznik, nic więcej
+    M->>M: widzi znacznik najpóźniej po 50 ms
+    alt fcw_consumer
+        M->>A: StopFindService
+        M->>A: UnsetReceiveHandler, Unsubscribe
+        M->>A: StopOfferService(DriverWarning)
+    else radar_provider
+        M->>A: StopOfferService(ObjectList)
+    end
+    M->>M: zniszczenie proxy i skeletonu
+    M->>A: ara::core::Deinitialize
+    M-->>EM: EXIT_SUCCESS, łącznie najwyżej 1000 ms
+```
+
+- Handler sygnału nie woła `ara::` ani nie budzi pętli, bo w handlerze sygnału wolno niewiele. Pętla i tak budzi się najpóźniej co `kCyclePeriodMs`.
+- Opóźnienie startu i czekanie po końcu scenariusza też są dzielone na odcinki po najwyżej `kCyclePeriodMs`.
+- `EXIT-TIMEOUT-VALUE` w manifeście musi być większe niż `kShutdownTimeoutMs` (1000 ms, DEC-15), bo potem `emd` wysyła SIGKILL.
+
+## 5. Wątki i dane wspólne
+
+Handler z `SetReceiveHandler` (DEC-12) działa w wątku CAPI (F1-01). Timeout musi działać, gdy danych nie ma, więc sprawdza go pętla główna.
+
+**Rozwiązanie:** handler tylko budzi pętlę główną. Całą logikę, publikację i timeout wykonuje jeden wątek, `main`.
+
+| Dane | Kto pisze | Kto czyta | Ochrona |
+|---|---|---|---|
+| znacznik „są nowe dane” | wątek CAPI | `main` | mutex i `std::condition_variable` |
+| uchwyt znalezionej usługi | wątek CAPI (find handler) | `main` | ten sam mutex |
+| znacznik SIGTERM | handler sygnału | `main` | atomowy znacznik bez blokad |
+| `WarningLogic`, czas ostatniej listy, Skeleton DriverWarning | `main` | `main` | niepotrzebna |
+
+Przebieg pętli głównej:
+
+1. Czeka na obudzenie, najwyżej do najbliższego z terminów: timeout danych, kolejna publikacja w degradacji, `kCyclePeriodMs`.
+2. Zeruje znacznik „są dane”, a **potem** woła `GetNewSamples`. Przy odwrotnej kolejności próbka, która przyszła pomiędzy, czekałaby na następne obudzenie.
+3. Przetwarza wszystkie pobrane listy w kolejności, po każdej `Update()` (REQ-21).
+4. Dopiero teraz woła `CheckTimeout`. Dlatego `kUnavailable` nie nadpisze poziomu z listy, która właśnie przyszła (uwaga w REQ-14).
+
+Szczegóły sprawdzone w CAPI:
+
+- **Głębokość kolejki:** `Subscribe(4)` [PROPOZYCJA – poza DEC] = `kDataTimeoutMs / kCyclePeriodMs + 1`. Kolejka jest ograniczona, najstarsza próbka przepada bez błędu (`N/proxy/nsomeip_event.h:575-588`). Cztery listy to więcej, niż przychodzi do chwili timeoutu.
+- **Pusta kolejka:** `GetNewSamples` zwraca wtedy `kMaxSamplesReached` i CAPI zapisuje Warn (`N/proxy/nsomeip_event.h:308-314`). Traktujemy to jako „brak danych”, nie jako błąd. Dlatego pętla woła `GetNewSamples` tylko po obudzeniu przez handler.
+- **Handler po wyłączeniu:** CAPI kopiuje handler i woła go poza blokadą (`N/proxy/nsomeip_event.h:589-594`), więc może on zadziałać jeszcze chwilę po `UnsetReceiveHandler`. Handler trzyma `std::shared_ptr` na mały obiekt ze znacznikiem, a nie wskaźnik na aplikację.
+- **Find handler:** bywa wołany od razu w wątku wywołującym albo w wątku CAPI pod blokadą CAPI (`com/com/src/nsomeip/src/nsomeip_runtime.cpp:2229,2492-2575`). Dlatego tylko przekazuje uchwyt. Proxy tworzy pętla główna.
+- **Zniknięcie usługi:** find handler dostaje pustą listę. Pętla usuwa proxy, a po nowym uchwycie tworzy nowe. Poziom `kUnavailable` ustawia zwykły timeout, bez osobnej ścieżki. `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
+
+**Odrzucona możliwość:** liczenie w samym handlerze pod wspólnym mutexem. Oszczędza jedno przełączenie wątku, ale blokuje wątek CAPI na czas obliczeń i publikacji, a logika i timeout wymagają wtedy wspólnej blokady. Koszt przełączenia nie był mierzony; sprawdzi go pomiar REQ-20 w F3. Budżet na obliczenia i przełączenie to co najmniej 16 ms w ponad 99 % cykli (`docs/requirements.md`, „Budżet opóźnienia”).
+
+**Znane ograniczenie [NIEPEWNE]:** w bibliotece standardowej GCC 9 czekanie na `std::condition_variable` z zegarem monotonicznym może wewnętrznie używać zegara systemowego. Cofnięcie zegara systemowego w trakcie czekania mogłoby je wydłużyć. Nie sprawdziliśmy tego w kontenerze; testy nie zmieniają zegara.
+
+## 6. Logi (REQ-25)
+
+| Aplikacja | Identyfikator kontekstu [PROPOZYCJA – poza DEC] | Info | Warn (najwyżej 1 na rodzaj na 1 s, DEC-16) | Error |
+|---|---|---|---|---|
+| `radar_provider` | `RADP` | start, `kRunning`, start odtwarzania, „koniec scenariusza”, stop | – | błąd pliku z numerem wiersza, błąd `ara::` |
+| `fcw_consumer` | `FCWC` | start, `kRunning`, znalezienie usługi, zmiana poziomu (stary, nowy, TTC, `id`), stop | wejście w degradację i wyjście, odrzucony obiekt albo lista | błąd `ara::` |
+
+Ograniczenie częstości nie dotyczy wejścia w degradację i wyjścia z niej: każde takie przejście ma swój wpis.
+
+## 7. Reakcja na błędy `ara::`
+
+| Wywołanie | Reakcja |
+|---|---|
+| `Initialize`, `Create` Skeletonu, pierwsze `Update`, `OfferService`, `ReportExecutionState` | Error, sprzątanie, `EXIT_FAILURE` |
+| `StartFindService` | Error, `EXIT_FAILURE` (Consumer bez wyszukiwania nie ma sensu) |
+| `Create` proxy, `SetReceiveHandler`, `Subscribe` | Error, usunięcie proxy, czekanie na następny uchwyt; poziom pozostaje `kUnavailable` |
+| `GetNewSamples` z `kMaxSamplesReached` | brak danych, bez wpisu |
+| `GetNewSamples` z innym błędem, `Send`, `Update` w pętli | Error z ograniczeniem częstości, praca trwa dalej |
+| `Deinitialize` | Error, `EXIT_FAILURE` |
+
+Konstruktory klas z `ara-gen` wołają `ValueOrThrow`, dlatego używamy tylko statycznych `Create()`, które zwracają `Result` (REQ-17).
+
+## 8. Macierz REQ → komponent → test
+
+Rodzaje testów jak w `docs/requirements.md`, sekcja 1.
+
+| REQ | Temat | Komponent | Gdzie | Rodzaj testu |
+|---|---|---|---|---|
+| REQ-01 | TTC przy zbliżaniu | `fcw_core` | `ttc` | unit |
+| REQ-02 | brak TTC | `fcw_core` | `ttc` | unit |
+| REQ-03 | odległość zero | `fcw_core` | `ttc` | unit |
+| REQ-04 | zbiór poziomów | `fcw_core`, kontrakt | `types.h`, `WarningLevelType` | review |
+| REQ-05 | progi wejścia | `fcw_core` | `warning_logic` | unit |
+| REQ-06 | histereza | `fcw_core` | `warning_logic` | unit |
+| REQ-07 | stan początkowy | `fcw_core` | `warning_logic` | unit |
+| REQ-08 | wybór obiektu | `fcw_core` | `warning_logic` | unit |
+| REQ-09 | pusta lista | `fcw_core` | `warning_logic` | unit |
+| REQ-10 | walidacja pól | `fcw_core` | `object_validator` | unit |
+| REQ-11 | jakość | `fcw_core` | `object_validator` | unit |
+| REQ-12 | walidacja listy | `fcw_core` | `warning_logic` | unit, integration |
+| REQ-13 | Provider nie filtruje | `radar_provider` | `scenario_reader`, `frame_conversion` | integration |
+| REQ-14 | timeout | `fcw_core`, `fcw_consumer` | `warning_logic`, `consumer_app` | unit, integration |
+| REQ-15 | start i wyjście z degradacji | `fcw_core`, `fcw_consumer` | `warning_logic`, `warning_publisher` | unit, integration |
+| REQ-16 | `ara::core::Result` | obie aplikacje | całość, `fcw_error_domain` | review, integration |
+| REQ-17 | brak wyjątków | obie aplikacje, biblioteki | całość | review |
+| REQ-18 | `fcw_core` bez `ara::` | `fcw_core` | całość | review (z buildem bez CAPI) |
+| REQ-19 | okres ObjectList | `radar_provider` | `provider_app` | analysis |
+| REQ-20 | opóźnienie | `fcw_consumer` | `consumer_app`, `warning_publisher` | analysis, integration |
+| REQ-21 | publikacja w każdym cyklu | `fcw_consumer` | `consumer_app` | integration |
+| REQ-22 | usługa ObjectList | `radar_provider` | `provider_app`, ARXML | integration, review |
+| REQ-23 | wyszukiwanie i subskrypcja | `fcw_consumer` | `object_list_receiver` | integration |
+| REQ-24 | usługa DriverWarning | `fcw_consumer` | `warning_publisher`, ARXML | integration |
+| REQ-25 | logowanie | obie aplikacje | `main.cc`, `rate_limited_log` | integration, review |
+| REQ-26 | cykl życia | obie aplikacje | `main.cc`, `*_app` | integration |
+| REQ-27 | odtwarzanie scenariusza | `radar_provider` | `provider_app`, `scenario_reader` | integration |
+
+Dodatkowo parser `scenario_reader` może mieć testy jednostkowe błędnych wierszy na hoście. Uzupełniają one REQ-13 i REQ-27, ale nie zastępują testów integracyjnych.
+
+## 9. API `ara::` użyte w projekcie
+
+| API | Plik w `~/merit/capi` |
+|---|---|
+| `ara::core::Initialize`, `Deinitialize` | `core/src/core/include/ara/core/initialization.h:67,165` |
+| `ara::core::Result` | `core/src/core-types/include/ara/core/result.h` |
+| `ara::core::InstanceSpecifier::Create` | `core/src/core-types/include/ara/core/instance_specifier.h:106` |
+| `ara::core::SteadyClock::now` | `core/src/core-types/include/ara/core/steady_clock.h:73` |
+| `ara::core::ErrorDomain`, `Abort` | `core/src/core-types/include/ara/core/error_domain.h`, `abort.h:90` |
+| `ara::exec::ExecutionClient::ReportExecutionState` | `exec/execution-manager/src/execution-client/include/ara/exec/execution_client.h:173` |
+| `ara::log::CreateLogger` | `log/src/log_lib/include/ara/log/logger_api.h:88` |
+| Proxy: `Create`, `StartFindService`, `StopFindService` | `P/proxy/proxy.h:311,496,521` |
+| Event w proxy: `Subscribe`, `Unsubscribe`, `SetReceiveHandler`, `UnsetReceiveHandler`, `GetNewSamples` | `P/proxy/event.h:209,221,254,296,418` |
+| Field w proxy (test): `Subscribe`, `Get` | `P/proxy/field.h:436,762` |
+| Skeleton: `Create`, `OfferService`, `StopOfferService` | `P/skeleton/skeleton.h:348,407,432` |
+| Event w skeletonie: `Send` | `P/skeleton/event.h:342` |
+| Field w skeletonie: `Update` | `P/skeleton/field.h:658` |
+
+## 10. Otwarte sprawy
+
+Do decyzji ludzi (poza DEC, szczegóły i rekomendacje przekazuje Orkiestrator):
+
+| Nr | Sprawa | Propozycja |
+|---|---|---|
+| 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, podawane argumentem |
+| 2 | Parser scenariusza jako osobna biblioteka bez `ara::` (2.3) | tak, testy błędnych wierszy na hoście |
+| 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku |
+| 4 | Open ACC 0,1 s a cykl 50 ms (`model/scenario_format.md`, sekcja 7) | interpolacja liniowa w generatorze |
+| 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | przyjąć 1e-9, 10 ms, 99 %, 60 s |
+
+Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), reakcja `emd` na wyjście przed `kRunning` (4.1), czekanie z zegarem monotonicznym w GCC 9 (5).
+
+## 11. Historia zmian
+
+| Wersja | Data | Zmiana |
+|---|---|---|
+| 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), na 17 zatwierdzonych decyzjach DEC (D-019, D-020); nazwy typów wspólne z ARXML (F1-06). Nie zamrożony |

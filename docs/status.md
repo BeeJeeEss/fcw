@@ -8,7 +8,8 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 
 - [x] Decyzje ludzi DEC-01, 02, 03, 11, 12, 13, 17 (D-019)
 - [x] Decyzje ludzi DEC-04…10 i DEC-14…16 (D-020)
-- [ ] Architektura i format scenariuszy (F1-04, w toku)
+- [x] Szkic architektury i formatu scenariuszy (F1-04, przyjęty; poprawki F1-04a w toku)
+- [ ] Decyzja ludzi: obiekt dalej niż 200 m i lista z samymi niepoprawnymi obiektami (Q-007)
 - [ ] ARXML interfejsów (F1-06, zlecone) i próba ara-gen (Integrator, po szkicu)
 - [ ] Zgoda ludzi na zamrożenie
 
@@ -66,9 +67,10 @@ Developerzy i Tester: bez zadań w F0.
 - F1-02, Architekt (zrobione, przyjęte; diff i liczby sprawdzone przez Orkiestratora z CSV): DRAFT v0.1.5. DEC-12 gotowa do decyzji ludzi: field, 20 ms, odbiór przez handler. Suma zmierzonych maksimów przesłania i wysłania ostrzeżenia to ok. 18,5 ms, bez obliczeń, które nie są jeszcze zmierzone.
 - Tester, F3: w REQ-20 liczy się tylko pierwsza publikacja dla danej listy; wartość początkowa fieldu i powtórzenia niosą stary znacznik czasu.
 - F1-03, Build & Quality (zrobione, przyjęte; podłożone błędy powtórzone przez Orkiestratora w kopii repo): `analyze` zawsze z -O0, „POMINIĘTE” przy 0 jednostek, `ci` → exit 0. Zasady: D-018.
-- F1-05, Architekt (w toku, M-024): 17 zatwierdzonych DEC w wymaganiach, DRAFT v0.1.6 (zakres rozszerzony w M-025).
+- F1-05, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, treść wymagań bez zmian): DRAFT v0.1.6.
 - F1-06, Architekt (zlecone, M-025, po F1-04): szkic ARXML w model/.
-- F1-04, Architekt (zlecone, M-023, po F1-02): szkic docs/architecture.md i model/scenario_format.md.
+- F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
+- F1-04a, Architekt (w toku, M-026): błąd scenariusza z numerem wiersza, poprawki redakcyjne REQ-14, REQ-24 i znacznik REQ-12.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.
 
@@ -86,7 +88,8 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Brak otwartych. Przed końcem F1 ludzie zatwierdzą zamrożenie wymagań i kontraktów.
+- Q-007: gdy jedyny obiekt jest dalej niż 200 m, REQ-10 i REQ-12 odrzucają całą listę i po 150 ms system zgłasza `kUnavailable`. Rekomendacja: taki obiekt pomijamy, a lista jest przyjęta. Lista z samymi uszkodzonymi obiektami dalej odrzucana.
+- Przed końcem F1 ludzie zatwierdzą zamrożenie wymagań i kontraktów, razem z regułami formatu scenariuszy, interpolacją Open ACC i kryteriami testów poza DEC (1e-9, 10 ms, 99 %, 60 s).
 
 
 Rozstrzygnięte: Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

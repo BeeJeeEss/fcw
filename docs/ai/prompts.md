@@ -785,3 +785,20 @@ Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commit�
 Zgłoś F1-04 i F1-05 razem, gdy będą gotowe; F1-06 osobno.
 REQ: wszystkie; dla ARXML głównie 12, 13, 20, 21, 22, 23, 24.
 ```
+
+Wynik F1-04 i F1-05 (M-023…M-025): przyjęte jako szkice, poprawki → M-026.
+
+## M-026 · 2026-12-15 · Orkiestrator → Architekt · F1-04a poprawki szkiców
+
+```text
+F1-04 i F1-05 przyjęte jako szkice i commitowane. Zadanie F1-04a, poprawki, zrób je razem z F1-06:
+
+1. docs/architecture.md, 2.1, 2.2 i 2.3: scenario_reader ma zwracać błąd z numerem wiersza i powodem, ale `Expected<T>` przenosi tylko kod `FcwError`, a w jego tabeli nie ma błędów pliku. Uzupełnij projekt, np. `Expected<T, E>` z osobnym typem błędu parsera, i pokaż zamianę na FcwErrorDomain w radar_provider.
+2. docs/requirements.md, REQ-14 i REQ-24: usuń warunek „Jeżeli DEC-12 wybierze…” i zapisz wybrany wariant wprost. Sens wymagań bez zmian.
+3. docs/requirements.md, REQ-12 i DEC-08: reguły „wszystkie obiekty niepoprawne = lista odrzucona” nie było w tabeli, którą ludzie zatwierdzali. Zmień jej znacznik na [PROPOZYCJA – poza DEC]; samo quality_pct i próg 50 zostają zatwierdzone (D-020). Pytam teraz ludzi o tę regułę i o obiekty dalej niż 200 m. Moja rekomendacja: skończona odległość > 200 m oznacza obiekt poza zasięgiem, który pomijamy, a lista zostaje przyjęta (sam taki obiekt daje poziom jak pusta lista); NaN, ±∞, wartości ujemne i zła prędkość dalej są błędem. Nie wprowadzaj tego, dopóki nie przekażę decyzji.
+4. docs/architecture.md, sekcja 10: punkty 1 i 2 przenieś do ustalonych (D-021): opóźnienie startu odtwarzania 3000 ms, zmieniane argumentem; libs/scenario_reader (właściciel: Developer Provider) i libs/fcw_error_domain (właściciel: Developer Consumer). AGENTS.md już zmieniłem. Punkty 3–5 ludzie zatwierdzą razem z zamrożeniem.
+
+Kryteria akceptacji: 27 REQ, 17 DEC, `git diff --check` bez uwag; tabela błędów zawiera błędy pliku scenariusza; w requirements.md nie ma „Jeżeli DEC-12”.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+REQ: 10, 12, 13, 14, 16, 24, 27.
+```
