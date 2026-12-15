@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # Sanitizery (preset "sanitizers"). Właściciel: Build & Quality.
 #
 #   -DFCW_SANITIZERS="address;undefined"

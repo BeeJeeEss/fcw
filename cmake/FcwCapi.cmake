@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # Tryb z CAPI (FCW_WITH_CAPI=ON). Właściciel: Build & Quality + Integrator CAPI.
 #
 # TODO(Build & Quality): włączyć po bramce F0 (CAPI zbudowane, SDK
@@ -13,16 +14,33 @@
 #  - cele IMPORTED z find_package() CMake domyślnie traktuje jako SYSTEM,
 #  - nagłówki ara::core zawierają "throw": aplikacje bez NO_EXCEPTIONS.
 #
+# Ustalenia z Integratorem CAPI (z kodu SDK; potwierdzenie po pierwszym
+# buildzie w kontenerze, D-007):
+#  - ${SDK_INST_DIR}/ara-sysroot/build.sh -i <dir> przekazuje tylko wbudowane
+#    CMAKE_ARGS (toolchain) i -DCMAKE_INSTALL_PREFIX – nie da się nim podać
+#    -DFCW_WITH_CAPI=ON. Tryb CAPI FCW: bezpośrednio cmake z toolchainem SDK
+#    albo automatyczne wykrycie toolchainu SDK (do ustalenia w F2),
+#  - "make install" jest wymagany: aragen_helper_register_target instaluje exe
+#    do ~/.isoft/tmp/ara_binout, skąd czyta config.sh,
+#  - ara-gen: ${PROJECT_BINARY_DIR}/gen/<exe>/{includes,net-bindings}, cel
+#    ${ARA_GEN_EXECUTABLE}-build-helper-library
+#    (isoft/ara-gen/cmake/ara-gen-helper-base.cmake:69-74, 162-164),
+#  - apps/f0_smoke (F0) to osobny projekt Integratora, poza tym CMake.
+#
 # Plan:
-#  1. Konfiguracja z -DCMAKE_TOOLCHAIN_FILE=<SDK>/toolchain.cmake w kontenerze.
+#  1. Konfiguracja z -DCMAKE_TOOLCHAIN_FILE=<SDK>/toolchain.cmake w kontenerze
+#     (bez build.sh, patrz wyżej), potem build, install i ctest.
 #  2. find_package() komponentów ara (nazwy celów według SKILL.md, nie zgadujemy).
 #  3. Zamiana -I${SYSROOT}/usr/include w CMAKE_CXX_FLAGS na -isystem.
-#  4. Kod z ara-gen (${PROJECT_BINARY_DIR}/gen/<exe>): include'y biblioteki
-#     <exe>-build-helper-library są zwykłym -I (SKILL.md, sekcja c) –
-#     przestawić je na SYSTEM (INTERFACE_SYSTEM_INCLUDE_DIRECTORIES, jak dla
-#     GoogleTest), żeby -Werror i clang-tidy nie łapały kodu generowanego.
-#  5. Presety "capi-*" albo instrukcja bez presetów (CMake 3.16 nie obsługuje
-#     CMakePresets.json).
+#  4. Kod z ara-gen: include'y <exe>-build-helper-library są zwykłym -I
+#     (SKILL.md, sekcja c) – przestawić je na SYSTEM
+#     (INTERFACE_SYSTEM_INCLUDE_DIRECTORIES, jak dla GoogleTest, albo
+#     target_include_directories(SYSTEM PRIVATE ...) na naszym exe, jak
+#     apps/f0_smoke/cmake/f0_smoke_warnings.cmake), żeby -Werror i clang-tidy
+#     nie łapały kodu generowanego.
+#  5. Instrukcja bez presetów (CMake 3.16 nie obsługuje CMakePresets.json).
+#     Narzędzia jakości w kontenerze tylko, jeśli Orkiestrator zdecyduje
+#     (opcjonalna flaga capi_up.sh); domyślnie lint/analyze na hoście (D-010).
 include_guard(GLOBAL)
 
 message(FATAL_ERROR

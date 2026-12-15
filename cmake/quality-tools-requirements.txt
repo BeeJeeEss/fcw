@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # Wersje narzędzi hosta dla trybu bez CAPI (F0-04). Instalacja w venv
 # użytkownika, bez pakietów systemowych:
 #   python3 -m venv --without-pip ~/OpenBot/Shared/fcw_tools/venv

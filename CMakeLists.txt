@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # FCW – Forward Collision Warning na AUTOSAR Adaptive (CAPI 1.0, R20-11).
 # Główny plik budowania. Właściciel: Build & Quality.
 #

@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # GoogleTest dla testów jednostkowych. Właściciel: Build & Quality.
 #
 # Sposób pozyskania (FCW_GTEST_PROVIDER):

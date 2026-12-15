@@ -390,3 +390,5 @@ Gotowe, gdy:
 2. `cmake --workflow --preset ci` zwróci 0 (PATH z AGENTS.md → Komendy).
 Zgłoś mi wynik obu komend.
 ```
+
+Wynik: F0-04b zrobione, sprawdzone przez Orkiestratora (grep, `cmake --workflow --preset ci` → 0).

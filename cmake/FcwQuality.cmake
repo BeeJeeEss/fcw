@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # Cele jakości FCW. Właściciel: Build & Quality.
 #
 #   format-check  clang-format --dry-run --Werror (nic nie zmienia)

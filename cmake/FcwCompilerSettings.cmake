@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # Ustawienia kompilatora FCW. Właściciel: Build & Quality.
 include_guard(GLOBAL)
 

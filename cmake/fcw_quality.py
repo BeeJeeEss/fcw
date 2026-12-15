@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 """Cele jakości FCW: format-check, format, cpplint, clang-tidy, analyze.
 
 Właściciel: Build & Quality. Wywoływany przez cele CMake z
