@@ -10,7 +10,8 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] Decyzje ludzi DEC-04…10 i DEC-14…16 (D-020)
 - [x] Szkic architektury i formatu scenariuszy (F1-04, przyjęty; poprawki F1-04a w toku)
 - [ ] Decyzja ludzi: obiekt dalej niż 200 m i lista z samymi niepoprawnymi obiektami (Q-007)
-- [ ] ARXML interfejsów (F1-06, zlecone) i próba ara-gen (Integrator, po szkicu)
+- [x] Szkic ARXML interfejsów (F1-06, przyjęty)
+- [ ] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, zlecone)
 - [ ] Zgoda ludzi na zamrożenie
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
@@ -68,7 +69,9 @@ Developerzy i Tester: bez zadań w F0.
 - Tester, F3: w REQ-20 liczy się tylko pierwsza publikacja dla danej listy; wartość początkowa fieldu i powtórzenia niosą stary znacznik czasu.
 - F1-03, Build & Quality (zrobione, przyjęte; podłożone błędy powtórzone przez Orkiestratora w kopii repo): `analyze` zawsze z -O0, „POMINIĘTE” przy 0 jednostek, `ci` → exit 0. Zasady: D-018.
 - F1-05, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, treść wymagań bez zmian): DRAFT v0.1.6.
-- F1-06, Architekt (zlecone, M-025, po F1-04): szkic ARXML w model/.
+- F1-06, Architekt (zrobione, przyjęte jako szkic; Orkiestrator sprawdził poprawność XML, 13 z 13 odwołań oraz pola i typy względem docs/architecture.md; zgodności ze schematem AUTOSAR nie powtarzał): model/*.arxml, model/README.md.
+- F1-07, Integrator CAPI (zlecone, M-027): próba ara-gen i przesłania kontraktu, wdrożenie SOME/IP w config/.
+- Do ustalenia przed zamrożeniem: odbiorca DriverWarning, który dostanie poziom spoza 0–3, traktuje go jak `kUnavailable` (propozycja Architekta, model/README.md 2.2).
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
 - F1-04a, Architekt (w toku, M-026): błąd scenariusza z numerem wiersza, poprawki redakcyjne REQ-14, REQ-24 i znacznik REQ-12.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.

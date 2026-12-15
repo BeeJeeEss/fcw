@@ -802,3 +802,30 @@ Kryteria akceptacji: 27 REQ, 17 DEC, `git diff --check` bez uwag; tabela błęd�
 Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
 REQ: 10, 12, 13, 14, 16, 24, 27.
 ```
+
+Wynik F1-06 (M-025): przyjęte jako szkic. Próba ara-gen → M-027.
+
+## M-027 · 2026-12-15 · Orkiestrator → Integrator CAPI · F1-07 próba kontraktu
+
+```text
+Zadanie F1-07: sprawdź, czy kontrakt FCW (szkic v0.1) da się wygenerować i przesłać przez ara::com na Machine1. Wynik jest potrzebny, zanim poprosimy ludzi o zamrożenie kontraktu.
+
+Kontekst: Architekt oddał model/fcw_types.arxml i model/fcw_service_interfaces.arxml (event object_list, field driver_warning z getterem i notifierem, bez settera). Nie uruchamiano na nich ara-gen. Przeczytaj model/README.md (sekcje 2.3, 3 i 4) oraz docs/architecture.md, sekcja 3. Kontrakt nie jest zamrożony.
+
+1. Uruchom ara-gen na obu plikach i skompiluj wygenerowane nagłówki w C++14 z -Werror. Podaj prawdziwe nazwy nagłówków, klas i składowych (README 2.3).
+2. Dodaj w config/ wdrożenie SOME/IP obu usług w wersji 1.0: ID usług, eventu, metody GET i notifiera, osobne grupy eventów, UDP, bez SET. Serializacja domyślna (README, sekcja 3, punkt 3). ID nie mogą kolidować z CAPI ani z f0_smoke.
+3. Ustal, jak dwa procesy i wspólny model/ trafiają do jednego wdrożenia bez drugiej kopii kontraktu w repo (config.sh bierze ARXML tylko z <-a>/model). Katalog składany przy budowie i ignorowany przez git jest w porządku. Źródeł CAPI nie zmieniamy.
+4. Napisz parę próbną w apps/f1_contract_probe/ (nowy katalog, Ty jesteś właścicielem; to nie są aplikacje FCW). Sprawdź w działaniu:
+   a) ObjectList z 0, 1, 32 i 33 obiektami: liczba obiektów i wszystkie pola takie same po obu stronach, double porównane bitowo, w tym NaN i ±∞;
+   b) DriverWarning: wszystkie 4 poziomy i source_timestamp_ns przez notyfikację i przez Get(), także wartość bieżąca u odbiorcy, który subskrybuje później.
+5. Opisz w skillu capi-integration to, co przyda się w F2: wdrożenie dwóch procesów, ścieżki InstanceSpecifier i argumenty procesu w manifeście.
+
+Docelowych manifestów radar_provider i fcw_consumer jeszcze nie rób (F2). Zapisz tylko, co w nich będzie potrzebne: start w dowolnej kolejności (REQ-23), plik scenariusza i opóźnienie 3000 ms jako argumenty (D-021), EXIT-TIMEOUT-VALUE > 1000 ms (DEC-15).
+
+Zasady: model/ zmienia tylko Architekt. Jeśli coś w ARXML nie działa, nie poprawiaj tego i nie obchodź; podaj komunikat, przyczynę i propozycję zmiany. Kontenera nie odtwarzaj. Repo jest publiczne (D-016), więc logi trzymaj w ~/OpenBot/Shared/fcw_logs/f1/, nie w repo. SchedulingPolicy i priorytet jak w F0-14.
+
+Dozwolone pliki: config/, scripts/, apps/f1_contract_probe/, .claude/skills/capi-integration/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+Kryteria akceptacji: build z -Werror bez ostrzeżeń; skrypt w scripts/ powtarza próbę jedną komendą, kończy się kodem 0 przy PASS i innym przy FAIL; log pokazuje wynik każdego przypadku z 4a i 4b; `ci` na hoście dalej kończy się kodem 0.
+W odpowiedzi: wynik każdego punktu, komendy i ścieżki logów, zmienione pliki, czego nie sprawdzono, zmiany potrzebne w model/.
+REQ: 04, 09, 12, 13, 20, 23, 24, 26.
+```

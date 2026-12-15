@@ -51,6 +51,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 | `docs/requirements.md`, `docs/architecture.md`, `model/` (kontrakty, ARXML interfejsów) | Architekt |
 | `config/` (manifesty), `scripts/`, `.claude/skills/capi-integration/` | Integrator CAPI |
 | `apps/f0_smoke/` (tylko F0: para f0_provider/f0_consumer z jednym eventem – ARXML, manifesty, kod, CMake) | Integrator CAPI |
+| `apps/f1_contract_probe/` (tylko F1: próba przesłania kontraktu, F1-07) | Integrator CAPI |
 | `apps/radar_provider/`, `libs/scenario_reader/` | Developer C++ – Provider |
 | `apps/fcw_consumer/`, `libs/fcw_core/`, `libs/fcw_error_domain/` | Developer C++ – Consumer |
 | `tools/scenario_gen/`, `data/scenarios/` | Data engineer |

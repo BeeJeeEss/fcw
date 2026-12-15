@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F1-06: interfejsy uslug ObjectList i DriverWarning, wersja 1.0.
+  DRAFT v0.1, szkic do przegladu, nie zamrozony. Typy: model/fcw_types.arxml.
+  Bez wdrozenia SOME/IP i bez manifestow: to robi Integrator w config/ (lista: model/README.md).
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>Fcw</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Interfaces</SHORT-NAME>
+          <ELEMENTS>
+            <SERVICE-INTERFACE>
+              <SHORT-NAME>ObjectList</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">Radar object list, one per cycle of 50 ms, offered by radar_provider.</L-2>
+              </DESC>
+              <NAMESPACES>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>fcw</SHORT-NAME>
+                  <SYMBOL>fcw</SYMBOL>
+                </SYMBOL-PROPS>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>service</SHORT-NAME>
+                  <SYMBOL>service</SYMBOL>
+                </SYMBOL-PROPS>
+              </NAMESPACES>
+              <MAJOR-VERSION>1</MAJOR-VERSION>
+              <MINOR-VERSION>0</MINOR-VERSION>
+              <EVENTS>
+                <VARIABLE-DATA-PROTOTYPE>
+                  <SHORT-NAME>object_list</SHORT-NAME>
+                  <TYPE-TREF DEST="STD-CPP-IMPLEMENTATION-DATA-TYPE">/Fcw/Types/ObjectListType</TYPE-TREF>
+                </VARIABLE-DATA-PROTOTYPE>
+              </EVENTS>
+            </SERVICE-INTERFACE>
+            <SERVICE-INTERFACE>
+              <SHORT-NAME>DriverWarning</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">Current driver warning, offered by fcw_consumer.</L-2>
+              </DESC>
+              <NAMESPACES>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>fcw</SHORT-NAME>
+                  <SYMBOL>fcw</SYMBOL>
+                </SYMBOL-PROPS>
+                <SYMBOL-PROPS>
+                  <SHORT-NAME>service</SHORT-NAME>
+                  <SYMBOL>service</SYMBOL>
+                </SYMBOL-PROPS>
+              </NAMESPACES>
+              <MAJOR-VERSION>1</MAJOR-VERSION>
+              <MINOR-VERSION>0</MINOR-VERSION>
+              <FIELDS>
+                <FIELD>
+                  <SHORT-NAME>driver_warning</SHORT-NAME>
+                  <TYPE-TREF DEST="STD-CPP-IMPLEMENTATION-DATA-TYPE">/Fcw/Types/DriverWarningType</TYPE-TREF>
+                  <HAS-GETTER>true</HAS-GETTER>
+                  <HAS-NOTIFIER>true</HAS-NOTIFIER>
+                  <HAS-SETTER>false</HAS-SETTER>
+                </FIELD>
+              </FIELDS>
+            </SERVICE-INTERFACE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>
