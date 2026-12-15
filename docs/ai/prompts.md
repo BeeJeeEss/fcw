@@ -927,3 +927,20 @@ W odpowiedzi: zmienione miejsca, dowody z kryteriów, czego nie zmieniłeś i dl
 REQ: 13, 27.
 ```
 
+Wynik F1-09 (Integrator, M-030): przyjęte. Wynik F1-10 (Architekt, M-031): przyjęte.
+
+## M-032 · 2026-12-16 · Orkiestrator → Architekt · F1-11 zamrożenie kontraktu
+
+```text
+Zadanie F1-11: zamrożenie kontraktu (D-023). F1-09 przeszło, F1-10 przyjęte. Repo: /home/borys/OpenBot/Shared/fcw.
+
+1. docs/architecture.md, 4.1: dopisz regułę z F1-09 (REQ-23 bez zmian): handler StartFindService tylko zapisuje uchwyt pod własnym mutexem; StopFindService woła pętla główna zaraz po znalezieniu usługi, a przy zamykaniu tylko wtedy, gdy usługi nie znaleziono. Powód jednym zdaniem: StopFindService przy zamykaniu może się zakleszczyć z wątkiem CAPI, gdy nadawca znika w tej samej chwili (EMD zabija proces po ExitTimeout). Odnośnik: .claude/skills/capi-integration/SKILL.md, sekcja k, „Szukanie usługi: StartFindService (F1-09)”.
+2. Wersje i znaczniki: docs/requirements.md v1.0, docs/architecture.md v1.0, model/fcw_types.arxml v1.0, model/fcw_service_interfaces.arxml v1.0 (interfejsy nadal 1.0), model/scenario_format.md v1.0 (format w wersji 1), model/README.md v1.0. Status w każdym: „ZAMROŻONE 2026-12-16 (D-023). Zmiany tylko przez Architekta za zgodą ludzi.” W .arxml zmieniasz tylko komentarz z wersją i statusem.
+3. Treść poza punktem 1 i nagłówkami bez zmian. W historii zmian każdego pliku jeden wpis o zamrożeniu.
+
+Kryteria akceptacji: 27 REQ, 17 DEC; oba ARXML poprawnym XML, w diffie .arxml tylko komentarze; `git diff --check` bez uwag; 0 wystąpień „DRAFT” w nagłówkach tych 6 plików.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: zmienione miejsca i dowody z kryteriów.
+REQ: 23.
+```
+

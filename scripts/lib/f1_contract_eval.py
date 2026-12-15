@@ -27,6 +27,10 @@ class Records:
         self.lists = []  # [(ts, liczba obiektow, [obiekt, ...])]
         self.warnings = {'update': [], 'notify': [], 'get': []}
         self.events = {}
+        self.attributes = {}
+        # Wywolania handlera StartFindService:
+        # [(liczba uchwytow, tid, nazwa watku, czas w ns)]
+        self.find_calls = []
         for line in path.read_text(encoding='utf-8').splitlines():
             kind, *rest = line.split(' ')
             if kind == 'L':
@@ -47,7 +51,18 @@ class Records:
                 )
             elif kind == 'E':
                 self.events[rest[0]] = int(rest[1])
-            elif kind != 'A':
+            elif kind == 'F':
+                self.find_calls.append(
+                    (
+                        int(rest[0]),
+                        int(rest[1]),
+                        ' '.join(rest[2:-1]),
+                        int(rest[-1]),
+                    )
+                )
+            elif kind == 'A':
+                self.attributes[rest[0]] = ' '.join(rest[1:])
+            else:
                 raise ValueError(f'{path.name}: nieznany rekord {line!r}')
 
     def values(self, source):

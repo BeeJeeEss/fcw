@@ -2,10 +2,10 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.3** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020) oraz regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) |
+| Status | **DRAFT v0.3.1** – nie zamrożone (zamrożenie: F1, osobnym zleceniem). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020), regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) oraz zgodzili się na zamrożenie kontraktu z poprawką REQ-13 (D-023) |
 | Właściciel | Architekt |
-| Data | 2026-12-15 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08 |
+| Data | 2026-12-16 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -157,9 +157,9 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-13 – Provider nie filtruje danych
 
-- **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik, którego nie da się sparsować składniowo.
+- **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik niezgodny z `model/scenario_format.md` (format w wersji 1; rodzaje błędów: `docs/architecture.md`, sekcja 2.2, tabela „Błędy pliku scenariusza”). Wartości obiektów zapisane zgodnie z formatem, także NaN, ±∞ i wartości ujemne, nie są powodem odrzucenia pliku.
 - **Uzasadnienie:** Walidacja należy do Consumera (REQ-10–REQ-12); tylko tak da się ją przetestować przez `ara::com`.
-- **Weryfikacja:** integration – (1) plik scenariusza z NaN, +∞, −∞ i wartościami ujemnymi w `distance_m` i `rel_speed_mps`; testowy subskrybent ObjectList zapisuje odebrane wartości, a test porównuje je z wartościami z pliku: bitowo tam, gdzie zapis w pliku jednoznacznie określa bity `double` (wartości skończone, ±∞), a dla NaN bitowo tylko wtedy, gdy format pliku pozwala zapisać bity, inaczej odebrana wartość musi być NaN; żaden obiekt nie może zniknąć ani zmienić wartości; (2) plik niepoprawny składniowo → Provider go odrzuca i nie publikuje żadnej listy (wpis Error i kod wyjścia wg REQ-27). Odrzucanie takich wartości przez Consumera sprawdza REQ-10, nie to wymaganie.
+- **Weryfikacja:** integration – (1) plik scenariusza z NaN, +∞, −∞ i wartościami ujemnymi w `distance_m` i `rel_speed_mps`; testowy subskrybent ObjectList zapisuje odebrane wartości, a test porównuje je z wartościami z pliku: bitowo tam, gdzie zapis w pliku jednoznacznie określa bity `double` (wartości skończone, ±∞), a dla NaN bitowo tylko wtedy, gdy format pliku pozwala zapisać bity, inaczej odebrana wartość musi być NaN; żaden obiekt nie może zniknąć ani zmienić wartości; (2) plik niezgodny z `model/scenario_format.md` (dowolny błąd z tabeli „Błędy pliku scenariusza”, `docs/architecture.md`, sekcja 2.2) → Provider go odrzuca i nie publikuje żadnej listy (wpis Error i kod wyjścia wg REQ-27). Odrzucanie takich wartości przez Consumera sprawdza REQ-10, nie to wymaganie.
 - **Źródło:** Analiza (testowalność); test F0-06 (2026-12-15; dotyczy samej serializacji, nie odtwarzania pliku przez Providera): serializacja `ara::com` (SOME/IP, nsomeip) na Machine1 przenosi `double` bit w bit, 4/4 przebiegi, dla 11 wartości: `0.0`, `-0.0`, `1.5`, `-123.25`, `DBL_MAX`, `DBL_MIN`, subnormalna (`0x0000000000000001`), `+inf`, `-inf`, quiet NaN (`0x7ff8000000000000`) i NaN z payloadem `0x7ff8000000000abc` (porównanie bitów po `memcpy` do `uint64_t`; `.claude/skills/capi-integration/SKILL.md`, sekcja i). Zgodne z przeglądem kodu Integratora (`com/com/src/nsomeip/include/ara/com/internal/nsomeip/nsomeip_serialize_stream.h:1171-1188`, `:1303-1313`).
 
 ### 3.5 Timeout danych i stan degradacji
@@ -271,7 +271,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-27 – Odtwarzanie i koniec scenariusza
 
-- **Treść:** Provider musi odtwarzać ramki pliku scenariusza w kolejności, po jednej ObjectList na cykl `kCyclePeriodMs`, wypełniając `timestamp_ns` czasem wysłania z `ara::core::SteadyClock`. Po ostatniej ramce musi przestać publikować ObjectList, nadal oferować usługę i zalogować Info „koniec scenariusza”. Plik, którego nie da się otworzyć lub sparsować, musi skończyć się wpisem Error i kodem wyjścia `EXIT_FAILURE`.
+- **Treść:** Provider musi odtwarzać ramki pliku scenariusza w kolejności, po jednej ObjectList na cykl `kCyclePeriodMs`, wypełniając `timestamp_ns` czasem wysłania z `ara::core::SteadyClock`. Po ostatniej ramce musi przestać publikować ObjectList, nadal oferować usługę i zalogować Info „koniec scenariusza”. Plik, którego nie da się otworzyć albo który jest niezgodny z `model/scenario_format.md` (REQ-13), musi skończyć się wpisem Error i kodem wyjścia `EXIT_FAILURE`.
 - **Uzasadnienie:** Deterministyczne odtwarzanie dla testów; zatrzymanie publikacji po końcu scenariusza pozwala testować timeout (REQ-14) bez zabijania procesu.
 - **Weryfikacja:** integration – scenariusz N ramek → dokładnie N list u testowego subskrybenta, potem `kUnavailable` u Consumera; plik uszkodzony → kod wyjścia ≠ 0.
 - **Źródło:** Wymaganie projektu (Provider emuluje radar z pliku); format pliku – kontrakt F1; zachowanie na końcu [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-17; znaczenie `timestamp_ns` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-09.
@@ -440,3 +440,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.1.7 | 2026-12-15 | Poprawki redakcyjne (F1-04a): REQ-14 i REQ-24 opisują wprost wybrany wariant DEC-12 (odbiór przez `SetReceiveHandler`, DriverWarning jako field); REQ-12 i DEC-08 – reguła „wszystkie obiekty niepoprawne = lista odrzucona” ma znacznik [PROPOZYCJA – poza DEC], `quality_pct` i próg 50 pozostają zatwierdzone (D-020). Sens wymagań bez zmian, dokument nie jest zamrożony |
 | 0.2 | 2026-12-15 | Decyzja ludzi D-022 (F1-04b): skończona odległość ponad 200 m to obiekt poza zasięgiem, a nie błąd; lista z takimi obiektami jest przyjęta, a lista z samymi niepoprawnymi odrzucona (REQ-10, REQ-12, w ślad za tym REQ-08, REQ-09, REQ-25, DEC-07, DEC-08, słownik). REQ-11: niska jakość nazwana wprost obiektem niepoprawnym, zgodnie z REQ-12. Dokument nie jest zamrożony |
 | 0.3 | 2026-12-15 | Przegląd przed pytaniem o zamrożenie (F1-08): REQ-24 – w uwadze dla odbiorców `level` spoza 0–3 traktowany jak `kUnavailable` [PROPOZYCJA – poza DEC]; nazwa `quality_pct` wszędzie jak w kontrakcie (REQ-11, REQ-22, DEC-08); tabela w 3.10 zgodna z weryfikacją przy każdym REQ; usunięte słowo „robocze” przy zatwierdzonych wartościach. Sens wymagań bez zmian, dokument nie jest zamrożony |
+| 0.3.1 | 2026-12-16 | Poprawka REQ-13 przed zamrożeniem (F1-10, zgoda ludzi D-023): w treści i weryfikacji (2) „plik niepoprawny składniowo” zastąpiony plikiem niezgodnym z `model/scenario_format.md` (format w wersji 1), z odnośnikiem do tabeli błędów pliku scenariusza w `docs/architecture.md`, 2.2; REQ-27 – to samo kryterium dla wpisu Error i `EXIT_FAILURE` zamiast „nie da się sparsować”. Wartości obiektów nadal przechodzą bez filtrowania. Dokument nie jest zamrożony |

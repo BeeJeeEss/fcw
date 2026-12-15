@@ -299,7 +299,7 @@ Wymaga wcześniej `f0_build.sh` i `f0_config.sh`. Skrypt sam startuje i zatrzymu
 
 **Ograniczenia:** jedna maszyna; WSL2 (bez gwarancji czasu rzeczywistego, stąd możliwe pojedyncze skoki do 9,5 ms, przyczyny nie badano); bez obciążenia; ładunek 12 B (field) i 8 B (event), dużo mniejszy niż lista do 32 obiektów; SDK z buildu Debug; logi CAPI na poziomie DEBUG w czasie pomiaru. Po powstaniu prawdziwej ObjectList pomiar trzeba powtórzyć na jej ładunku.
 
-## k) Kontrakt FCW na Machine1 i wskazówki do F2 (F1-07, 2026-12-15)
+## k) Kontrakt FCW na Machine1 i wskazówki do F2 (F1-07, F1-09, 2026-12-15)
 
 [ZAOBSERWOWANE], chyba że oznaczono inaczej. Para próbna: `apps/f1_contract_probe/` (to nie są aplikacje FCW). Logi: `~/OpenBot/Shared/fcw_logs/f1/contract/` i pliki `F1-07_*` obok.
 
@@ -307,6 +307,8 @@ Wymaga wcześniej `f0_build.sh` i `f0_config.sh`. Skrypt sam startuje i zatrzymu
 scripts/f1_contract_run.sh              # build, wdrożenie, próba, ocena, stop; rc=0 tylko przy PASS
 scripts/f1_contract_run.sh --no-deploy  # sama próba na tym, co już wdrożone
 scripts/fcw_deploy.sh PROJEKT           # samo zbudowanie i wdrożenie dowolnego apps/PROJEKT
+scripts/f1_find_service_run.sh --clean --repeat 3 --stop-cycles 150
+                                        # F1-09: StartFindService przy różnej kolejności startu; rc=0 tylko przy PASS
 scripts/f0_stop.sh --group ContractProbeGroup   # sprzątanie po przerwanej próbie
 ```
 
@@ -333,7 +335,7 @@ apps/PROJEKT/model/     ->  apps/PROJEKT/.stage/model/app/
 | Element | Gdzie w próbie | Uwaga |
 |---|---|---|
 | `SOFTWARE-CLUSTER` | `f1_contract_distribution.arxml` | jeden; wymienia **każde** exe (`CONTAINED-AR-ELEMENT-REFS`) i **każdy** proces (`CONTAINED-PROCESS-REFS`) |
-| function group | `f1_contract_function_group.arxml` | jedna, stany `Off` i `Running`; klaster ją zgłasza w `CLAIMED-FUNCTION-GROUP-REFS` |
+| function group | `f1_contract_function_group.arxml` | jedna, stany `Off`, `Running` oraz `ProviderOnly`, `ConsumerOnly`, `Both` (F1-09); klaster ją zgłasza w `CLAIMED-FUNCTION-GROUP-REFS` |
 | `PROCESS` + `STARTUP-CONFIG` | `f1_contract_{provider,consumer}_deployment.arxml` | osobne dla każdego procesu, także gdy dwa procesy mają to samo exe |
 | `PROCESS-TO-MACHINE-MAPPING` | tamże | po jednym na proces |
 | `SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING` | tamże | po jednym na parę proces–port; portu, którego proces nie używa, nie mapuj |
@@ -389,11 +391,46 @@ Argument z wartością to **dwa** osobne `PROCESS-ARGUMENT`; w `argv` są wtedy 
 - Katalog roboczy: `${ARA_SYSROOT}/ara/swcls/<software cluster>/1.0.0`. Użytkownik: root (uid 0).
 - Wartości `TIMEOUT` są w sekundach i trafiają do `manifest.json` (`enterTimeout`, `exitTimeout`).
 
+### Szukanie usługi: StartFindService (F1-09)
+
+Odbiorca `apps/f1_contract_probe/consumer/src/main.cc` (klasa `ObjectListFinder`) szuka ObjectList przez `StartFindService`. Przeciążenie z `InstanceSpecifier`: `proxy.h:496-512` (`com/com/src/com/include/ara/com/internal/proxy/`), `StopFindService`: `proxy.h:520`.
+
+Wzorzec (skrót; pełny kod w pliku):
+
+```cpp
+// Handler tylko zapisuje uchwyty pod własnym mutexem: działa w wątku CAPI
+// pod mutexem CAPI albo w main, w środku StartFindService.
+auto started = ObjectListProxy::StartFindService(
+    [this](Handles handles, ara::com::FindServiceHandle) { Put(handles); },
+    port);                                   // ara::core::InstanceSpecifier
+// Pętla główna (co kPollPeriod, do SIGTERM) woła Poll():
+//   lista pusta          -> szukamy dalej
+//   pierwszy raz niepusta -> nic (jeden obieg zwłoki, zob. niżej)
+//   drugi raz niepusta    -> StopFindService, potem Proxy::Create i Subscribe
+// Przy zamykaniu StopFindService tylko, jeśli usługi nie znaleziono.
+```
+
+Kolejność startu wymusza EM, bez `EXECUTION-DEPENDENCY` i bez opóźnienia w programie: stany `ProviderOnly`/`ConsumerOnly`, po 4 s `Both`. Proces z tym samym `STARTUP-CONFIG` w obu stanach działa dalej (ten sam pid przed i po zmianie stanu). Wyniki, 3 przebiegi na przypadek (`~/OpenBot/Shared/fcw_logs/f1/F1-09_find_service_run.log`, katalogi `find_service/{a,b,c}_N/`):
+
+| Przypadek | Handler zgłosił usługę | Wątek handlera | Wywołań | Listy | Zamknięcie odbiorcy |
+|---|---|---|---|---|---|
+| a) nadawca pierwszy | 0,5–0,7 ms po wywołaniu `StartFindService` (usługa już była) | `main`, w środku `StartFindService` | 1 | 64/64 | kod 0, 84–92 ms |
+| b) odbiorca pierwszy, nadawca 4,1 s później | 0,2–0,9 ms po powrocie z `OfferService` (1,0–1,4 ms od wejścia) | wątek CAPI | 1 | 64/64 | kod 0, 84–100 ms |
+| c) bez nadawcy, SIGTERM w trakcie szukania | – | – | 0 | – | kod 0, 85–105 ms |
+
+Czasy zamknięcia liczone z logu EMD (od SIGTERM do zakończenia procesu). Samo `StartFindService` trwa 0,5–0,7 ms.
+
+**Zakleszczenie w `StopFindService` [ZAOBSERWOWANE, przyczyna ze źródeł].** Pierwsza wersja wołała `StopFindService` przy zamykaniu. Gdy nadawca i odbiorca dostają SIGTERM razem, wątek CAPI zgłasza zniknięcie usługi (`OnServiceAvailable avail 0`), a w tej samej chwili `main` woła `StopFindService`. `StopFindService` trzyma mutex CAPI i czeka na wątek CAPI (`nsomeip_runtime.cpp:2573-2583`, `nsi_routing.c:826-829`), a wątek CAPI czeka na ten sam mutex (`:2557-2561`). Objaw: w rekordzie odbiorcy jest `find_stop` bez `find_stopped`, a EMD po `EXIT-TIMEOUT-VALUE` zabija proces: `Force to kill process f1_contract_consumer_process ... TerminateCause: ExitTimeout`, `Terminated by signal { 9 }` (`F1-09_deadlock_contract/ara_loader.log:8104-8107`). Zdarzyło się raz w próbie kontraktu, a w 60 cyklach zamknięcia naraz ani razu (`F1-09_stop_at_shutdown_2/`), więc to rzadki wyścig.
+
+Reguła: `StopFindService` wołamy o jeden obieg pętli po pierwszym zgłoszeniu usługi, gdy wątek CAPI skończył już obsługę zgłoszenia. Przy zamykaniu wołamy je tylko wtedy, gdy usługi nie znaleziono, czyli gdy nie ma nadawcy, który mógłby zniknąć. Zostaje okno ok. 0,3 ms na zmianę dostępności w trakcie samego `Stop()`. Po tej zmianie: 150 cykli zamknięcia naraz bez zakleszczenia: 300 zamknięć (nadawca i odbiorca), wszystkie z kodem 0 w 51–135 ms (przypadek d w tym samym logu).
+
+Wcześniejsze `StopFindService` nie psuje powrotu nadawcy: nadawca zatrzymany i uruchomiony ponownie (stany `Both`, `ConsumerOnly`, `Both`) po ponownym `OfferService` znów wysyła do tego samego proxy, a odbiorca dostał 64 + 64 listy bez nowego szukania (`F1-09_restart/`, jednorazowo).
+
 ### Co będzie potrzebne w manifestach `radar_provider` i `fcw_consumer`
 
 | Wymaganie | W manifeście | W kodzie |
 |---|---|---|
-| start w dowolnej kolejności (REQ-23) | brak `EXECUTION-DEPENDENCY` między procesami | `FindService` w pętli aż do skutku; `driver_warning.Update(kUnavailable)` przed `OfferService()` |
+| start w dowolnej kolejności (REQ-23) | brak `EXECUTION-DEPENDENCY` między procesami | `StartFindService` z handlerem, `StopFindService` zaraz po znalezieniu (wzorzec niżej); `driver_warning.Update(kUnavailable)` przed `OfferService()` |
 | plik scenariusza (D-021) | dwa `PROCESS-ARGUMENT`: nazwa opcji i ścieżka **bezwzględna** (katalog roboczy to `swcls/...`) | błąd pliku zgłosić przed `kRunning` |
 | opóźnienie 3000 ms (D-021) | dwa `PROCESS-ARGUMENT`: `--start-delay-ms`, `3000` | sprawdzić zakres wartości |
 | zatrzymanie w 1000 ms (DEC-15, REQ-26) | `EXIT-TIMEOUT-VALUE` > 1.0, propozycja 2.0 (domyślnie jest 5 s) | wyjście z pętli po SIGTERM |
@@ -407,6 +444,7 @@ Nie ustalono, czy plik scenariusza da się wdrożyć razem z software clusterem 
 - ObjectList z 0, 1, 32 i 33 obiektami: doszło 64 z 64 list w każdym przebiegu, wszystkie pola takie same, `double` bit w bit, także NaN (4 rodzaje) i ±∞.
 - **33 obiekty przechodzą bez błędu.** Limitu 32 musi pilnować aplikacja (REQ-12).
 - DriverWarning: 4 poziomy i `source_timestamp_ns` zgodne w notyfikacji i w `Get()`. Odbiorca, który zasubskrybował 5 s po ostatnim `Update()`, dostał wartość bieżącą po ok. 21 ms (z odpytywaniem co 20 ms).
+- F1-09: próba powtórzona na `model/` v0.2 (zmieniony tylko opis `distance_m` i komentarz), z odbiorcą na `StartFindService`: 3 z 3 przebiegów PASS, rc=0 (`F1-09_contract_run_{1,2,3}.log`).
 - Rozmiar danych: 0 obiektów 12 B, 1 obiekt 33 B, 32 obiekty 684 B, 33 obiekty 705 B, DriverWarning 9 B. Nagłówek SOME/IP dodaje 16 B, czyli 700 B dla 32 obiektów.
 
-**Nie sprawdzono:** sieci między maszynami (lokalnie dane idą przez gniazdo uniksowe, sekcja j); egzekwowania IAM; wymuszonej kolejności startu (tu oba procesy startują razem); zabicia procesu po `EXIT-TIMEOUT-VALUE`; wartości enum spoza 0–3; pracy pod obciążeniem.
+**Nie sprawdzono:** sieci między maszynami (lokalnie dane idą przez gniazdo uniksowe, sekcja j); egzekwowania IAM; kolejności startu w samej próbie kontraktu (tu oba procesy startują razem; kolejność sprawdza F1-09, wyżej); zabicia procesu po `EXIT-TIMEOUT-VALUE` poza przypadkiem zakleszczenia; wartości enum spoza 0–3; pracy pod obciążeniem.

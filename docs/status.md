@@ -14,10 +14,10 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] Szkic ARXML interfejsów (F1-06, przyjęty)
 - [x] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, PASS)
 - [x] Ostatnie poprawki i przegląd spójności przed zamrożeniem (F1-08, przyjęte)
-- [ ] `StartFindService` na Machine1 i powtórka próby kontraktu (F1-09, zlecone)
+- [x] `StartFindService` na Machine1 i powtórka próby kontraktu (F1-09, PASS: a/b/c po 3 przebiegi, 150 cykli zamknięcia, próba kontraktu 3/3; logi i `ci` sprawdzone przez Orkiestratora). Znaleziony błąd CAPI: `StopFindService` przy zamykaniu może się zakleszczyć → reguła: Stop zaraz po znalezieniu usługi
 - [x] Zgoda ludzi na zamrożenie (Q-008 → D-023, 2026-12-16; warunek: F1-09 PASS i F1-10)
-- [ ] Poprawka słów w REQ-13 (F1-10, zlecone)
-- [ ] Zamrożenie: wersje i znaczniki w plikach, commit (po F1-09 i F1-10)
+- [x] Poprawka słów w REQ-13 (F1-10, przyjęte; wymagania v0.3.1; REQ-27 dopasowane do tego samego kryterium, mieści się w punkcie 6 zgody D-023)
+- [ ] Zamrożenie: reguła `StopFindService` w architekturze 4.1, wersje 1.0 i znaczniki w plikach, commit (F1-11, zlecone)
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
 

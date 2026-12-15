@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F1-07: function group ContractProbeGroup, stany Off (poczatkowy) i Running.
+  FCW F1-07: function group ContractProbeGroup, stany:
+  Off (poczatkowy), Running (proba kontraktu F1-07, wszystkie procesy naraz),
+  ProviderOnly, ConsumerOnly, Both (F1-09: kolejnosc startu bez EXECUTION-DEPENDENCY).
+  Proces z tym samym STARTUP-CONFIG w obu stanach dziala dalej przy zmianie stanu.
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
   <AR-PACKAGES>
@@ -19,6 +22,15 @@
                 </MODE-DECLARATION>
                 <MODE-DECLARATION>
                   <SHORT-NAME>Running</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>ProviderOnly</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>ConsumerOnly</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Both</SHORT-NAME>
                 </MODE-DECLARATION>
               </MODE-DECLARATIONS>
             </MODE-DECLARATION-GROUP>

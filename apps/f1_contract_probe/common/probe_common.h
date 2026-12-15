@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -43,12 +44,29 @@ double DoubleFromBits(std::uint64_t bits);
 std::string ToHex64(std::uint64_t bits);
 std::uint64_t SteadyNowNs();
 
+// Jedno wywolanie handlera StartFindService.
+struct FindCall {
+  std::size_t handle_count = 0U;
+  std::int64_t thread_id = 0;
+  std::string thread_name;
+  std::uint64_t time_ns = 0U;
+};
+
+// Wypelnia FindCall danymi biezacego watku i biezacym czasem.
+FindCall MakeFindCall(std::size_t handle_count);
+
 // Plik rekordow, jeden rekord w linii, pola oddzielone spacja:
-//   A nazwa wartosc       argv[i], katalog roboczy (cwd) albo uid procesu
+//   A nazwa wartosc       argv[i], cwd, uid, pid (jak w logu emd) albo
+//                         tid watku main
 //   L ts liczba t_ns      lista (wyslana albo odebrana)
 //   O ts nr id d v q      obiekt listy; d i v to 64 bity double
 //   W zrodlo poziom ts t_ns   DriverWarning; zrodlo: update, notify, get
-//   E nazwa t_ns          zdarzenie: subscribe, subscribed, done, stopped
+//   F liczba tid watek t_ns   wywolanie handlera StartFindService: liczba
+//                             uchwytow, watek i czas wejscia do handlera
+//   E nazwa t_ns          zdarzenie: offer i offered (przed i po
+//                         OfferService ObjectList), find_start, find_started,
+//                         find_stop, find_stopped, subscribe, subscribed,
+//                         done, stopped
 // ts to timestamp_ns albo source_timestamp_ns z kontraktu, t_ns to
 // steady_clock w chwili zapisu.
 class RecordFile {
@@ -60,6 +78,7 @@ class RecordFile {
   void List(fcw::service::ObjectListType const& list);
   void Warning(char const* source,
                fcw::service::DriverWarningType const& warning);
+  void Find(FindCall const& call);
   void Event(char const* name);
 
  private:

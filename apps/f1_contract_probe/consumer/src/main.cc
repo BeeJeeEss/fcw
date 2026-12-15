@@ -8,19 +8,28 @@
 // wartosc rozni sie od poczatkowej i od zer, wiec u spoznionego odbiorcy
 // nie da sie jej pomylic z brakiem danych.
 //
+// ObjectList szuka przez StartFindService (F1-09, REQ-23), wiec dziala przy
+// kazdej kolejnosci startu i konczy sie po SIGTERM takze bez nadawcy.
+// StopFindService wola zaraz po znalezieniu, a nie przy zamykaniu: zob.
+// klasa ObjectListFinder.
+//
 // Bez rzucania i lapania wyjatkow: kazdy ara::core::Result jest sprawdzany.
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <mutex>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "ara/com/com_error_domain.h"
+#include "ara/com/types.h"
 #include "ara/core/initialization.h"
 #include "ara/core/instance_specifier.h"
 #include "ara/core/optional.h"
+#include "ara/core/result.h"
 #include "ara/exec/execution_client.h"
 #include "ara/log/logger.h"
 #include "common/probe_common.h"
@@ -36,7 +45,6 @@ using fcw::service::proxy::ObjectListProxy;
 using fcw::service::skeleton::DriverWarningSkeleton;
 using fcw_probe::g_continue_execution;
 
-constexpr std::chrono::milliseconds kFindPeriod{200};
 constexpr std::chrono::milliseconds kUpdatePeriod{1000};
 constexpr std::size_t kMaxSampleCount = 4U;
 
@@ -62,20 +70,108 @@ bool UpdateWarning(ara::log::Logger& logger, fcw_probe::RecordFile& record,
   return true;
 }
 
-// Szuka ObjectList i subskrybuje event. Zwraca false przy trwalym bledzie.
-bool FindObjectList(ara::log::Logger& logger, fcw_probe::RecordFile& record,
-                    ara::core::InstanceSpecifier const& port,
-                    ara::core::Optional<ObjectListProxy>* proxy) {
-  auto handles = ObjectListProxy::FindService(port);
-  if (!handles) {
-    logger.LogWarn() << "F1 contract: FindService ObjectList:"
-                     << handles.Error();
-    return true;
+// Szuka ObjectList przez StartFindService i oddaje uchwyt petli glownej.
+//
+// Handler dziala w watku CAPI pod mutexem CAPI albo w main, w srodku
+// StartFindService (nsomeip_runtime.cpp:2557-2561, 2772-2789), wiec tylko
+// zapisuje dane.
+//
+// StopFindService trzyma ten sam mutex i czeka na watek CAPI (:2573-2583,
+// nsi_routing.c:826-829). Jezeli ten watek wlasnie zglasza zmiane dostepnosci
+// uslugi, oba czekaja na siebie bez konca. Dlatego Stop() idzie:
+// - po znalezieniu uslugi, o jedno Poll() pozniej, gdy watek CAPI wyszedl
+//   juz z obslugi tego zgloszenia (po handlerze bierze mutex jeszcze 2 razy);
+// - przy zamykaniu tylko wtedy, gdy uslugi nie znaleziono.
+// Zostaje okno ok. 0,3 ms na zmiane dostepnosci w trakcie Stop().
+class ObjectListFinder {
+ public:
+  using HandleType = ObjectListProxy::HandleType;
+  using Handles = ara::com::ServiceHandleContainer<HandleType>;
+
+  explicit ObjectListFinder(fcw_probe::RecordFile& record) : record_(record) {}
+  ~ObjectListFinder() { Stop(); }
+  ObjectListFinder(ObjectListFinder const&) = delete;
+  ObjectListFinder& operator=(ObjectListFinder const&) = delete;
+
+  ara::core::Result<void> Start(ara::core::InstanceSpecifier const& port) {
+    record_.Event("find_start");
+    auto started = ObjectListProxy::StartFindService(
+        [this](Handles handles, ara::com::FindServiceHandle) { Put(handles); },
+        port);
+    if (!started) {
+      return ara::core::Result<void>::FromError(started.Error());
+    }
+    find_handle_.emplace(std::move(started).Value());
+    record_.Event("find_started");
+    return {};
   }
-  if (handles.Value().empty()) {
-    return true;
+
+  // Nie czeka na usluge. Zwraca uchwyt raz, juz po StopFindService.
+  ara::core::Optional<HandleType> Poll() {
+    ara::core::Optional<HandleType> found;
+    if (!find_handle_) {
+      return found;
+    }
+    Handles handles = Take();
+    if (handles.empty()) {
+      // Takze wtedy, gdy znaleziona usluga od razu zniknela.
+      seen_ = false;
+    } else if (!seen_) {
+      seen_ = true;
+    } else {
+      Stop();
+      found.emplace(handles.front());
+    }
+    return found;
   }
-  auto created = ObjectListProxy::Create(handles.Value().front());
+
+  void Stop() {
+    if (!find_handle_) {
+      return;
+    }
+    record_.Event("find_stop");
+    ObjectListProxy::StopFindService(*find_handle_);
+    find_handle_.reset();
+    record_.Event("find_stopped");
+    Take();
+  }
+
+ private:
+  void Put(Handles const& handles) {
+    fcw_probe::FindCall call = fcw_probe::MakeFindCall(handles.size());
+    std::lock_guard<std::mutex> lock(mutex_);
+    calls_.push_back(std::move(call));
+    handles_ = handles;
+  }
+
+  // Zapisuje nowe wywolania handlera i zwraca najnowsza liste uchwytow.
+  Handles Take() {
+    std::vector<fcw_probe::FindCall> calls;
+    Handles handles;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      calls.swap(calls_);
+      handles = handles_;
+    }
+    for (auto const& call : calls) {
+      record_.Find(call);
+    }
+    return handles;
+  }
+
+  fcw_probe::RecordFile& record_;
+  ara::core::Optional<ara::com::FindServiceHandle> find_handle_;
+  bool seen_ = false;
+  std::mutex mutex_;
+  std::vector<fcw_probe::FindCall> calls_;  // pod mutex_
+  Handles handles_;                         // pod mutex_
+};
+
+// Tworzy proxy i subskrybuje event. Zwraca false przy trwalym bledzie.
+bool Subscribe(ara::log::Logger& logger, fcw_probe::RecordFile& record,
+               ObjectListFinder::HandleType const& handle,
+               ara::core::Optional<ObjectListProxy>* proxy) {
+  auto created = ObjectListProxy::Create(handle);
   if (!created) {
     logger.LogError() << "F1 contract: ObjectList proxy:" << created.Error();
     return false;
@@ -105,31 +201,29 @@ void ReceiveLists(ara::log::Logger& logger, fcw_probe::RecordFile& record,
   }
 }
 
-// Petla glowna do SIGTERM.
+// Petla glowna do SIGTERM. Nigdy nie czeka na usluge dluzej niz kPollPeriod.
 bool Loop(ara::log::Logger& logger, fcw_probe::RecordFile& record,
-          DriverWarningSkeleton& skeleton,
-          ara::core::InstanceSpecifier const& object_list_port,
+          DriverWarningSkeleton& skeleton, ObjectListFinder& finder,
           std::chrono::milliseconds delay) {
   ara::core::Optional<ObjectListProxy> proxy;
   bool confirmed = false;
   std::size_t updates = 0U;
-  auto next_find = std::chrono::steady_clock::now();
-  auto next_update = next_find + delay;
+  auto next_update = std::chrono::steady_clock::now() + delay;
   while (g_continue_execution) {
-    auto now = std::chrono::steady_clock::now();
     if (proxy) {
       if (!confirmed && proxy->object_list.IsSubscribed()) {
         record.Event("subscribed");
         confirmed = true;
       }
       ReceiveLists(logger, record, *proxy);
-    } else if (now >= next_find) {
-      next_find = now + kFindPeriod;
-      if (!FindObjectList(logger, record, object_list_port, &proxy)) {
+    } else {
+      auto handle = finder.Poll();
+      if (handle && !Subscribe(logger, record, *handle, &proxy)) {
         return false;
       }
     }
-    if (updates < kUpdateCount && now >= next_update) {
+    if (updates < kUpdateCount &&
+        std::chrono::steady_clock::now() >= next_update) {
       next_update += kUpdatePeriod;
       if (!UpdateWarning(logger, record, skeleton, kUpdates[updates])) {
         return false;
@@ -199,8 +293,15 @@ int Run(ara::log::Logger& logger, int argc, char* argv[]) {
     skeleton.StopOfferService();
     return EXIT_FAILURE;
   }
-  bool ok = Loop(logger, record, skeleton, object_list_port.Value(),
-                 options.start_delay);
+  ObjectListFinder finder(record);
+  auto started = finder.Start(object_list_port.Value());
+  if (!started) {
+    logger.LogError() << "F1 contract: StartFindService ObjectList:"
+                      << started.Error();
+  }
+  bool ok =
+      started && Loop(logger, record, skeleton, finder, options.start_delay);
+  finder.Stop();
   skeleton.StopOfferService();
   if (!ok) {
     return EXIT_FAILURE;

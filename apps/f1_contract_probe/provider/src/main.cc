@@ -251,12 +251,14 @@ int RunProvider(ara::log::Logger& logger, fcw_probe::RecordFile& record,
     return EXIT_FAILURE;
   }
   ObjectListSkeleton skeleton = std::move(skeleton_result).Value();
+  record.Event("offer");
   auto offered = skeleton.OfferService();
   if (!offered) {
     logger.LogError() << "F1 contract: OfferService ObjectList:"
                       << offered.Error();
     return EXIT_FAILURE;
   }
+  record.Event("offered");
   if (!ReportRunning(logger)) {
     skeleton.StopOfferService();
     return EXIT_FAILURE;

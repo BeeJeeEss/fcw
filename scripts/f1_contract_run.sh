@@ -75,14 +75,13 @@ if ! in_capi_container; then
   exit "${rc}"
 fi
 require_container_env
+# shellcheck source=lib/f1_probe_common.sh
+source "${FCW_SCRIPTS_DIR}/lib/f1_probe_common.sh"
 
 run_dir="${FCW_IN_CONTAINER}/apps/f1_contract_probe/.run"
-# Ta sama sciezka co kRecordDir w common/probe_common.h.
-record_dir="/tmp/fcw_f1_contract"
 loader_log="${run_dir}/ara_loader.log"
 fg_log="${run_dir}/fg.log"
 summary="${run_dir}/summary.txt"
-run_sh="${ARA_SYSROOT}/run.sh"
 # Dane sa gotowe po ok. 13 s: spozniony odbiorca startuje po 12 s.
 data_timeout=40
 
@@ -103,70 +102,25 @@ fi
 [[ -d "${ARA_SYSROOT}/ara/swcls/FcwContractProbe" ]] \
   || die "f1_contract_probe nie jest wdrozone; uruchom bez --no-deploy"
 
-process_alive() {
-  local stat
-  stat="$(ps -o stat= -p "$1" 2>/dev/null)" || return 1
-  [[ -n "${stat}" && "${stat}" != Z* ]]
-}
-
-platform_started=0
-cleanup() {
-  local rc=$?
-  if [[ "${platform_started}" -eq 1 ]]; then
-    bash "${FCW_SCRIPTS_DIR}/f0_stop.sh" --group ContractProbeGroup \
-      || warn "f0_stop.sh nieudany"
-  fi
-  run_sudo rm -rf "${record_dir}"
-  exit "${rc}"
-}
-trap cleanup EXIT
-
-set_group_state() {
-  local state="$1" attempt
-  for attempt in 1 2 3 4 5; do
-    if run_sudo "${run_sh}" -c "ContractProbeGroup.${state}" \
-      >>"${fg_log}" 2>&1; then
-      return 0
-    fi
-    warn "run.sh -c ContractProbeGroup.${state}: proba ${attempt} nieudana"
-    sleep 2
-  done
-  return 1
-}
+trap probe_cleanup EXIT
 
 run_sudo rm -rf "${record_dir}"
 mkdir -p "${record_dir}"
 
-log "start: sudo ${run_sh} -R (log: ${loader_log})"
-setsid sudo -n "${run_sh}" -R >"${loader_log}" 2>&1 </dev/null &
-loader_pid=$!
-platform_started=1
-waited=0
-until emd_running; do
-  process_alive "${loader_pid}" \
-    || die "run.sh -R zakonczyl sie przed startem emd (log: ${loader_log})"
-  [[ "${waited}" -lt "${boot_timeout}" ]] \
-    || die "emd nie wystartowal w ${boot_timeout} s (log: ${loader_log})"
-  sleep 1
-  waited=$((waited + 1))
-done
-log "emd dziala (po ${waited} s)"
+start_platform "${loader_log}" "${boot_timeout}"
 
-set_group_state Running || die "nie przelaczono ContractProbeGroup.Running"
+set_group_state Running "${fg_log}" \
+  || die "nie przelaczono ContractProbeGroup.Running"
 log "ContractProbeGroup.Running, czekam na dane"
 for ((waited = 0; waited < data_timeout; ++waited)); do
-  done_count="$(cat "${record_dir}"/*.txt 2>/dev/null | grep -c '^E done ' \
-    || true)"
-  [[ "${done_count}" -lt 3 ]] || break
+  [[ "$(done_count)" -lt 3 ]] || break
   sleep 1
 done
 # Czas na ewentualne nadmiarowe probki po ostatnim Get().
 sleep 1
-set_group_state Off || die "nie przelaczono ContractProbeGroup.Off"
-for ((waited = 0; waited < 10; ++waited)); do
-  pgrep -f 'bin/f1_contract_' >/dev/null || break
-  sleep 1
-done
+set_group_state Off "${fg_log}" \
+  || die "nie przelaczono ContractProbeGroup.Off"
+wait_probe_stopped || warn "procesy proby nie zakonczyly sie w 10 s"
 
 cp "${record_dir}"/*.txt "${run_dir}/" || warn "brak plikow z rekordami"
 eval_rc=0

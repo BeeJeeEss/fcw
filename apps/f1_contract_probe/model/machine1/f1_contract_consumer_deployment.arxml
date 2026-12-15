@@ -48,6 +48,14 @@
                   <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
                   <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwContractProbe/ContractProbeGroup/Running</TARGET-MODE-DECLARATION-REF>
                 </FUNCTION-GROUP-STATE-IREF>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwContractProbe/ContractProbeGroup/ConsumerOnly</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwContractProbe/ContractProbeGroup/Both</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
               </FUNCTION-GROUP-STATE-IREFS>
               <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
               <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F1ContractConsumerDeployment/startup_set/f1_contract_consumer_config</STARTUP-CONFIG-REF>

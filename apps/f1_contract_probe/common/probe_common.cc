@@ -2,7 +2,9 @@
 
 #include "common/probe_common.h"
 
+#include <pthread.h>
 #include <signal.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -18,6 +20,8 @@ namespace {
 constexpr char kLateArgument[] = "--late";
 constexpr char kStartDelayArgument[] = "--start-delay-ms";
 constexpr std::uint64_t kMaxStartDelayMs = 600000U;
+
+std::int64_t CurrentThreadId() { return syscall(SYS_gettid); }
 
 void SigTermHandler(int signal_number) {
   if (signal_number == SIGTERM) {
@@ -104,6 +108,18 @@ std::uint64_t SteadyNowNs() {
           .count());
 }
 
+FindCall MakeFindCall(std::size_t handle_count) {
+  FindCall call;
+  call.time_ns = SteadyNowNs();
+  call.handle_count = handle_count;
+  call.thread_id = CurrentThreadId();
+  char name[16] = {};
+  if (pthread_getname_np(pthread_self(), name, sizeof(name)) == 0) {
+    call.thread_name = name;
+  }
+  return call;
+}
+
 RecordFile::RecordFile(std::string const& name) : out_(kRecordDir + name) {}
 
 bool RecordFile::IsOpen() const { return out_.is_open(); }
@@ -115,7 +131,9 @@ void RecordFile::Process(int argc, char* argv[]) {
   char cwd[4096] = {};
   bool has_cwd = getcwd(cwd, sizeof(cwd)) != nullptr;
   out_ << "A cwd " << (has_cwd ? cwd : "?") << "\n"
-       << "A uid " << getuid() << std::endl;
+       << "A uid " << getuid() << "\n"
+       << "A pid " << getpid() << "\n"
+       << "A tid " << CurrentThreadId() << std::endl;
 }
 
 void RecordFile::List(fcw::service::ObjectListType const& list) {
@@ -138,6 +156,12 @@ void RecordFile::Warning(char const* source,
   out_ << "W " << source << " " << static_cast<std::uint32_t>(warning.level)
        << " " << ToHex64(warning.source_timestamp_ns) << " " << SteadyNowNs()
        << std::endl;
+}
+
+void RecordFile::Find(FindCall const& call) {
+  out_ << "F " << call.handle_count << " " << call.thread_id << " "
+       << (call.thread_name.empty() ? "?" : call.thread_name) << " "
+       << call.time_ns << std::endl;
 }
 
 void RecordFile::Event(char const* name) {

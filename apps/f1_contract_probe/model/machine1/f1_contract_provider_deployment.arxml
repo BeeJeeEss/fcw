@@ -3,6 +3,7 @@
   FCW F1-07: dwa procesy z jednego exe f1_contract_provider na Machine1.
   f1_contract_provider_process: wysyla ObjectList i odbiera DriverWarning od poczatku.
   f1_contract_late_process: odbiera tylko DriverWarning, subskrybuje po ostatnim Update (spozniony odbiorca).
+  f1_contract_provider_order_config (F1-09): listy dopiero po 8 s, zeby odbiorca uruchomiony pozniej dostal wszystkie.
   Argument z wartoscia to dwa osobne PROCESS-ARGUMENT. Instancje i porty UDP: config/machine1/.
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
@@ -74,6 +75,20 @@
               <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
               <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F1ContractProviderDeployment/startup_set/f1_contract_provider_config</STARTUP-CONFIG-REF>
             </STATE-DEPENDENT-STARTUP-CONFIG>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwContractProbe/ContractProbeGroup/ProviderOnly</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwContractProbe/FunctionGroupsSet/ContractProbeGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwContractProbe/ContractProbeGroup/Both</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/F1ContractProviderDeployment/startup_set/f1_contract_provider_order_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
           </STATE-DEPENDENT-STARTUP-CONFIGS>
         </PROCESS>
         <PROCESS>
@@ -108,6 +123,24 @@
                 </PROCESS-ARGUMENT>
                 <PROCESS-ARGUMENT>
                   <ARGUMENT>3000</ARGUMENT>
+                </PROCESS-ARGUMENT>
+              </PROCESS-ARGUMENTS>
+              <SCHEDULING-POLICY>SCHED_OTHER</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+              <TIMEOUT>
+                <ENTER-TIMEOUT-VALUE>5.0</ENTER-TIMEOUT-VALUE>
+                <EXIT-TIMEOUT-VALUE>2.0</EXIT-TIMEOUT-VALUE>
+              </TIMEOUT>
+            </STARTUP-CONFIG>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>f1_contract_provider_order_config</SHORT-NAME>
+              <PROCESS-ARGUMENTS>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--start-delay-ms</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>8000</ARGUMENT>
                 </PROCESS-ARGUMENT>
               </PROCESS-ARGUMENTS>
               <SCHEDULING-POLICY>SCHED_OTHER</SCHEDULING-POLICY>
