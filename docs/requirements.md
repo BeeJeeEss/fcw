@@ -2,10 +2,10 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.2** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020) oraz regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) |
+| Status | **DRAFT v0.3** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020) oraz regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -16,7 +16,7 @@
 - Każda liczba ma źródło albo odsyłacz do decyzji z sekcji 4 (`DEC-xx`). Liczby i reguły, których żadna decyzja DEC nie obejmuje i których ludzie jeszcze nie potwierdzili, mają oznaczenie **[PROPOZYCJA – poza DEC]**. Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
 - **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). **D-022** = reguła spoza listy DEC, także zatwierdzona przez ludzi. Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
 - **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna. **[ZALEŻY OD WERYFIKACJI CAPI]** = wymaga uruchomienia CAPI, odpowiedź po buildzie.
-- Nazwy pól i typów są robocze. Ostateczne nazwy, typy i jednostki ustala kontrakt (ARXML w `model/`, format scenariuszy) w F1.
+- Nazwy pól, typy i jednostki są takie jak w kontrakcie: ARXML i format scenariuszy w `model/`, opis w `docs/architecture.md`, sekcja 3.
 
 ### 1.1 Konwencja znaku prędkości względnej
 
@@ -25,7 +25,7 @@ Za ISO 15623:2013, 3.16: `rel_speed_mps = v_TV − v_SV` (prędkość obiektu mi
 
 ### 1.2 Stałe użyte w wymaganiach
 
-| Stała | Wartość robocza | Status |
+| Stała | Wartość | Status |
 |---|---|---|
 | `kPreliminaryTtcS` | 4.0 s | [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-03 |
 | `kCollisionTtcS` | 3.0 s | [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-03 |
@@ -144,7 +144,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Treść:** System musi uznać za niepoprawny i pominąć obiekt, którego jakość jest poniżej `kMinQualityPct` albo spoza zakresu 0–100 %.
 - **Uzasadnienie:** Radar podaje pewność detekcji; obiekty niepewne powodują fałszywe alarmy.
 - **Weryfikacja:** unit – jakość 49 → niepoprawny (`kLowQuality`), 50 → uwzględniony, 101 → niepoprawny (`kInvalidQuality`).
-- **Źródło:** Wymaganie projektu (pole `quality` w ObjectList); reprezentacja i próg [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-08.
+- **Źródło:** Wymaganie projektu (pole `quality_pct` w ObjectList); reprezentacja i próg [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-08.
 
 #### REQ-12 – Walidacja całej listy
 
@@ -168,7 +168,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 - **Treść:** Jeżeli przez `kDataTimeoutMs` (zegar monotoniczny Consumera, `ara::core::SteadyClock`) nie przyjęto żadnej poprawnej listy (REQ-12), system musi przejść do stanu degradacji i opublikować `kUnavailable` najpóźniej po `kDataTimeoutMs + kCyclePeriodMs` od ostatniej przyjętej listy.
 - **Uzasadnienie:** Brak danych nie może być raportowany jako „brak zagrożenia”.
-- **Weryfikacja:** integration – zatrzymanie Providera (albo koniec scenariusza, REQ-27) i pomiar czasu do `kUnavailable` (≤ 200 ms przy wartościach roboczych). unit – logika timeoutu z wstrzykiwanym zegarem.
+- **Weryfikacja:** integration – zatrzymanie Providera (albo koniec scenariusza, REQ-27) i pomiar czasu do `kUnavailable` (≤ 200 ms). unit – logika timeoutu z wstrzykiwanym zegarem.
 - **Uwaga do architektury:** upływ czasu musi być sprawdzany niezależnie od nadejścia danych (np. w pętli głównej), bo handler odbioru nie jest wywoływany, gdy Provider milczy. Odbiór jest przez `SetReceiveHandler` (DEC-12). Handler działa w wątku CAPI, a nie w `main` (F1-01), więc czas ostatniej przyjętej listy, poprzedni poziom i publikacja DriverWarning są współdzielone przez dwa wątki i wymagają synchronizacji. W szczególności `kUnavailable` z timeoutu nie może nadpisać poziomu z listy przyjętej w tej samej chwili. Rozwiązanie: `docs/architecture.md` (F1).
 - **Źródło:** ISO 15623:2013, 5.3.1.1 (przy błędzie systemu stan bez ostrzeżeń); `ara::core::SteadyClock` w CAPI (`core/src/core-types/include/ara/core/steady_clock.h`); `kDataTimeoutMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-11; `kCyclePeriodMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-10.
 
@@ -229,7 +229,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-22 – Usługa ObjectList (`ara::com`)
 
-- **Treść:** Provider musi oferować usługę ObjectList przez `ara::com` (Skeleton, `OfferService()`) z eventem zawierającym listę obiektów (`id`, `distance_m`, `rel_speed_mps`, `quality`) i `timestamp_ns`. Interfejs jest zdefiniowany w ARXML w `model/`, a kod Proxy/Skeleton generuje `ara-gen`.
+- **Treść:** Provider musi oferować usługę ObjectList przez `ara::com` (Skeleton, `OfferService()`) z eventem zawierającym listę obiektów (`id`, `distance_m`, `rel_speed_mps`, `quality_pct`) i `timestamp_ns`. Interfejs jest zdefiniowany w ARXML w `model/`, a kod Proxy/Skeleton generuje `ara-gen`.
 - **Uzasadnienie:** Wymóg projektu; ten sam wzorzec co `samples/helloworld-cm` (event `testEvent`, `OfferService`).
 - **Weryfikacja:** integration – testowy Proxy odbiera eventy; review – kod wygenerowany nie jest edytowany ręcznie.
 - **Źródło:** CAPI `docs/software_architecture.rst` (ara::com, *Communication flow* 1–4); `samples/helloworld-cm/server/src/main.cpp`; nazwy i typy pól – kontrakt F1.
@@ -244,7 +244,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 #### REQ-24 – Usługa DriverWarning (`ara::com`)
 
 - **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`. DriverWarning jest fieldem (DEC-12). Przed `OfferService()` Consumer musi ustawić wartość początkową `kUnavailable` przez `Update()` (bez niej `OfferService()` zwraca `kFieldValueIsNotValid`), a nowy subskrybent i wywołanie `Get` muszą zwracać bieżący poziom.
-- **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) ją dostawał. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`).
+- **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) ją dostawał. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`). Wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable` [PROPOZYCJA – poza DEC], bo `ara::com` nie sprawdza zakresu przy odbiorze (`docs/architecture.md`, sekcja 3.2).
 - **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
 - **Weryfikacja:** integration – testowy subskrybent (zgodnie z uwagą wyżej) odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza; dla fielda dodatkowo: subskrybent startujący po Consumerze dostaje bieżący poziom bez czekania na zmianę, a `Get` zwraca bieżący poziom.
 - **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór fielda [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`). Field (notifier + getter, bez settera) sprawdzony w działaniu w teście F0-06 (4 przebiegi), wyniki osobno: `OfferService()` bez `Update()` zwraca `ComError:6` (`kFieldValueIsNotValid`, `com_error_domain.h:63`) – 4/4; każdy `Update` wykonany po `Subscribe` dociera do subskrybenta – 4/4; spóźniony subskrybent dostaje bieżącą wartość – 4/4; `Get` zwraca bieżącą wartość bez `RegisterGetHandler` po stronie skeletonu (`skeleton/field.h:1030`) – 4/4. Przebieg 2 jest w logu zapisany jako FAIL według kryterium skryptu „poziomy 1..4”: subskrypcja zaczęła się po `Update` 2, więc doszły tylko poziomy 3 i 4 (oba wysłane po `Subscribe`), a wartość początkowa nie przyszła (event subskrybowany przed fieldem, zob. uwaga wyżej). Czas do pierwszej wartości fieldu 21–23 ms to czas zmierzony przez konsumenta, który odpytuje co 20 ms (`apps/f0_smoke/probe_consumer/src/main.cc`, `kPollPeriod`), a nie czas transportu: w logach przebiegów 2 i 4 od `Update` do `OnNotification` w kliencie mija 0–1 ms (rozdzielczość logu 1 ms), resztę daje odpytywanie. Właściwy pomiar przesłania to F1-01 (REQ-20). Szczegóły: `.claude/skills/capi-integration/SKILL.md`, sekcje g i i.
@@ -301,13 +301,17 @@ Wstępny przydział do komponentów i rodzaj testu (pełna macierz REQ → kompo
 | 12 | `fcw_core` | unit + integration |
 | 13 | `radar_provider` | integration |
 | 14–15 | `fcw_core` (logika) + `fcw_consumer` (zegar, publikacja) | unit + integration |
-| 16–17 | `radar_provider`, `fcw_consumer` | review + integration |
+| 16 | `radar_provider`, `fcw_consumer` | review + integration |
+| 17 | `radar_provider`, `fcw_consumer`, biblioteki | review |
 | 18 | `fcw_core` | review + build |
 | 19 | `radar_provider` | analysis |
-| 20–21 | `fcw_consumer` | analysis + integration |
-| 22, 27 | `radar_provider` | integration |
+| 20 | `fcw_consumer` | analysis + integration |
+| 21 | `fcw_consumer` | integration |
+| 22 | `radar_provider` | integration + review |
+| 27 | `radar_provider` | integration |
 | 23–24 | `fcw_consumer` | integration |
-| 25–26 | `radar_provider`, `fcw_consumer` | integration + review |
+| 25 | `radar_provider`, `fcw_consumer` | integration + review |
+| 26 | `radar_provider`, `fcw_consumer` | integration |
 
 ## 4. Decyzje ludzi
 
@@ -359,7 +363,7 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 | DEC-05 | `kMinClosingSpeedMps` | (a) 0 m/s (dokładnie); (b) 0.1 m/s; (c) 0.5 m/s | **(b)** | Chroni przed dzieleniem przez prawie zero i TTC rzędu tysięcy sekund; mieści się w limicie ISO (≤ 4.2 m/s) | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-06 | Odległość 0 | (a) `ttc_s = 0` gdy `rel_speed_mps ≤ 0`, brak TTC gdy > 0; (b) zawsze `ttc_s = 0`; (c) odległość 0 = obiekt niepoprawny | **(a)** | Kontakt i zbliżanie = najwyższe zagrożenie; oddalanie po kontakcie nie jest kolizją z przodu | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-07 | Zakresy walidacji | `kMaxDistanceM`: 150 / **200** / 250 m; `kMaxRelSpeedMps`: 20 (min. ISO) / **50** / 100 m/s | **200 m, 50 m/s** | 200 m obejmuje odległość dla TTC 4 s przy 180 km/h; 50 m/s = 180 km/h zbliżania, powyżej ISO minimum 20 m/s. Zasięg `dmax` z ISO 15623 5.7 [BRAK DANYCH]. Co oznacza przekroczenie 200 m, ustala osobno D-022 (REQ-10) | **zatwierdzone** 2026-12-15 (D-020) |
-| DEC-08 | Pole `quality` | (a) `quality_pct` 0–100, próg 50; (b) enum `kInvalid/kLow/kHigh`, odrzucamy `kInvalid`; (c) bool `is_valid` | **(a)** | Liczba pozwala Data engineerowi testować próg. Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) nie należy do tej decyzji, ludzie zatwierdzili ją osobno (D-022) | **zatwierdzone** 2026-12-15 (D-020) |
+| DEC-08 | Jakość obiektu (pole `quality_pct`) | (a) `quality_pct` 0–100, próg 50; (b) enum `kInvalid/kLow/kHigh`, odrzucamy `kInvalid`; (c) bool `is_valid` | **(a)** | Liczba pozwala Data engineerowi testować próg. Reguła „wszystkie obiekty niepoprawne = lista odrzucona” (REQ-12) nie należy do tej decyzji, ludzie zatwierdzili ją osobno (D-022) | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy | **zatwierdzone** 2026-12-15 (D-019) |
@@ -435,3 +439,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.1.6 | 2026-12-15 | Zgoda ludzi na wszystkie 17 decyzji DEC zgodnie z rekomendacjami (F1-05). D-019: DEC-01, 02, 03, 11, 12, 13, 17. D-020: DEC-04 (b) 0,5 s, DEC-05 (b) 0,1 m/s, DEC-06 (a), DEC-07 200 m i 50 m/s, DEC-08 (a) próg 50, DEC-09 32 obiekty i czas wysłania, DEC-10 50 ms, DEC-14 (a), DEC-15 1000 ms, DEC-16 1 s. Oznaczone w 1.1, 1.2, źródłach REQ i w tabeli DEC (nowa kolumna Status). Liczby, których DEC nie obejmują (REQ-01, 19, 20), mają znacznik [PROPOZYCJA – poza DEC]. Treść wymagań bez zmian, dokument nie jest zamrożony |
 | 0.1.7 | 2026-12-15 | Poprawki redakcyjne (F1-04a): REQ-14 i REQ-24 opisują wprost wybrany wariant DEC-12 (odbiór przez `SetReceiveHandler`, DriverWarning jako field); REQ-12 i DEC-08 – reguła „wszystkie obiekty niepoprawne = lista odrzucona” ma znacznik [PROPOZYCJA – poza DEC], `quality_pct` i próg 50 pozostają zatwierdzone (D-020). Sens wymagań bez zmian, dokument nie jest zamrożony |
 | 0.2 | 2026-12-15 | Decyzja ludzi D-022 (F1-04b): skończona odległość ponad 200 m to obiekt poza zasięgiem, a nie błąd; lista z takimi obiektami jest przyjęta, a lista z samymi niepoprawnymi odrzucona (REQ-10, REQ-12, w ślad za tym REQ-08, REQ-09, REQ-25, DEC-07, DEC-08, słownik). REQ-11: niska jakość nazwana wprost obiektem niepoprawnym, zgodnie z REQ-12. Dokument nie jest zamrożony |
+| 0.3 | 2026-12-15 | Przegląd przed pytaniem o zamrożenie (F1-08): REQ-24 – w uwadze dla odbiorców `level` spoza 0–3 traktowany jak `kUnavailable` [PROPOZYCJA – poza DEC]; nazwa `quality_pct` wszędzie jak w kontrakcie (REQ-11, REQ-22, DEC-08); tabela w 3.10 zgodna z weryfikacją przy każdym REQ; usunięte słowo „robocze” przy zatwierdzonych wartościach. Sens wymagań bez zmian, dokument nie jest zamrożony |

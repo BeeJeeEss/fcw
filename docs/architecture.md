@@ -2,17 +2,17 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.3** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.4** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06 |
-| Wymagania | `docs/requirements.md` DRAFT v0.2 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08 |
+| Wymagania | `docs/requirements.md` DRAFT v0.3 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
 
 - Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery. Ludzie zatwierdzili też regułę spoza listy DEC: obiekty poza zasięgiem i odrzucanie listy (D-022).
-- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje i której ludzie jeszcze nie potwierdzili. Najważniejsze: sekcja 10.
+- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje i której ludzie jeszcze nie potwierdzili. Pełna lista: sekcja 10.
 - **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
 - Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
 
@@ -53,7 +53,7 @@ flowchart LR
 | `WarningLogic::ProcessList` | lista obiektów, czas bieżący | `Expected<WarningDecision, FcwError>` | 04–12, 15 |
 | `WarningLogic::CheckTimeout` | czas bieżący | czy system jest w degradacji i czy właśnie w nią wszedł | 14, 15 |
 
-`WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy liczbę niepoprawnych obiektów według rodzaju błędu oraz, osobno, liczbę obiektów poza zasięgiem. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
+`WarningDecision` zawiera: nowy i poprzedni poziom, `id` i TTC najgroźniejszego obiektu (jeśli jest), `timestamp_ns` przyjętej listy, liczbę niepoprawnych obiektów według rodzaju błędu oraz, osobno, liczbę obiektów poza zasięgiem. To wystarcza Consumerowi do publikacji i do logów z REQ-25.
 
 `WarningLogic` pamięta: poprzedni poziom, `timestamp_ns` ostatniej przyjętej listy, czas jej przyjęcia i stan degradacji. Lista odrzucona nie zmienia żadnego z tych pól (REQ-12). Po starcie logika jest w degradacji (REQ-15).
 
@@ -208,10 +208,10 @@ Usługa Providera. Jeden **event** `object_list` typu `ObjectListType`. Event, a
 | `quality_pct` | `uint8_t` | % | 0–100; obiekt używany od 50 (`kMinQualityPct`) | DEC-08, REQ-11 |
 
 - „Zakres poprawny” sprawdza Consumer. Interfejs przenosi też wartości spoza zakresu, bo Provider nie filtruje (REQ-13).
-- Lista ma zmienną długość (`ara::core::Vector`). Limit 32 nie jest zapisany w typie: ARXML i `ara-gen` go nie wymuszają (`model/README.md`), a test REQ-12 musi móc wysłać 33 obiekty.
-- `double` zamiast `float`: REQ-01 wymaga błędu względnego ≤ 1e-9, a wartości z pliku mają przejść bez zmian (REQ-13, F0-06).
+- Lista ma zmienną długość (`ara::core::Vector`). Limit 32 nie jest zapisany w typie: ARXML i `ara-gen` go nie wymuszają (`model/README.md`), a test REQ-12 musi móc wysłać 33 obiekty. W F1-07 taka lista przeszła bez błędu, więc limitu pilnuje tylko Consumer.
+- `double` zamiast `float`: REQ-01 wymaga błędu względnego ≤ 1e-9, a wartości z pliku mają przejść bez zmian (REQ-13). Potwierdzone w F1-07: pola `double` na liście dochodzą bit w bit, także NaN i ±∞.
 
-**Rozmiar [ANALIZA].** Obiekt: 4 + 8 + 8 + 1 = 21 B. Lista 32 obiektów: 32 × 21 + 8 (`timestamp_ns`) + 4 (pole długości listy, domyślne w `N/nsomeip_serialize_base.h:157`) + 16 (nagłówek SOME/IP) = 700 B. Struktury domyślnie nie mają pola długości (`:190`). To mniej niż 1400 B, powyżej których nsomeip dzieli wiadomość UDP (`isoft/nsomeip/src/nsomeip/net/nsi_endpoint_dgram.c:164-167`). To, czy 1400 B obejmuje nagłówki, jest [NIEPEWNE], ale zapas jest dwukrotny.
+**Rozmiar (F1-07).** Zmierzone dane listy 32 obiektów to 684 B, z nagłówkiem SOME/IP 700 B. Zgadza się to z wyliczeniem. Obiekt: 4 + 8 + 8 + 1 = 21 B. Lista: 32 × 21 + 8 (`timestamp_ns`) + 4 (pole długości listy, domyślne w `N/nsomeip_serialize_base.h:157`) + 16 (nagłówek SOME/IP) = 700 B. Struktury domyślnie nie mają pola długości (`:190`). To mniej niż 1400 B, powyżej których nsomeip dzieli wiadomość UDP (`isoft/nsomeip/src/nsomeip/net/nsi_endpoint_dgram.c:164-167`). To, czy 1400 B obejmuje nagłówki, jest [NIEPEWNE], ale zapas jest dwukrotny. Samego wysyłania przez UDP nie sprawdziliśmy: na jednej maszynie dane idą przez gniazdo uniksowe.
 
 ### 3.2 DriverWarning
 
@@ -240,9 +240,13 @@ Co publikuje Consumer:
 | przed `OfferService()` (REQ-24) | `kUnavailable` | 0 |
 | lista przyjęta | nowy poziom | czas z tej listy |
 | lista odrzucona, system nie jest w degradacji | poziom bez zmian | czas z ostatniej przyjętej listy |
-| degradacja, co `kCyclePeriodMs` (REQ-21) | `kUnavailable` | czas z ostatniej przyjętej listy albo 0 |
+| degradacja: co `kCyclePeriodMs` i po każdej odrzuconej liście (REQ-21) | `kUnavailable` | czas z ostatniej przyjętej listy albo 0 |
 
 Pomiar REQ-20 liczy tylko pierwszą publikację z danym `source_timestamp_ns`, więc powtórzenia go nie psują.
+
+**Reguła dla odbiorców [PROPOZYCJA – poza DEC]:** wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable`. Powód: `ara::com` przy odbiorze nie sprawdza zakresu enuma (`model/README.md`, sekcja 2.2), a nieznany poziom nie może wyglądać jak brak zagrożenia. To nie jest wymaganie wobec Consumera, który publikuje tylko 0–3 (REQ-04).
+
+Sprawdzone w F1-07: cztery poziomy i `source_timestamp_ns` dochodzą bez zmian w notyfikacji i w `Get()`, a spóźniony odbiorca dostaje bieżącą wartość.
 
 ### 3.3 Kolejność subskrypcji (F0-06)
 
@@ -494,11 +498,14 @@ Do decyzji ludzi (poza DEC, szczegóły i rekomendacje przekazuje Orkiestrator):
 
 | Nr | Sprawa | Propozycja |
 |---|---|---|
-| 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku |
+| 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku (sekcje 2–6) |
 | 4 | Dane Open ACC (`model/scenario_format.md`, sekcja 7): próbki co 0,1 s a cykl 50 ms; wybór odcinków | interpolacja liniowa w generatorze; bez górnej granicy 200 m, bo po D-022 nie jest potrzebna |
 | 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | przyjąć 1e-9, 10 ms, 99 %, 60 s |
+| 7 | Odbiorca DriverWarning dostaje `level` spoza 0–3 (3.2, uwaga w REQ-24) | traktuje go jak `kUnavailable` |
+| 8 | Głębokość kolejki ObjectList w Consumerze (5) | `Subscribe(4)` |
+| 9 | Identyfikatory kontekstu logów (6) | `RADP` i `FCWC` |
 
-Punkty 3–5 ludzie zatwierdzają razem z zamrożeniem kontraktów.
+Punkty 3–5 i 7–9 ludzie zatwierdzają razem z zamrożeniem kontraktów. Punkty 8 i 9 dotyczą tylko kodu aplikacji, nie kontraktu.
 
 Ustalone:
 
@@ -517,3 +524,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), na 17 zatwierdzonych decyzjach DEC (D-019, D-020); nazwy typów wspólne z ARXML (F1-06). Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-04a: `Expected<T, E>`, błędy pliku scenariusza i ich zamiana na `FcwErrorDomain` (2.2); ustalenia D-021 (2.3, 4.1, 10); `kAllObjectsInvalid` oznaczone [PROPOZYCJA – poza DEC]. Nie zamrożony |
 | 0.3 | 2026-12-15 | F1-04b, decyzja D-022: `ValidateObject` zwraca `ObjectRange`, obiekt poza zasięgiem nie jest błędem i jest liczony osobno; `kInvalidDistance` bez górnej granicy; `kAllObjectsInvalid` zatwierdzone (2.1, 2.2, 3.1, 6, 10). Nie zamrożony |
+| 0.4 | 2026-12-15 | F1-08: wyniki próby F1-07 (3.1, 3.2), w tym zmierzone 684 B danych listy 32 obiektów (700 B z nagłówkiem); reguła dla odbiorców: `level` spoza 0–3 jak `kUnavailable` [PROPOZYCJA – poza DEC] (3.2); pełna lista propozycji w sekcji 10 (dodane punkty 7–9); w tabeli publikacji dopisana lista odrzucona w degradacji, zgodnie z REQ-21. Nie zamrożony |

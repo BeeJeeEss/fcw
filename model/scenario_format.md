@@ -2,15 +2,15 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.3** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.4** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Wersja formatu | 1 |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-08 |
 | Korzystają | `radar_provider` (odczyt), Data engineer (tworzenie), Tester (oczekiwane wyniki) |
 | Powiązane | `docs/requirements.md` (REQ-10, REQ-12, REQ-13, REQ-19, REQ-27), `docs/architecture.md` |
 
-Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–5 i 7. Zasady, według których Consumer przyjmuje albo odrzuca listę, nie należą do formatu. Ludzie zatwierdzili je w D-022 (REQ-10, REQ-12): lista z samymi niepoprawnymi obiektami jest odrzucona, a obiekt dalej niż 200 m jest poza zasięgiem i nie jest błędem.
+Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–7. Zasady, według których Consumer przyjmuje albo odrzuca listę, nie należą do formatu. Ludzie zatwierdzili je w D-022 (REQ-10, REQ-12): lista z samymi niepoprawnymi obiektami jest odrzucona, a obiekt dalej niż 200 m jest poza zasięgiem i nie jest błędem.
 
 ## 1. Skrót
 
@@ -217,5 +217,6 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-04), format w wersji 1. Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-04a: liczenie wierszy i odnośnik do kodów błędów; wskazane miejsca zależne od otwartej reguły REQ-12. Format bez zmian, nadal wersja 1. Nie zamrożony |
 | 0.3 | 2026-12-15 | F1-04b, decyzja D-022: obiekt dalej niż 200 m jest poza zasięgiem, nie błędem; nowa ramka 250 ms w przykładzie (sekcje 1 i 6); w 7.3 propozycja rezygnacji z górnej granicy 200 m. Format bez zmian, nadal wersja 1. Nie zamrożony |
+| 0.4 | 2026-12-15 | F1-08: znacznik [PROPOZYCJA – poza DEC] obejmuje też sekcję 6 (plik oczekiwanych wyników), tak jak lista w `docs/architecture.md`, sekcja 10. Format bez zmian, nadal wersja 1. Nie zamrożony |
 
 Zmiana reguł składni lub znaczenia kolumn po zamrożeniu = nowy numer `fcw_scenario_version`, za zgodą ludzi.

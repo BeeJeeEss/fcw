@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F1-06: typy danych kontraktu. DRAFT v0.1, szkic do przegladu, nie zamrozony.
+  FCW F1-06, F1-08: typy danych kontraktu. DRAFT v0.2, szkic do przegladu, nie zamrozony.
   Opis pol, jednostki i zakresy: docs/architecture.md, sekcja 3.
   Opis zapisu i tego, co generuje ara-gen: model/README.md.
   Typy podstawowe /AUTOSAR/StdTypes/...: CAPI, isoft/arxmls/models/common/AUTOSAR_MOD_StandardTypes.arxml.
@@ -104,7 +104,7 @@
                 <CPP-IMPLEMENTATION-DATA-TYPE-ELEMENT>
                   <SHORT-NAME>distance_m</SHORT-NAME>
                   <DESC>
-                    <L-2 L="EN">Distance to the object. Unit: m. Valid range: 0 to 200.</L-2>
+                    <L-2 L="EN">Distance to the object. Unit: m. Valid: finite, 0 or more. Objects farther than 200 m are out of range: ignored, but not invalid.</L-2>
                   </DESC>
                   <TYPE-REFERENCE>
                     <TYPE-REFERENCE-REF DEST="STD-CPP-IMPLEMENTATION-DATA-TYPE">/AUTOSAR/StdTypes/double</TYPE-REFERENCE-REF>

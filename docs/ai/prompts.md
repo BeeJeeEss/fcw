@@ -883,3 +883,23 @@ Kryteria akceptacji: oba ARXML są poprawnym XML, a w `git diff` plików .arxml 
 Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Statusu „zamrożone” nie wpisuj. Do ludzi nie piszesz.
 REQ: wszystkie, szczególnie 10, 12, 24.
 ```
+
+Wynik F1-08 (M-029): przyjęte. Lista do zatwierdzenia przez ludzi: Q-008.
+
+## M-030 · 2026-12-15 · Orkiestrator → Integrator CAPI · F1-09 StartFindService i powtórka próby
+
+```text
+Zadanie F1-09: wyszukiwanie usługi przez StartFindService i powtórka próby na opisach v0.2. Repo: /home/borys/OpenBot/Shared/fcw.
+
+Dlaczego: REQ-23 i docs/architecture.md 4.1 wymagają `StartFindService`, a w SKILL.md, sekcja k, tabela „Co będzie potrzebne w manifestach…” jest „FindService w pętli”. Obie nasze pary próbne (F0 i F1) używają FindService, więc StartFindService z prawdziwie znalezioną usługą nikt jeszcze na Machine1 nie sprawdził.
+
+1. W odbiorcy z apps/f1_contract_probe zamień FindService w pętli na StartFindService z handlerem i StopFindService przy zamykaniu. Wywołania sprawdź w nagłówkach CAPI (com/com/src/com/include/ara/com/internal/proxy/proxy.h). Handler nie może blokować main, a SIGTERM ma kończyć proces także wtedy, gdy usługi jeszcze nie ma.
+2. Uruchom trzy przypadki: (a) nadawca startuje pierwszy, (b) odbiorca startuje pierwszy, a nadawca co najmniej 3 s później, (c) nadawcy nie ma wcale, odbiorca dostaje SIGTERM. Dla (a) i (b) podaj, po jakim czasie od OfferService handler zgłosił usługę, w jakim wątku działa i ile razy został wywołany. Dla (c) podaj kod wyjścia i czas zamknięcia. Jeśli wymuszenie kolejności przez EM jest niemożliwe bez EXECUTION-DEPENDENCY, opóźnij OfferService argumentem programu i napisz to wprost.
+3. Powtórz całą próbę `scripts/f1_contract_run.sh` na bieżących plikach w model/. Od F1-07 zmienił się w nich tylko opis pola distance_m i komentarz.
+4. Popraw SKILL.md, sekcja k: StartFindService zamiast FindService w pętli, z krótkim wzorcem kodu i wynikami z punktu 2. Jeśli StartFindService nie działa poprawnie, nie obchodź tego po cichu. Opisz objaw i przyczynę, zmianę REQ-23 zaproponuj mnie.
+
+Kryteria akceptacji: build z -Werror bez ostrzeżeń; `scripts/f1_contract_run.sh` kończy się kodem 0 i WYNIK PASS; (a) i (b) odbierają listy, (c) kończy się kodem 0 w czasie do 1000 ms; `ci` na hoście kończy się kodem 0; logi w ~/OpenBot/Shared/fcw_logs/f1/.
+Dozwolone pliki: apps/f1_contract_probe/, scripts/, .claude/skills/capi-integration/. Plików w model/ nie zmieniasz. Kontenera nie odtwarzasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: wynik każdego punktu, ścieżki logów, zmienione pliki, czego nie sprawdzono.
+REQ: 15, 23, 26.
+```

@@ -2,13 +2,13 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
-| Zlecenie | F1-06 |
+| Zlecenie | F1-06, F1-08 |
 | Źródło nazw, typów i jednostek | `docs/architecture.md`, sekcja 3 |
 
-Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020). **[NIEPEWNE]** = niesprawdzone w źródłach CAPI ani w działaniu.
+Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020), tak samo reguła o obiektach poza zasięgiem (D-022). **[PROPOZYCJA – poza DEC]** = ludzie jeszcze tego nie potwierdzili.
 
 ## 1. Pliki
 
@@ -18,7 +18,7 @@ Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020). **[NIEPEWNE]** = niesp
 | `fcw_service_interfaces.arxml` | interfejsy `/Fcw/Interfaces/ObjectList` i `/Fcw/Interfaces/DriverWarning`, wersja 1.0 |
 | `scenario_format.md` | format pliku scenariusza |
 
-Tych plików nie przepuszczono jeszcze przez `ara-gen`. Próbę robi Integrator.
+`ara-gen` przyjmuje oba pliki ARXML bez ostrzeżeń, a wygenerowane nagłówki kompilują się w C++14 z `-Wall -Wextra -Wpedantic -Werror` (F1-07, szczegóły w sekcji 4). Po tej próbie w `fcw_types.arxml` zmienił się tylko opis pola `distance_m` i komentarz z wersją.
 
 ## 2. Jak zapisane są typy i co generuje `ara-gen`
 
@@ -35,44 +35,68 @@ Tych plików nie przepuszczono jeszcze przez `ara-gen`. Próbę robi Integrator.
 
 **Limitu nie pilnuje ani ARXML, ani `ara-gen`.** Dla `VECTOR` parser czyta tylko typ elementu (`G/parser/cpp_impltypes.py:295-306`). Schemat ma element `ARRAY-SIZE`, ale parser używa go tylko dla tablic i napisów o stałej długości. Wpisanie go tutaj sugerowałoby ochronę, której nie ma. Dlatego limit jest w opisie typu, a dłuższą listę odrzuca `fcw_core` (REQ-12).
 
-Tablica o stałej długości 32 odpada: pusta lista (REQ-09) wymagałaby dodatkowego licznika, a testu z 33 obiektami nie dałoby się wysłać.
+Tablica o stałej długości 32 odpada: pusta lista (REQ-09) wymagałaby dodatkowego licznika, a testu z 33 obiektami nie dałoby się wysłać. W F1-07 lista 33 obiektów przeszła bez błędu, więc limitu naprawdę pilnuje tylko aplikacja.
 
 ### 2.2 Enum na łączu
 
-Enum jest wysyłany jako jeden bajt, tak jak `uint8_t` (`N/nsomeip_serialize_base.h:266`, `N/nsomeip_serialize.h:214`). Przy odbiorze **nie ma sprawdzenia zakresu** (`N/nsomeip_serialize_stream.h:1303-1315`). Odbiorca DriverWarning może więc teoretycznie dostać wartość spoza 0–3. Propozycja: traktować ją jak `kUnavailable`.
+Enum jest wysyłany jako jeden bajt, tak jak `uint8_t` (`N/nsomeip_serialize_base.h:266`, `N/nsomeip_serialize.h:214`). Przy odbiorze **nie ma sprawdzenia zakresu** (`N/nsomeip_serialize_stream.h:1303-1315`). Odbiorca DriverWarning może więc teoretycznie dostać wartość spoza 0–3. Powinien ją traktować jak `kUnavailable` [PROPOZYCJA – poza DEC] (`docs/architecture.md`, sekcja 3.2; uwaga dla odbiorców w REQ-24).
 
 ### 2.3 Nazwy w kodzie
 
-Według wzoru z F0-06 (`fcw/f0/f0probeservice_skeleton.h`):
+Potwierdzone w F1-07 (`.claude/skills/capi-integration/SKILL.md`, sekcja k):
 
 | Interfejs | Nagłówki | Klasy | Składowa |
 |---|---|---|---|
 | `ObjectList` | `fcw/service/objectlist_skeleton.h`, `objectlist_proxy.h` | `fcw::service::skeleton::ObjectListSkeleton`, `fcw::service::proxy::ObjectListProxy` | `object_list` |
 | `DriverWarning` | `fcw/service/driverwarning_skeleton.h`, `driverwarning_proxy.h` | `fcw::service::skeleton::DriverWarningSkeleton`, `fcw::service::proxy::DriverWarningProxy` | `driver_warning` |
 
-Dokładne nazwy są [NIEPEWNE] do czasu próby `ara-gen`.
+Program dostaje tylko nagłówki tej strony, której używa: skeleton albo proxy.
 
-## 3. Czego potrzebujemy od Integratora (`config/`)
+**Pola wygenerowanych struktur nie mają wartości początkowych.** Bez nawiasów klamrowych zawierają przypadkowe dane, dlatego w kodzie piszemy:
 
-1. **Próba `ara-gen`** na obu plikach i kompilacja wygenerowanych nagłówków w C++14.
-2. **Wdrożenie SOME/IP** obu interfejsów, wersja 1.0:
-   - `/Fcw/Interfaces/ObjectList`: ID usługi, ID eventu `object_list`, grupa eventów, UDP;
-   - `/Fcw/Interfaces/DriverWarning`: ID usługi, ID metody GET i ID eventu NOTIFIER dla `driver_warning`, osobna grupa eventów. Bez SET.
-3. **Domyślna serializacja:** pole długości listy 4 B, struktury bez pola długości i bez TLV. Na tym opiera się wyliczenie 700 B dla 32 obiektów (`docs/architecture.md`, sekcja 3.1).
-4. **Instancje i porty:** `radar_provider` oferuje ObjectList, `fcw_consumer` jej szuka i oferuje DriverWarning. Testowy odbiorca potrzebuje portów do obu usług.
-5. **Ścieżki InstanceSpecifier** wszystkich portów; aplikacje ich potrzebują.
-6. **Manifesty procesów:** start w dowolnej kolejności (REQ-23), argumenty `radar_provider` (plik scenariusza; opóźnienie startu, domyślnie 3000 ms, D-021), `EXIT-TIMEOUT-VALUE` większe niż 1000 ms (DEC-15).
-7. **Dostęp do `model/`:** `config.sh` bierze ARXML tylko z `<-a>/model` i wdraża jedną aplikację naraz (`.claude/skills/capi-integration/SKILL.md`). Trzeba ustalić, jak oba procesy i te pliki trafią do jednego wdrożenia, bez drugiej kopii kontraktu w repo.
-8. Deklaracje uprawnień IAM, tak jak w F0.
+```cpp
+ObjectListType list{};
+```
 
-## 4. Do sprawdzenia w próbie
+To samo dotyczy `RadarObjectType` i `DriverWarningType`.
 
-| Nr | Co | Stan |
+## 3. Wdrożenie: co jest gotowe, a co zostaje na F2
+
+Szczegóły: `config/README.md` i `.claude/skills/capi-integration/SKILL.md`, sekcja k.
+
+**Gotowe (F1-07):**
+
+| Co | Gdzie |
+|---|---|
+| wdrożenie SOME/IP obu interfejsów, wersja 1.0: ID usług, eventu, notyfikacji i metody GET, osobne grupy eventów, UDP, bez SET | `config/someip/fcw_someip_deployments.arxml` |
+| instancje usług i porty UDP | `config/machine1/fcw_someip_instances.arxml` |
+| uprawnienia IAM (Machine1 ich nie egzekwuje) | `config/machine1/fcw_iam_grants.arxml` |
+| domyślna serializacja: pole długości listy 4 B, struktury bez pola długości i bez TLV; 32 obiekty to 700 B z nagłówkiem SOME/IP | `config/README.md` |
+| złożenie `model/`, `config/` i modelu aplikacji w jedno wdrożenie, bez drugiej kopii kontraktu w repo | `scripts/fcw_deploy.sh` |
+
+**Zostaje na F2:**
+
+1. Jedno wdrożenie z `radar_provider` i `fcw_consumer` naraz. Propozycja Integratora: projekt zbiorczy; tego układu nikt jeszcze nie sprawdził.
+2. Model aplikacji: exe, procesy, function group, software cluster, mapowania portów, kanały logów.
+3. Ścieżki InstanceSpecifier. Propozycje Integratora:
+   - `radar_provider/provider/object_list_PPort`
+   - `fcw_consumer/consumer/object_list_RPort`
+   - `fcw_consumer/consumer/driver_warning_PPort`
+   - testowy odbiorca ma własne porty.
+4. Manifesty procesów: brak zależności startu między procesami (REQ-23), argumenty `radar_provider` (bezwzględna ścieżka scenariusza; opóźnienie startu, domyślnie 3000 ms, D-021), `EXIT-TIMEOUT-VALUE` większe niż 1.0 s (DEC-15; propozycja Integratora: 2.0 s).
+
+## 4. Wynik próby F1-07
+
+Próba na Machine1, para `apps/f1_contract_probe/`. Źródło: `.claude/skills/capi-integration/SKILL.md`, sekcja k.
+
+| Nr | Co | Wynik |
 |---|---|---|
-| 1 | nazwy plików i klas z sekcji 2.3 | [NIEPEWNE] |
-| 2 | `double` jako pole struktury | [NIEPEWNE]: w kodzie generatora wygląda poprawnie, ale F0-06 sprawdziło `double` tylko jako cały event |
-| 3 | lista struktur z `double` przesłana przez SOME/IP: 0, 1, 32 i 33 obiekty | [NIEPEWNE]: nikt jej jeszcze nie uruchomił |
-| 4 | enum jako pole struktury w fieldzie, także `Get()` | [NIEPEWNE]: F0-06 użyło `uint32_t` |
+| 1 | nazwy plików i klas z sekcji 2.3 | potwierdzone |
+| 2 | `double` jako pole struktury | potwierdzone: bit w bit, także NaN i ±∞ |
+| 3 | lista struktur z `double` przesłana przez `ara::com`: 0, 1, 32 i 33 obiekty | potwierdzone: 64 z 64 list w każdym przebiegu, wszystkie pola bez zmian |
+| 4 | enum jako pole struktury w fieldzie, także `Get()` | potwierdzone: 4 poziomy i `source_timestamp_ns` zgodne w notyfikacji i w `Get()` |
+
+**Nie sprawdzono:** przesyłania przez sieć (na jednej maszynie dane idą przez gniazdo uniksowe, nie przez UDP), egzekwowania IAM, wymuszonej kolejności startu, wartości `level` spoza 0–3, pracy pod obciążeniem.
 
 ## 5. Sprawdzenie plików
 
@@ -89,3 +113,4 @@ python3 -c "import sys,xml.etree.ElementTree as E;[print(f,'OK',E.parse(f).getro
 | Wersja | Data | Zmiana |
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-06). Nie zamrożony |
+| 0.2 | 2026-12-15 | F1-08: wyniki próby F1-07 (sekcje 1, 2, 4), podział na gotowe i zostające na F2 (3), zapis `{}` przy strukturach (2.3), opis `distance_m` w `fcw_types.arxml` v0.2 zgodny z D-022. Nie zamrożony |

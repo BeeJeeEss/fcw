@@ -13,8 +13,9 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] D-022 wprowadzone do wymagań, architektury i formatu scenariuszy (F1-04b, przyjęte)
 - [x] Szkic ARXML interfejsów (F1-06, przyjęty)
 - [x] Próba kontraktu: ara-gen, kompilacja i przesłanie przez ara::com (F1-07, PASS)
-- [ ] Ostatnie poprawki i przegląd spójności przed zamrożeniem (F1-08, zlecone)
-- [ ] Zgoda ludzi na zamrożenie
+- [x] Ostatnie poprawki i przegląd spójności przed zamrożeniem (F1-08, przyjęte)
+- [ ] `StartFindService` na Machine1 i powtórka próby kontraktu (F1-09, zlecone)
+- [ ] Zgoda ludzi na zamrożenie (Q-008, zapytane 2026-12-15)
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
 
@@ -73,10 +74,12 @@ Developerzy i Tester: bez zadań w F0.
 - F1-05, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, treść wymagań bez zmian): DRAFT v0.1.6.
 - F1-06, Architekt (zrobione, przyjęte jako szkic; Orkiestrator sprawdził poprawność XML, 13 z 13 odwołań oraz pola i typy względem docs/architecture.md; zgodności ze schematem AUTOSAR nie powtarzał): model/*.arxml, model/README.md.
 - F1-07, Integrator CAPI (zrobione, przyjęte): kontrakt v0.1 generuje się i przesyła na Machine1, 64 z 64 list i 6 z 6 ostrzeżeń bez zmian. Orkiestrator porównał zapisy nadawcy i odbiorcy niezależnie od skryptu oceniającego i sprawdził na zepsutych kopiach, że skrypt wykrywa błędy (8 z 8). Nie sprawdzono: sieci między maszynami, IAM, wymuszonej kolejności startu, pracy pod obciążeniem.
-- F1-08, Architekt (zlecone, M-029): opis `distance_m`, README kontraktu po F1-07, reguła dla poziomu spoza 0–3, przegląd spójności, lista do zatwierdzenia przez ludzi.
+- F1-08, Architekt (zrobione, przyjęte; w ARXML zmienił się tylko opis i komentarz, 27 REQ, 17 DEC, `ci` → exit 0): wymagania v0.3, architektura v0.4, format scenariuszy v0.4, `fcw_types.arxml` v0.2, README kontraktu v0.2.
+- F1-09, Integrator CAPI (zlecone, M-030): `StartFindService` (REQ-23) z nadawcą przed i po odbiorcy oraz bez nadawcy; powtórka próby na bieżącym `model/`. Dotąd obie pary próbne używały `FindService` w pętli.
+- Po zgodzie na zamrożenie, Architekt: REQ-13 „niezgodny z `model/scenario_format.md`” zamiast „nie da się sparsować składniowo” (format odrzuca też zły krok czasu, inny cykl i złą liczbę wierszy); znaczniki propozycji na zatwierdzone; status „zamrożone”.
+- F3, Tester: przy samych złych listach w degradacji Consumer może publikować do 2 razy na 50 ms (REQ-21). Nie dodawać górnego limitu liczby publikacji.
 - F2, przed startem: Orkiestrator ustala projekt zbiorczy, który wdraża radar_provider i fcw_consumer razem (propozycja Integratora; układ nie był sprawdzony), i jego właściciela. Ścieżka scenariusza w manifeście musi być bezwzględna.
 - F3, Tester: start w różnej kolejności (REQ-23). W F1-07 procesy startowały razem.
-- Do ustalenia przed zamrożeniem: odbiorca DriverWarning, który dostanie poziom spoza 0–3, traktuje go jak `kUnavailable` (propozycja Architekta, model/README.md 2.2).
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
 - F1-04a, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, sens wymagań bez zmian): architektura v0.2, wymagania v0.1.7, format scenariuszy v0.2. Błąd pliku scenariusza niesie numer wiersza aż do logu.
 - F1-04b, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC): wymagania v0.2, architektura v0.3, format scenariuszy v0.3.
@@ -98,7 +101,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Przed końcem F1 ludzie zatwierdzą zamrożenie wymagań i kontraktów, razem z regułami formatu scenariuszy, interpolacją Open ACC, rezygnacją z granicy 200 m przy wyborze odcinków Open ACC i kryteriami testów poza DEC (1e-9, 10 ms, 99 %, 60 s).
+- Q-008: zgoda na zamrożenie wymagań, ARXML i formatu scenariuszy, razem z propozycjami spoza DEC (`docs/architecture.md`, sekcja 10, punkty 3–5 i 7–9) i poprawką słów w REQ-13.
 
 
 Rozstrzygnięte: Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
