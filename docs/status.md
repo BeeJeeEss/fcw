@@ -2,7 +2,7 @@
 
 Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
 
-## Faza bieżąca: F0 – platforma (bramka PASS, audyt: zamknąć z uwagami; trwają poprawki F0-11…F0-13)
+## Faza bieżąca: F0 – platforma (bramka PASS, audyt: zamknąć z uwagami; została poprawka F0-14)
 
 Bramka F0:
 
@@ -28,7 +28,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-12 | Integrator CAPI | Poprawki skilla i komentarzy f0_smoke (AUD-01, AUD-06) | zrobione, przyjęte; `ci` → exit 0 (sprawdzone przez Orkiestratora). Komentarze w provider/src/main.cc przebuduje build F1-01; sekcja j skilla powstanie w F1-01 |
 | F0-12a | Integrator CAPI | Pozostałe nieaktualne [NIEPEWNE] w f0_smoke/cmake i scripts/ | zrobione, przyjęte: 4 z 4 miejsc wyjaśnione, zmienione tylko komentarze (w commicie F1-01) |
 | F0-14 | Integrator CAPI | SCHEDULING-POLICY RR → SCHED_OTHER w manifestach f0_smoke (emd odrzucał RR i ustawiał Other) | w toku (M-021) |
-| F0-13 | Build & Quality | Aktualizacja reports/static-analysis.md (AUD-07) | w toku (M-018) |
+| F0-13 | Build & Quality | Aktualizacja reports/static-analysis.md (AUD-07) | zrobione, przyjęte; `ci` → exit 0 (9 plików w format-check i cpplint). clang-tidy i `-fanalyzer` nie sprawdzają dziś żadnego pliku C++ (opisane w raporcie) |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
@@ -39,7 +39,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
-Przekazania na F2: proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
+Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg propozycji w `reports/static-analysis.md`, sekcja 5 (dziś pominęłaby je po cichu); reguła D-017 w zleceniach Developerów; proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
 
 Developerzy i Tester: bez zadań w F0.
 
@@ -54,6 +54,7 @@ Developerzy i Tester: bez zadań w F0.
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
 - F1-02, Architekt (w toku, M-020): wynik F1-01 w wymaganiach i rekomendacja DEC-12, DRAFT v0.1.5.
+- F1-03, Build & Quality (w toku, M-022): `analyze` zawsze z -O0 i komunikat „POMINIĘTE” przy 0 jednostek. Próba Orkiestratora: przy -O2 `-fanalyzer` przeoczył 1 z 6 podłożonych błędów, przy -O0 żadnego.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.
 
 - Architekt: w propozycji formatu scenariuszy ustalić zapis NaN. Porównanie bitowe w teście REQ-13 jest możliwe tylko, gdy format pozwala zapisać bity; inaczej test sprawdza, że odebrana wartość jest NaN.

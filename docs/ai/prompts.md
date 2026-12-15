@@ -670,3 +670,26 @@ W SKILL.md, sekcja j, dopisz regułę: w manifestach FCW używamy SCHED_OTHER.
 Kryteria: grep `>RR<` w apps/f0_smoke nic nie zwraca (pomiń .build i .run); po f0_config.sh i f0_run.sh (rc=0) w logu nie ma „Invalid SchedulingPolicy” dla naszych procesów; log w ~/OpenBot/Shared/fcw_logs/f1/.
 Dozwolone katalogi i ograniczenia bez zmian. Zgłoś F0-12a i F0-14 razem.
 ```
+
+Wynik F0-13 (M-018): przyjęty; wniosek o -O2 zawężony po próbie Orkiestratora → M-022.
+
+## M-022 · 2026-12-15 · Orkiestrator → Build & Quality · F1-03 analyze z -O0
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F0-13 przyjęte i commitowane. Decyzje do Twoich punktów:
+- (1) -O0 w analyze: tak, zlecenie niżej.
+- (2) ara/core/initialization.h tylko w main.cc: tak, zapisuję jako D-017 i dam w zleceniach F2 dla Developerów.
+- (3) SamplePtr przez wartość w f0_smoke: nie poprawiamy, to kod testowy F0. Wrócimy do tego w F2, gdy bramka obejmie aplikacje z CAPI.
+
+Zadanie F1-03: analyze ma wykrywać błędy niezależnie od presetu, przed pierwszym kodem fcw_core.
+Moja próba (GCC 13.3.0, -fanalyzer, 6 małych plików z podłożonym błędem, -O0/-Og/-O1/-O2) zawęża Twój wniosek (c): przy -O2 5 z 6 plików nadal dało zgłoszenie. Nie dał go tylko `void* p = std::malloc(4); std::free(p); std::free(p);` bez użycia p; wykryło go tylko -O0. W pliku z użyciem po free przy -O2 zniknęło też drugie zgłoszenie (possible-null-dereference). Prawdopodobna przyczyna: optymalizator usuwa taki kod przed analizą (hipoteza).
+Do zrobienia:
+1. cmake/fcw_quality.py, analyze: usuń z linii polecenia flagi -O* i dodaj -O0. Sprawdź, czy -D_FORTIFY_SOURCE lub inne flagi nie dają przez to ostrzeżeń psujących -Werror.
+2. Gdy clang-tidy albo analyze mają 0 jednostek, komunikat ma brzmieć „POMINIĘTE: 0 jednostek”, a nie „OK”. Kod wyjścia zostaje 0, dopóki nie ma kodu w libs/ i apps/ objętego głównym CMake.
+3. reports/static-analysis.md: popraw wniosek o -O2 na „przeocza część błędów” z powyższym przykładem (powtórz próbę u siebie) i opisz zmianę.
+Kryteria akceptacji: `cmake --workflow --preset ci` → exit 0; próba kontrolna poza repo: mały fcw_core z podłożonym podwójnym free jak wyżej, preset ci, analyze kończy się kodem różnym od 0, a po usunięciu błędu kodem 0.
+Dozwolone pliki: cmake/, reports/static-analysis.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz; gdy człowiek zapyta Cię sam, odpowiedz krótko i daj mi znać, jak teraz.
+REQ: brak (jakość).
+```
