@@ -755,3 +755,33 @@ Kryteria akceptacji: 27 REQ i 17 DEC; dokładnie 7 DEC oznaczonych jako zatwierd
 Dozwolone pliki: docs/requirements.md oraz pliki z F1-04. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz. Zgłoś razem z F1-04.
 REQ: 02, 14, 20, 24, 27 i inne powiązane z tymi DEC.
 ```
+
+## P-010 · 2026-12-15 · Ludzie → Orkiestrator · Zgoda na pozostałe decyzje
+
+> Zatwierdzam te zmiany
+
+Odpowiedź na tabelę Orkiestratora z DEC-04…10 i DEC-14…16 → D-020.
+
+## M-025 · 2026-12-15 · Orkiestrator → Architekt · F1-06 szkic ARXML, rozszerzenie F1-04 i F1-05
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Ludzie zatwierdzili dziś pozostałe dziesięć decyzji zgodnie z rekomendacjami (D-020): DEC-04 (b) 0,5 s; DEC-05 (b) 0,1 m/s; DEC-06 (a); DEC-07 200 m i 50 m/s; DEC-08 (a) quality_pct 0–100, próg 50; DEC-09 32 obiekty i timestamp_ns = czas wysłania ze SteadyClock; DEC-10 50 ms; DEC-14 (a) własny typ wynik albo błąd; DEC-15 1000 ms; DEC-16 1 s. Razem z D-019 zatwierdzone są wszystkie 17 DEC. To nie jest zgoda na zamrożenie kontraktów.
+
+1. Zmiana w F1-05: oznacz w docs/requirements.md (nadal DRAFT v0.1.6) wszystkie 17 DEC jako zatwierdzone, siedem z D-019 i dziesięć z D-020. Zastępuje to kryterium „dokładnie 7”.
+2. Zmiana w F1-04: w szkicach nie ma już wariantów dla DEC. Znikają też pytania, które te decyzje rozstrzygają, np. typ błędu w fcw_core.
+3. Nowe zadanie F1-06, po F1-04: szkic kontraktu w ARXML.
+   Wyjście: pliki .arxml w model/ z typami danych i dwoma interfejsami usług:
+   - ObjectList: event, do 32 obiektów;
+   - DriverWarning: field z notifierem i getterem, bez settera, pola level i source_timestamp_ns.
+   Nazwy, typy i jednostki takie same jak w docs/architecture.md. Wzór składni: apps/f0_smoke/model/library_common/f0_probe_service_interfaces.arxml i ARXML w CAPI.
+   Sprawdź w CAPI i podaj pliki: jak zapisać listę o zmiennej długości do 32 elementów, strukturę i enum, oraz co ara-gen z nich generuje. Czego nie potwierdzisz w źródłach, oznacz [NIEPEWNE].
+   Wdrożenie SOME/IP (ID usług, porty, instancje) i manifesty procesów robi później Integrator w config/. Nie dodawaj ich; zapisz tylko, czego od niego potrzebujesz.
+   Nie uruchamiasz kontenera. Próbę ara-gen zlecę Integratorowi po Twoim szkicu.
+
+Kryteria akceptacji: 27 REQ i 17 DEC, 17 zatwierdzonych, żadnego [PROPOZYCJA – decyzja ludzi] przy DEC; każdy plik .arxml jest poprawnym XML (podaj komendę i wynik); pola ARXML zgodne 1:1 z tabelą w docs/architecture.md; `git diff --check` bez uwag; w żadnym pliku nie ma słowa „zamrożone” jako stanu obecnego.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+Zgłoś F1-04 i F1-05 razem, gdy będą gotowe; F1-06 osobno.
+REQ: wszystkie; dla ARXML głównie 12, 13, 20, 21, 22, 23, 24.
+```
