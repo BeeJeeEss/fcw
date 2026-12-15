@@ -6,9 +6,9 @@ Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
 
 Bramka F0:
 
-- [ ] CAPI zbudowane (build, pack, instalacja SDK) – **ludzie, ręcznie, w toku**
-- [ ] Klient `helloworld-cm` startuje na Machine1 (serwer jest tylko na Machine2, D-008) – **ludzie, ręcznie, w toku**
-- [ ] Dwie nasze puste aplikacje (Provider, Consumer) wymieniają jeden event przez `ara::com` na Machine1 – Integrator CAPI, po zakończeniu buildu CAPI
+- [x] CAPI zbudowane (sygnał ludzi 2026-12-15, P-007) (build, pack, instalacja SDK) – ludzie, zrobione
+- [ ] Klient `helloworld-cm` startuje na Machine1 (serwer jest tylko na Machine2, D-008) – Integrator CAPI, F0-07 w toku
+- [ ] Dwie nasze puste aplikacje (Provider, Consumer) wymieniają jeden event przez `ara::com` na Machine1 – Integrator CAPI, F0-07 w toku
 
 Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 
@@ -24,6 +24,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-04a | Build & Quality | Regex kodu generowanego na `/gen/`, uzgodnienie trybu z CAPI z Integratorem | zrobione; `ci` → exit 0 (sprawdzone przez Orkiestratora); clang 19 (D-013) |
 | F0-04b | Build & Quality | Linia copyright w CMakeLists.txt, cmake/* (D-012, reguła obejmuje *.cmake) | zrobione; grep i `ci` → exit 0 (sprawdzone przez Orkiestratora) |
+| F0-07 | Integrator CAPI | Uruchomienie bramki F0: recreate kontenera + SDK (D-007), (A) klient helloworld-cm na Machine1, (B) para f0_smoke przez ara::com; logi w ~/OpenBot/Shared/fcw_logs/f0/ | wysłane 2026-12-15, czeka na raport |
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
@@ -46,7 +47,7 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 ## Blokady
 
-- Do sygnału od ludzi nikt nie buduje ani nie uruchamia niczego w `~/merit/capi`.
+- Brak. Sygnał „CAPI gotowe” od ludzi 2026-12-15 (P-007); blokada na `~/merit/capi` zdjęta, w kontenerze pracuje tylko Integrator (F0-07).
 
 ## Otwarte pytania do ludzi
 

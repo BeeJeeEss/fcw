@@ -392,3 +392,41 @@ Zgłoś mi wynik obu komend.
 ```
 
 Wynik: F0-04b zrobione, sprawdzone przez Orkiestratora (grep, `cmake --workflow --preset ci` → 0).
+
+## P-007 · 2026-12-15 · Ludzie → Orkiestrator · Sygnał gotowości CAPI
+
+```text
+To CAPI gotowe
+```
+
+## M-011 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-07 uruchomienie bramki F0
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F0-07: uruchomienie bramki F0. Ludzie dali sygnał „CAPI gotowe” (2026-12-15). Blokada na ~/merit/capi jest zdjęta: wolno Ci budować i uruchamiać w kontenerze, źródeł CAPI nadal nie zmieniasz.
+
+Cel: dowód w logach, że (A) klient helloworld-cm startuje na Machine1 i (B) nasza para f0_provider → f0_consumer wymienia event przez ara::com (D-008).
+
+Wejście: scripts/*.sh, apps/f0_smoke/, .claude/skills/capi-integration/SKILL.md i f0_plan.md (Twoje), ~/merit/capi/README.rst kroki 3–5.
+
+Kolejność:
+1. scripts/capi_up.sh --recreate --install-sdk (D-007). Ludzie wiedzą, że $HOME kontenera przepadnie.
+2. (A) helloworld-cm na Machine1: build.sh -i samples/helloworld-cm, config.sh -m Machine1 -a samples/helloworld-cm, run.sh -R, run.sh -c HelloWorldGroup.Driving, sprawdzenie, że clientd żyje i loguje, run.sh -s. Serwer jest tylko na Machine2 (pomijamy), więc echa nie będzie. Kryterium: maszyna startuje, przełączenie FG się udaje, proces clientd działa i pisze log, zamknięcie jest czyste.
+3. (B) scripts/f0_build.sh, f0_config.sh, f0_run.sh. Kryterium: f0_run.sh zwraca 0 (consumer odebrał ≥5 różnych wartości counter w 15 s), w logu consumera widać kolejne wartości, oba procesy zgłosiły kRunning i kończą się czysto po SIGTERM. Jeśli trzeba było --no-werror, podaj, które ostrzeżenia i skąd (gen/ czy nasz kod).
+4. Po buildzie odpowiedz z flags.make na punkt (d) Build & Quality: dokładna ścieżka gen/ i czy jest -isystem.
+
+Logi: zapisz pełne logi kroków 2 i 3 do ~/OpenBot/Shared/fcw_logs/f0/ (poza repo). W raporcie wklej krótkie fragmenty jako dowód i podaj ścieżki plików.
+
+Wyjście:
+- wynik A i B: PASS albo FAIL z przyczyną,
+- komendy z kodami wyjścia,
+- które z 15 punktów [NIEPEWNE] się wyjaśniły (i jak), a które zostały,
+- poprawki w Twoich plikach (scripts/, apps/f0_smoke/, SKILL.md) wprowadzone w trakcie.
+
+Dozwolone katalogi do zapisu: scripts/, apps/f0_smoke/, .claude/skills/capi-integration/, ~/OpenBot/Shared/fcw_logs/f0/. Bez commitów: commituje Orkiestrator.
+
+REQ: brak (bramka platformowa F0). Test F0-06 (NaN/inf, field) zlecę osobno po PASS bramki.
+
+Jeśli coś pójdzie nie tak, nie próbuj więcej niż 3 razy tej samej poprawki. Zgłoś mi błąd z logiem.
+```
