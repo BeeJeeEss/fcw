@@ -17,7 +17,7 @@ Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez 
 - [x] `StartFindService` na Machine1 i powtórka próby kontraktu (F1-09, PASS: a/b/c po 3 przebiegi, 150 cykli zamknięcia, próba kontraktu 3/3; logi i `ci` sprawdzone przez Orkiestratora). Znaleziony błąd CAPI: `StopFindService` przy zamykaniu może się zakleszczyć → reguła: Stop zaraz po znalezieniu usługi
 - [x] Zgoda ludzi na zamrożenie (Q-008 → D-023, 2026-12-16; warunek: F1-09 PASS i F1-10)
 - [x] Poprawka słów w REQ-13 (F1-10, przyjęte; wymagania v0.3.1; REQ-27 dopasowane do tego samego kryterium, mieści się w punkcie 6 zgody D-023)
-- [ ] Zamrożenie: reguła `StopFindService` w architekturze 4.1, wersje 1.0 i znaczniki w plikach, commit (F1-11, zlecone)
+- [x] Zamrożenie: reguła `StopFindService` w architekturze 4.1, wersje 1.0 i znaczniki w 6 plikach (F1-11, przyjęte; tag `contract-v1.0`)
 
 ## F0 – platforma: zamknięta 2026-12-15 (bramka PASS, uwagi z audytu poprawione)
 

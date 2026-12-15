@@ -2,11 +2,13 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.4** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
+| Wersja | 1.0 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem (D-023) |
 | Właściciel | Architekt |
-| Data | 2026-12-15 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08 |
-| Wymagania | `docs/requirements.md` DRAFT v0.3 |
+| Data | 2026-12-16 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11 |
+| Wymagania | `docs/requirements.md` v1.0 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
@@ -283,6 +285,7 @@ sequenceDiagram
         P->>C: OfferService ObjectList
         P->>EM: kRunning
         C->>C: uchwyt usługi trafia do pętli głównej
+        C->>C: StopFindService (pętla główna, obieg później)
         C->>P: Create proxy, SetReceiveHandler, Subscribe
         P->>P: opóźnienie startu odtwarzania
         P->>C: pierwsza ramka
@@ -290,6 +293,7 @@ sequenceDiagram
 ```
 
 - Kolejność startu procesów jest dowolna (REQ-23).
+- **Szukanie usługi (F1-09, REQ-23 bez zmian).** Handler `StartFindService` tylko zapisuje uchwyt pod mutexem aplikacji (sekcja 5), nie robi nic więcej. `StopFindService` woła pętla główna zaraz po znalezieniu usługi (w F1-09: w następnym obiegu po pierwszym zgłoszeniu, gdy wątek CAPI skończył jego obsługę). Przy zamykaniu (4.5) woła je tylko wtedy, gdy usługi nie znaleziono. Powód: `StopFindService` przy zamykaniu może się zakleszczyć z wątkiem CAPI, gdy nadawca znika w tej samej chwili, a wtedy `emd` zabija proces po `ExitTimeout`. Źródło: `.claude/skills/capi-integration/SKILL.md`, sekcja k, „Szukanie usługi: StartFindService (F1-09)”.
 - Odwrotna kolejność `kRunning` i sprawdzenia pliku ukryłaby błąd scenariusza przed `emd`. Jak `emd` reaguje na wyjście procesu przed `kRunning`: [NIEPEWNE].
 - **Opóźnienie startu odtwarzania** `kStartDelayMs` = 3000 ms, zmieniane argumentem (D-021). Powód: Skeleton nie daje Providerowi informacji o subskrybentach (w `P/skeleton/` nie ma takiej funkcji), a próbki wysłane przed subskrypcją przepadają. W F0-06 (przebieg 2) subskrypcja przyszła ok. 1,3 s po pierwszym `Update`, w F1-01 przyjęto 8 s (`apps/f0_smoke/probe_provider/src/latency_provider.cc:27`). Bez opóźnienia test „N ramek → N list” (REQ-27) będzie czasem gubił początek.
 
@@ -369,7 +373,9 @@ sequenceDiagram
     S->>S: ustawia znacznik, nic więcej
     M->>M: widzi znacznik najpóźniej po 50 ms
     alt fcw_consumer
-        M->>A: StopFindService
+        opt usługi nie znaleziono (4.1)
+            M->>A: StopFindService
+        end
         M->>A: UnsetReceiveHandler, Unsubscribe
         M->>A: StopOfferService(DriverWarning)
     else radar_provider
@@ -525,3 +531,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | 0.2 | 2026-12-15 | F1-04a: `Expected<T, E>`, błędy pliku scenariusza i ich zamiana na `FcwErrorDomain` (2.2); ustalenia D-021 (2.3, 4.1, 10); `kAllObjectsInvalid` oznaczone [PROPOZYCJA – poza DEC]. Nie zamrożony |
 | 0.3 | 2026-12-15 | F1-04b, decyzja D-022: `ValidateObject` zwraca `ObjectRange`, obiekt poza zasięgiem nie jest błędem i jest liczony osobno; `kInvalidDistance` bez górnej granicy; `kAllObjectsInvalid` zatwierdzone (2.1, 2.2, 3.1, 6, 10). Nie zamrożony |
 | 0.4 | 2026-12-15 | F1-08: wyniki próby F1-07 (3.1, 3.2), w tym zmierzone 684 B danych listy 32 obiektów (700 B z nagłówkiem); reguła dla odbiorców: `level` spoza 0–3 jak `kUnavailable` [PROPOZYCJA – poza DEC] (3.2); pełna lista propozycji w sekcji 10 (dodane punkty 7–9); w tabeli publikacji dopisana lista odrzucona w degradacji, zgodnie z REQ-21. Nie zamrożony |
+| 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Reguła szukania usługi z F1-09 (4.1, diagramy 4.1 i 4.5): handler `StartFindService` tylko zapisuje uchwyt, `StopFindService` zaraz po znalezieniu, przy zamykaniu tylko bez znalezionej usługi. REQ-23 bez zmian. Poza tym treść bez zmian względem 0.4 |

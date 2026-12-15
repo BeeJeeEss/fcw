@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F1-06, F1-08: typy danych kontraktu. DRAFT v0.2, szkic do przegladu, nie zamrozony.
+  FCW F1-06, F1-08, F1-11: typy danych kontraktu. v1.0, ZAMROZONE 2026-12-16 (D-023).
+  Zmiany tylko przez Architekta za zgoda ludzi.
   Opis pol, jednostki i zakresy: docs/architecture.md, sekcja 3.
   Opis zapisu i tego, co generuje ara-gen: model/README.md.
   Typy podstawowe /AUTOSAR/StdTypes/...: CAPI, isoft/arxmls/models/common/AUTOSAR_MOD_StandardTypes.arxml.

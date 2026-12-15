@@ -2,10 +2,12 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.3.1** – nie zamrożone (zamrożenie: F1, osobnym zleceniem). Ludzie zatwierdzili wszystkie 17 decyzji DEC (D-019, D-020), regułę o obiektach poza zasięgiem i odrzucaniu listy (D-022) oraz zgodzili się na zamrożenie kontraktu z poprawką REQ-13 (D-023) |
+| Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
+| Wersja | 1.0 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem i odrzucaniu listy (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem, tak samo poprawka REQ-13 (D-023) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10, F1-11 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -441,3 +443,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.2 | 2026-12-15 | Decyzja ludzi D-022 (F1-04b): skończona odległość ponad 200 m to obiekt poza zasięgiem, a nie błąd; lista z takimi obiektami jest przyjęta, a lista z samymi niepoprawnymi odrzucona (REQ-10, REQ-12, w ślad za tym REQ-08, REQ-09, REQ-25, DEC-07, DEC-08, słownik). REQ-11: niska jakość nazwana wprost obiektem niepoprawnym, zgodnie z REQ-12. Dokument nie jest zamrożony |
 | 0.3 | 2026-12-15 | Przegląd przed pytaniem o zamrożenie (F1-08): REQ-24 – w uwadze dla odbiorców `level` spoza 0–3 traktowany jak `kUnavailable` [PROPOZYCJA – poza DEC]; nazwa `quality_pct` wszędzie jak w kontrakcie (REQ-11, REQ-22, DEC-08); tabela w 3.10 zgodna z weryfikacją przy każdym REQ; usunięte słowo „robocze” przy zatwierdzonych wartościach. Sens wymagań bez zmian, dokument nie jest zamrożony |
 | 0.3.1 | 2026-12-16 | Poprawka REQ-13 przed zamrożeniem (F1-10, zgoda ludzi D-023): w treści i weryfikacji (2) „plik niepoprawny składniowo” zastąpiony plikiem niezgodnym z `model/scenario_format.md` (format w wersji 1), z odnośnikiem do tabeli błędów pliku scenariusza w `docs/architecture.md`, 2.2; REQ-27 – to samo kryterium dla wpisu Error i `EXIT_FAILURE` zamiast „nie da się sparsować”. Wartości obiektów nadal przechodzą bez filtrowania. Dokument nie jest zamrożony |
+| 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Treść wymagań bez zmian względem 0.3.1 |

@@ -944,3 +944,4 @@ W odpowiedzi: zmienione miejsca i dowody z kryteriów.
 REQ: 23.
 ```
 
+Wynik F1-11 (M-032): przyjęte. Kontrakt v1.0 zamrożony, tag `contract-v1.0`.

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FCW F1-06: interfejsy uslug ObjectList i DriverWarning, wersja 1.0.
-  DRAFT v0.1, szkic do przegladu, nie zamrozony. Typy: model/fcw_types.arxml.
+  FCW F1-06, F1-11: interfejsy uslug ObjectList i DriverWarning, wersja 1.0.
+  v1.0, ZAMROZONE 2026-12-16 (D-023). Zmiany tylko przez Architekta za zgoda ludzi.
+  Typy: model/fcw_types.arxml.
   Bez wdrozenia SOME/IP i bez manifestow: to robi Integrator w config/ (lista: model/README.md).
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">

@@ -2,10 +2,12 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.2** – szkic do przeglądu przez ludzi, nie zamrożony |
+| Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
+| Wersja | 1.0 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem (D-023) |
 | Właściciel | Architekt |
-| Data | 2026-12-15 |
-| Zlecenie | F1-06, F1-08 |
+| Data | 2026-12-16 |
+| Zlecenie | F1-06, F1-08, F1-11 |
 | Źródło nazw, typów i jednostek | `docs/architecture.md`, sekcja 3 |
 
 Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020), tak samo reguła o obiektach poza zasięgiem (D-022). **[PROPOZYCJA – poza DEC]** = ludzie jeszcze tego nie potwierdzili.
@@ -114,3 +116,4 @@ python3 -c "import sys,xml.etree.ElementTree as E;[print(f,'OK',E.parse(f).getro
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-06). Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-08: wyniki próby F1-07 (sekcje 1, 2, 4), podział na gotowe i zostające na F2 (3), zapis `{}` przy strukturach (2.3), opis `distance_m` w `fcw_types.arxml` v0.2 zgodny z D-022. Nie zamrożony |
+| 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku i w komentarzach obu plików .arxml (oba v1.0, interfejsy nadal 1.0), wiersz „Zatwierdzenia”. Treść bez zmian względem 0.2 |
