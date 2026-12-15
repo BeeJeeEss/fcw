@@ -831,3 +831,34 @@ REQ: 04, 09, 12, 13, 20, 23, 24, 26.
 ```
 
 Wynik F1-04a (M-026): przyjęte, bez dalszych poprawek. Reguła listy i obiekty dalej niż 200 m czekają na ludzi (Q-007).
+
+## P-011 · 2026-12-15 · Ludzie → Orkiestrator · Obiekt dalej niż 200 m
+
+> A
+
+Odpowiedź na Q-007 (A: pomijamy obiekt poza zasięgiem, lista przyjęta; B: bez zmian) → D-022.
+
+## M-028 · 2026-12-15 · Orkiestrator → Architekt · F1-04b reguła 200 m
+
+```text
+Zadanie F1-04b: wprowadź decyzję ludzi o obiektach dalej niż 200 m (D-022, odpowiedź „A” na Q-007).
+
+Ustalona reguła:
+1. Obiekt ze skończoną distance_m > kMaxDistanceM, który poza tym jest poprawny (prędkość wg REQ-10, jakość wg REQ-11), jest poza zasięgiem. To nie jest błąd. Pomijamy go przy wyborze najgroźniejszego obiektu.
+2. Obiekt poza zasięgiem nie liczy się jako niepoprawny. Lista, w której są tylko takie obiekty, jest przyjęta: działa jak pusta lista (REQ-09), odświeża licznik timeoutu i przechodzi przez histerezę jak każda inna.
+3. Błędem zostają: NaN, ±∞ i distance_m < 0, zła prędkość, zła lub niska jakość. Obiekt dalej niż 200 m, który ma któryś z tych błędów, jest niepoprawny.
+4. Lista z co najmniej 1 obiektem, w której wszystkie są niepoprawne, jest odrzucona. Ta reguła jest teraz zatwierdzona, więc zdejmij z niej znacznik [PROPOZYCJA – poza DEC] i wpisz D-022.
+5. Lista mieszana (np. jeden obiekt poza zasięgiem i jeden z NaN) jest przyjęta, bo nie wszystkie obiekty są niepoprawne. To wynika z punktów 2 i 4; zapisz to wprost, żeby test miał jeden oczekiwany wynik.
+Limit kMaxObjects dalej liczy wszystkie obiekty na liście, także te poza zasięgiem. Wartość 200 m (DEC-07) się nie zmienia.
+
+Do zmiany:
+- docs/requirements.md: REQ-10 i REQ-12 (treść, weryfikacja, źródło), w razie potrzeby REQ-08, REQ-09 i REQ-25. W weryfikacji REQ-10: 200.0 = używany, 200.01 = poza zasięgiem, nie niepoprawny. W REQ-12: sam obiekt 200.01 m → lista przyjęta i poziom jak dla pustej listy; lista mieszana z punktu 5; same obiekty z NaN lub niską jakością → odrzucona.
+- docs/architecture.md: tabela błędów, opis ValidateObject i WarningDecision (jak wynik odróżnia „poza zasięgiem” od błędu i czy jest liczony osobno), opis zakresu distance_m w sekcji 3.1, sekcja 10 (punkt 6 do ustalonych), diagramy, których to dotyczy.
+- model/scenario_format.md: miejsca zależne od reguły (wstęp, sekcje 1, 3, 6 i 7.3). Zaproponuj w 7.3, czy odcinki Open ACC nadal ograniczamy do 0–200 m.
+- model/README.md tylko, jeśli coś stało się nieprawdziwe. Plików .arxml nie ruszaj: Integrator właśnie na nich pracuje (F1-07). Jeśli opis pola wymaga zmiany, wpisz ją w odpowiedzi.
+
+Kryteria akceptacji: 27 REQ, 17 DEC, `git diff --check` bez uwag; żadne miejsce nie mówi już, że sam obiekt dalej niż 200 m odrzuca listę ani że reguła czeka na decyzję (poza historią zmian); pozostałe wymagania bez zmiany sensu. Nic nie jest zamrożone.
+Dozwolone pliki: docs/requirements.md, docs/architecture.md, model/*.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: zmienione miejsca i rzeczy, które wymagają jeszcze decyzji.
+REQ: 08, 09, 10, 11, 12, 14, 25.
+```
