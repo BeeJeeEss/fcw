@@ -24,7 +24,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 | F0-03a | Data engineer | Linia copyright w tools/scenario_gen/ (D-012) | zrobione; grep i `--help` → exit 0 (sprawdzone przez Orkiestratora) |
 | F0-09 | Orkiestrator | docs/learning.md dla F0 | zrobione |
 | F0-10 | Audytor | Przegląd po F0 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 4 ważne, 6 drobnych. AUD-08, 09, 10 poprawione przez Orkiestratora; AUD-01 doprecyzowany (przebieg 2: oba Update po Subscribe doszły) |
-| F0-11 | Architekt | Poprawki docs/requirements.md (AUD-01…05), DRAFT v0.1.4 | w toku (M-016) |
+| F0-11 | Architekt | Poprawki docs/requirements.md (AUD-01…05), DRAFT v0.1.4 | zrobione, przyjęte (diff sprawdzony przez Orkiestratora; 27 REQ, 17 DEC, decyzje DEC nadal czekają na ludzi) |
 | F0-12 | Integrator CAPI | Poprawki skilla i komentarzy f0_smoke (AUD-01, AUD-06) | w toku (M-017) |
 | F0-13 | Build & Quality | Aktualizacja reports/static-analysis.md (AUD-07) | w toku (M-018) |
 | F0-04 | Build & Quality | .clang-format, .clang-tidy, CPPLINT.cfg, szkielet CMake dla fcw_core bez CAPI | zrobione; `cmake --workflow --preset ci` → exit 0 (sprawdzone przez Orkiestratora) |
@@ -51,6 +51,8 @@ Developerzy i Tester: bez zadań w F0.
 
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (w toku, M-017): pomiar opóźnienia SOME/IP przy 20 Hz, odbiór przez handler i przez odpytywanie co 20 ms; czy `Update()` bez zmiany wartości wysyła notyfikację (REQ-21). W F0-06 transport zajął 0–1 ms wg logów, resztę dało odpytywanie. Dopiero potem Architekt przedstawia `kMaxLatencyMs` (DEC-12, REQ-20).
+
+- Architekt: w propozycji formatu scenariuszy ustalić zapis NaN. Porównanie bitowe w teście REQ-13 jest możliwe tylko, gdy format pozwala zapisać bity; inaczej test sprawdza, że odebrana wartość jest NaN.
 
 ## Otwarte pytania między agentami
 

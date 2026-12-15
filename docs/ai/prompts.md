@@ -577,6 +577,8 @@ Dozwolone pliki: docs/requirements.md. Bez commitów, zatwierdzam ja. Do ludzi n
 REQ: 13, 20, 24, 26.
 ```
 
+Wynik F0-11: przyjęty, docs/requirements.md DRAFT v0.1.4 (27 REQ, 17 DEC bez zmian liczby).
+
 ## M-017 · 2026-12-15 · Orkiestrator → Integrator CAPI · F0-12 poprawki po audycie, F1-01 pomiar opóźnienia
 
 ```text
