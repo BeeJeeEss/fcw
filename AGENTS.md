@@ -27,7 +27,7 @@ Nowa faza zaczyna się dopiero po ukończeniu poprzedniej. Aktualny stan: `docs/
 
 | Co | Ścieżka |
 |---|---|
-| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` |
+| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` (remote: `git@github.com:BeeJeeEss/fcw.git`, prywatne) |
 | Źródła CAPI (tylko do czytania, nie zmieniamy) | `~/merit/capi` |
 | Skille projektu | `~/OpenBot/Shared/fcw/.claude/skills/<nazwa>/SKILL.md` (czytaj po pełnej ścieżce) |
 | Surowe dane (poza repo) | `~/OpenBot/Shared/fcw_data/` |

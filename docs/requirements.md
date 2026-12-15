@@ -2,7 +2,7 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **DRAFT v0.1.1** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
+| Status | **DRAFT v0.1.2** – do przeglądu przez ludzi, nie zamrożone (zamrożenie: F1) |
 | Właściciel | Architekt |
 | Data | 2026-12-15 |
 | Zlecenie | F0-02 |
@@ -153,7 +153,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Treść:** Provider musi publikować wartości obiektów dokładnie takie, jak w pliku scenariusza (także NaN, ±∞, wartości ujemne), a odrzucać tylko plik, którego nie da się sparsować składniowo.
 - **Uzasadnienie:** Walidacja należy do Consumera (REQ-10–REQ-12); tylko tak da się ją przetestować przez `ara::com`.
 - **Weryfikacja:** integration – scenariusz z NaN w `distance_m`; log Consumera pokazuje odrzucenie obiektu wg REQ-10.
-- **Źródło:** Analiza (testowalność); **[ZALEŻY OD WERYFIKACJI CAPI]** czy serializacja `ara::com` w CAPI przenosi NaN/±∞ bez zmian – pytanie do Integratora, odpowiedź po buildzie CAPI. Jeżeli nie przenosi, przypadki NaN/±∞ testujemy tylko jednostkowo (REQ-10), a REQ-13 zawęża się do wartości skończonych.
+- **Źródło:** Analiza (testowalność); **[ZALEŻY OD WERYFIKACJI CAPI]** czy serializacja `ara::com` w CAPI przenosi NaN/±∞ bez zmian. Według przeglądu kodu przez Integratora: tak, serializer SOME/IP kopiuje 8 bajtów `double` (zmienia tylko kolejność bajtów), bez sprawdzania wartości (`com/com/src/nsomeip/include/ara/com/internal/nsomeip/nsomeip_serialize_stream.h:1171-1188`, `:1303-1313`). Test Provider → Consumer z porównaniem bitów – po buildzie CAPI. Jeżeli nie przenosi, przypadki NaN/±∞ testujemy tylko jednostkowo (REQ-10), a REQ-13 zawęża się do wartości skończonych.
 
 ### 3.5 Timeout danych i stan degradacji
 
@@ -235,10 +235,10 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-24 – Usługa DriverWarning (`ara::com`)
 
-- **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`.
+- **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`. Jeżeli DEC-12 wybierze field: przed `OfferService()` Consumer musi ustawić wartość początkową `kUnavailable` przez `Update()` (bez niej `OfferService()` zwraca `kFieldValueIsNotValid`), a nowy subskrybent i wywołanie `Get` muszą zwracać bieżący poziom.
 - **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
 - **Weryfikacja:** integration – testowy subskrybent odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza.
-- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12.
+- **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór event/field [PROPOZYCJA – decyzja ludzi], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`); nie sprawdzone w działaniu.
 
 #### REQ-25 – Logowanie (`ara::log`)
 
@@ -253,10 +253,10 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-26 – Cykl życia procesu (`ara::exec`)
 
-- **Treść:** Każda aplikacja musi: wywołać `ara::core::Initialize()` i przy błędzie zakończyć się kodem `EXIT_FAILURE`; po udanej inicjalizacji i `OfferService()` (Provider, oraz DriverWarning w Consumerze) zgłosić `ExecutionState::kRunning` przez `ara::exec::ExecutionClient`; po SIGTERM przestać oferować usługi, wywołać `ara::core::Deinitialize()` i zakończyć się kodem `EXIT_SUCCESS` w ≤ `kShutdownTimeoutMs`. Obie aplikacje są uruchamiane przez Execution Manager (`emd`) na podstawie manifestów w `config/`.
+- **Treść:** Każda aplikacja musi: wywołać `ara::core::Initialize()` i przy błędzie zakończyć się kodem `EXIT_FAILURE`; po udanej inicjalizacji i `OfferService()` (Provider, oraz DriverWarning w Consumerze) zgłosić `ExecutionState::kRunning` przez `ara::exec::ExecutionClient`; po SIGTERM przestać oferować usługi, wywołać `ara::core::Deinitialize()` i zakończyć się kodem `EXIT_SUCCESS` w ≤ `kShutdownTimeoutMs`. Aplikacja nie zgłasza `kTerminating` (oznaczone w R20-11 jako *deprecated*) i musi obsłużyć SIGTERM własnym handlerem, bo zakończenie domyślną akcją sygnału `emd` traktuje jako nienormalne. Obie aplikacje są uruchamiane przez Execution Manager (`emd`) na podstawie manifestów w `config/`.
 - **Uzasadnienie:** Wymóg projektu; wzorzec z `samples/helloworld-cm`.
 - **Weryfikacja:** integration – start przez skrypt Integratora, w logu `kRunning`; wysłanie SIGTERM i pomiar czasu do zakończenia procesu oraz kodu wyjścia.
-- **Źródło:** CAPI `docs/software_architecture.rst` (ara::exec: `ExecutionClient`, `ReportExecutionState(kRunning/kTerminating)`); `exec/execution-manager/src/execution-client/include/ara/exec/execution_client.h:65-86` (`kRunning`, `kTerminating`); `samples/helloworld-cm/*/src/main.cpp` (obsługa SIGTERM). **[NIEPEWNE]** czy w CAPI aplikacja ma też zgłaszać `kTerminating` – do potwierdzenia przez Integratora; `kShutdownTimeoutMs` [PROPOZYCJA – decyzja ludzi], DEC-15.
+- **Źródło:** CAPI `docs/software_architecture.rst` (ara::exec: `ExecutionClient`, `ReportExecutionState(kRunning/kTerminating)`); `exec/execution-manager/src/execution-client/include/ara/exec/execution_client.h:65-86` (`kRunning`; `kTerminating` „deprecated in (R20-11)”); `samples/helloworld-cm/*/src/main.cpp` (obsługa SIGTERM). Ustalenia Integratora CAPI z przeglądu kodu (bez uruchomienia): `emd` ignoruje stany inne niż `kRunning` (`emd/src/execution_manager.cpp:1267-1271`); przy zatrzymaniu wysyła SIGTERM, a po `EXIT-TIMEOUT-VALUE` z manifestu procesu (np. 5.0 s w `isoft/arxmls/.../machine.arxml`) SIGKILL (`emd/src/process.cpp:648-673`). `kShutdownTimeoutMs` [PROPOZYCJA – decyzja ludzi], DEC-15, musi być mniejsze niż `EXIT-TIMEOUT-VALUE` w naszym manifeście.
 
 ### 3.9 Provider – odtwarzanie scenariusza
 
@@ -338,7 +338,7 @@ Uproszczenie: pomija narastanie siły hamowania (ok. 0.2 s wg A.4), więc rzeczy
 | DEC-09 | Limit obiektów i znaczenie `timestamp_ns` | `kMaxObjects`: 16 / **32** / 64; `timestamp_ns`: (a) czas wysłania z `SteadyClock` Providera; (b) czas ze scenariusza | **32, (a)** | Jedna maszyna = wspólny zegar monotoniczny, więc (a) daje pomiar opóźnienia (REQ-20); czas scenariusza zostaje w pliku i logach |
 | DEC-10 | Okres cyklu `kCyclePeriodMs` | 20 ms (50 Hz) / **50 ms (20 Hz)** / 100 ms (10 Hz) | **50 ms** | Kompromis: 20 ms mnoży dane i logi 2.5 raza; 100 ms to 2.2 m drogi przy 80 km/h między odczytami. Częstotliwość prawdziwego radaru: [BRAK DANYCH] |
 | DEC-11 | Timeout i wyjście z degradacji | `kDataTimeoutMs`: 100 (2 cykle) / **150 (3 cykle)** / 500 ms; wyjście po **1** / 3 poprawnych listach | **150 ms, 1 lista** | 3 cykle tolerują pojedyncze zgubienie bez fałszywej degradacji; 1 lista upraszcza logikę i testy |
-| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (`Update`) z `level` | **(a)** | Event jest sprawdzony w `helloworld-cm`; field istnieje w nagłówkach CAPI, ale nie mamy przykładu [NIEPEWNE]; `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / **20** / 50 ms |
+| DEC-12 | DriverWarning: rodzaj i zawartość | (a) event, pola `level` + `source_timestamp_ns`; (b) event, tylko `level`; (c) field (notifier + getter), pola `level` + `source_timestamp_ns` | **(c)**, zapasowo (a) – zmiana w v0.1.2 | Field pasuje do „bieżącego poziomu”: nowy subskrybent i `Get` dostają aktualną wartość, a wymagana wartość początkowa to naturalnie `kUnavailable` (REQ-15). `ara-gen` i binding obsługują field (Integrator, przegląd kodu; wzorzec UCM), ale nie sprawdziliśmy tego w działaniu – jeśli test F0/F1 nie przejdzie, wracamy do (a), sprawdzonego w `helloworld-cm`. `source_timestamp_ns` umożliwia pomiar REQ-20 bez parsowania logów. `kMaxLatencyMs`: 10 / **20** / 50 ms |
 | DEC-13 | Kryterium najgroźniejszego obiektu | (a) min TTC; (b) najbliższy obiekt (ISO 15623 3.19); (c) max wymagane opóźnienie `A_req` (ISO 15623 3.17) | **(a)** | Spójne z progami TTC; (b) pomija szybko zbliżający się dalszy obiekt; (c) wymaga przyspieszeń, których nie mamy |
 | DEC-14 | Typ błędu w `fcw_core` | (a) własny `Expected<T, FcwError>`-podobny typ; (b) kod błędu + parametr wyjściowy; (c) `std::optional` + osobny kod | **(a)** | Ten sam styl co `ara::core::Result`, prosta konwersja w Consumerze |
 | DEC-15 | `kShutdownTimeoutMs` | 500 / **1000** / 3000 ms | **1000 ms** | Pętla `helloworld-cm` śpi 1000 ms; nasza pętla cyklu 50 ms mieści się z zapasem |
@@ -401,3 +401,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 |---|---|---|
 | 0.1 | 2026-12-15 | Pierwszy szkic (F0-02) |
 | 0.1.1 | 2026-12-15 | REQ-13 oznaczone [ZALEŻY OD WERYFIKACJI CAPI]; REQ-17 uzupełnione o ustalenie o `-fno-exceptions` (tylko `fcw_core`) |
+| 0.1.2 | 2026-12-15 | Odpowiedzi Integratora CAPI: REQ-13 (NaN/±∞ przechodzą wg kodu, test po buildzie), REQ-26 (bez `kTerminating`, własny handler SIGTERM, limit `EXIT-TIMEOUT-VALUE`), REQ-24 i DEC-12 (rekomendacja zmieniona z eventu na field, event jako zapas) |

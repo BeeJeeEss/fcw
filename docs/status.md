@@ -30,9 +30,16 @@ Przekazania na F2: proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Develop
 
 Developerzy, Tester i Audytor: bez zadań w F0.
 
+## Zadania zaplanowane (po sygnale ludzi o końcu buildu CAPI)
+
+| ID | Agent | Zadanie |
+|---|---|---|
+| F0-06 | Integrator CAPI | Test w działaniu: (1) NaN i ±inf Provider → Consumer przez SOME/IP, porównanie bitowe (REQ-13); (2) field: Update przed OfferService, kolejne zmiany, późny subskrybent dostaje bieżącą wartość, działa Get (DEC-12) |
+| F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) |
+
 ## Otwarte pytania między agentami
 
-- Architekt → Integrator (kopia: Orkiestrator), 2026-12-15: (a) NaN/±inf w serializacji ara::com (REQ-13, po buildzie), (b) kTerminating przy SIGTERM (REQ-26), (c) field vs event dla DriverWarning (DEC-12).
+- Architekt → Integrator: odpowiedziane (b) i (c) z przeglądu kodu, wpisane do REQ v0.1.2; (a) i field w działaniu → F0-06.
 
 - Build & Quality → Integrator (kopia: Orkiestrator), 2026-12-15: tryb z CAPI – (a) `build.sh -i` czy bezpośredni cmake, (b) f0_smoke jako osobny projekt czy przez główny CMakeLists, (c) pip z narzędziami jakości w kontenerze, (d) potwierdzenie ścieżki `gen/` po pierwszym buildzie.
 
@@ -42,7 +49,7 @@ Developerzy, Tester i Audytor: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 dodaje pole `source_timestamp_ns` do DriverWarning (poza pierwotnym profilem kontraktu).
+- Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Jeśli test F0-06 nie przejdzie, DEC-12 wraca do eventu.
 
 
 Rozstrzygnięte: Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
