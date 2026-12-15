@@ -1,7 +1,7 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F0-13 (2026-12-15). Jedyny kod C++ w repo to para testowa
+Stan: F1-03 (2026-12-15). Jedyny kod C++ w repo to para testowa
 `apps/f0_smoke`; kodu produkcyjnego (`libs/fcw_core`, aplikacje FCW) jeszcze
 nie ma. clang-tidy i `-fanalyzer` nie sprawdzają dziś żadnego pliku
 (sekcja 4).
@@ -38,7 +38,7 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 | cpplint | `CPPLINT.cfg` | `set noparent`, `linelength=80`, `extensions=h,cc`, `headers=h`, bez własnych filtrów |
 | clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/`; `ExcludeHeaderFilterRegex: '.*/gen/.*'` (wymaga clang-tidy >= 19) |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
-| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer` + flagi z `compile_commands.json`, jednostki z `libs/`, `apps/` |
+| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/` |
 | Sanitizery | `cmake/FcwSanitizers.cmake` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` |
 
 Zakres: `libs/`, `apps/`, `tests/`. Poza zakresem: kod generowany przez
@@ -63,6 +63,7 @@ Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
 | cpplint | `build/include_alpha` (domyślny filtr cpplint) | Google Style nie wymaga kolejności alfabetycznej; grupy include porządkuje clang-format. | – |
 | cpplint | `readability/fn_size` (domyślny filtr cpplint) | Heurystyka; Google Style zaleca krótkie funkcje, ale nie wymusza limitu. | F3 |
 | cpplint | `runtime/references` (domyślny filtr cpplint) | Reguła usunięta z Google Style (2020). | – |
+| GCC `-fanalyzer` | `analyzer-use-of-uninitialized-value`: **nie wyłączona**, tylko nie blokuje (`-Wno-error=` w `analyze`) | GCC 13 zgłasza ją fałszywie w poprawnym kodzie, który zwraca `std::string` lub `std::unique_ptr` albo używa `std::ostringstream`, na `-O0`, `-Og` i `-O2`. Zgłoszenia zostają w logu. Zmienne lokalne blokują nadal `-Wuninitialized` i clang-tidy (`clang-diagnostic-sometimes-uninitialized`, sprawdzone). Niezainicjowana pamięć na stercie już nie blokuje. | F3 lub po zmianie GCC |
 
 Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
@@ -76,7 +77,7 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F0-13 (2026-12-15 22:42 CET, commit `b21a9d1`)
+### Aktualny: F1-03 (2026-12-15 22:47 CET, commit `c2d8f15` + zmiana `analyze`)
 
 `cmake --workflow --preset ci` (PATH z `~/OpenBot/Shared/fcw_tools/venv/bin`):
 **exit 0**.
@@ -87,27 +88,69 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 | ctest | 0 testów | `No tests were found!!!` |
 | format-check | 9 plików (6 `.cc`, 3 `.h`) | OK |
 | cpplint | 9 plików (te same) | OK |
-| clang-tidy | **0 jednostek** | OK, bo nie ma czego sprawdzać |
-| `-fanalyzer` (`analyze`) | **0 jednostek** | OK, bo nie ma czego sprawdzać |
+| clang-tidy | **0 jednostek** | `POMINIĘTE: 0 jednostek` |
+| `-fanalyzer` (`analyze`) | **0 jednostek** | `POMINIĘTE: 0 jednostek` |
 
-Wszystkie 9 plików leży w `apps/f0_smoke`. Ta sama komenda o 22:16 na
-commicie `66473e5` (stan z audytu, AUD-07) też dała exit 0, przy 4 plikach
-`main.cc` w format-check i cpplint; pozostałe 5 plików doszło później.
+Wszystkie 9 plików leży w `apps/f0_smoke`. Wcześniejsze przebiegi (F0-13),
+też exit 0: 22:42 na `b21a9d1` z 9 plikami, 22:16 na `66473e5` (stan z
+audytu, AUD-07) z 4 plikami `main.cc`.
+
+Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
+„POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
 ### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają
 
 - **Całego kodu C++ w repo, czyli `apps/f0_smoke`.** Obie bramki biorą pliki z
   `build/<preset>/compile_commands.json`. `f0_smoke` to osobny projekt
-  budowany w kontenerze CAPI, więc go tam nie ma. „OK” tych bramek znaczy
-  „brak plików”, a nie „brak błędów”.
+  budowany w kontenerze CAPI, więc go tam nie ma.
 - **Przyszłych `apps/radar_provider` i `apps/fcw_consumer`.** Główny CMake
   dodaje je tylko przy `FCW_WITH_CAPI=ON`, a ten tryb nie jest jeszcze
-  zaimplementowany. Bez zmian z sekcji 5 `ci` pominie je tak samo po cichu.
+  zaimplementowany. Bez zmian z sekcji 5 `ci` pominie je z kodem 0.
 - **`tests/` w `-fanalyzer`** (celowo, sekcja 3). clang-tidy obejmie `tests/`,
   gdy powstanie tam cel CMake.
 - `libs/fcw_core` wejdzie do obu bramek samo, gdy dostanie `CMakeLists.txt`.
-  Uwaga: `ci` buduje z `-O2`, a przy `-O2` `-fanalyzer` przeoczył podłożony
-  błąd (próba niżej).
+
+### Próba: poziom optymalizacji a `-fanalyzer` (F1-03)
+
+Przy `-O2` `-fanalyzer` **przeocza część błędów**, nie wszystkie. GCC 13.3.0,
+5 małych plików bez CAPI, każdy z podłożonym błędem, flagi `-std=c++14
+-fanalyzer`:
+
+| Podłożony błąd | `-O0` | `-Og` | `-O1` | `-O2` |
+|---|---|---|---|---|
+| podwójne `free`, wskaźnik nieużywany | ✓ | — | — | — |
+| podwójne `free`, wskaźnik używany | ✓ | ✓ | — | — |
+| użycie wyniku `malloc` bez sprawdzenia | ✓ | ✓ | — | — |
+| użycie po `free` | ✓ | ✓ | ✓ | ✓ |
+| wyciek pamięci | ✓ | ✓ | ✓ | ✓ |
+
+✓ = wykryte, — = przeoczone. Pierwszy wiersz to
+`void* p = std::malloc(4); std::free(p); std::free(p);`. Niezależna próba
+Orkiestratora (6 innych plików): przy `-O2` zgłoszenie dało 5 z 6, nie dał go
+ten sam przykład. Prawdopodobna przyczyna (hipoteza): optymalizator usuwa
+taki kod przed analizą.
+
+Zmiana w `analyze`: zawsze `-O0`, bez flag sanitizerów. Samo `-O0` nie
+wystarczało, bo w presecie `sanitizers` błąd „wynik `malloc` bez sprawdzenia”
+nadal przechodził.
+
+Próba kontrolna w kopii repo (`/tmp`), mały `fcw_core` ze `std::vector`,
+`std::string` i `std::unique_ptr`; kod wyjścia celu `analyze`:
+
+| Kod | debug | release | sanitizers | ci |
+|---|---|---|---|---|
+| podwójne `free` (wiersz 1 wyżej) | 1 | 1 | 1 | 1 |
+| wynik `malloc` bez sprawdzenia | 1 | 1 | 1 | 1 |
+| bez błędu | 0 | 0 | 0 | 0 |
+
+- Cały `cmake --workflow --preset ci`: z podwójnym `free` exit 1, bez błędu
+  exit 0. Podwójne `free` zatrzymuje już krok build (`-Wuse-after-free` z
+  `-Wall`), więc `analyze` sprawdzono też osobno. „Wynik `malloc` bez
+  sprawdzenia” łapie w `ci` dopiero `analyze`.
+- `-D_FORTIFY_SOURCE=2` i `=3` razem z `-O0` nie dają na tym hoście
+  ostrzeżeń, `analyze` kończy się kodem 0. Presety FCW tych flag nie ustawiają.
+- Przed zmianą `analyze` w `ci` kończył się kodem 1 także dla kodu bez błędu,
+  przez fałszywe `use-of-uninitialized-value` (sekcja 3).
 
 ### Próba: analiza na hoście z nagłówkami CAPI (F0-13)
 
@@ -122,7 +165,8 @@ Pliki: 4 `main.cc` z `66473e5`. Nagłówki jako `-isystem`:
 | ten sam clang-tidy, podłożone `using namespace std;` | wykryte (`google-build-using-namespace`) |
 | `-fanalyzer` (GCC 13), 4 pliki | exit 0, 0 zgłoszeń, ale **wynik niewiarygodny**, patrz niżej |
 
-Podłożone podwójne `free`, zgłoszenie `-Wanalyzer-double-free`:
+Podłożone podwójne `free` (wskaźnik używany), zgłoszenie
+`-Wanalyzer-double-free`:
 
 | Plik | `-O0` | `-O2` |
 |---|---|---|
@@ -188,12 +232,12 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
   3. clang-tidy na tej bazie z `-fdelayed-template-parsing`. Flaga nie
      wyłącza żadnej reguły, ale nieużyte szablony nie są wtedy w pełni
      sprawdzane, więc tylko dla aplikacji z CAPI, nie dla `fcw_core`.
-  4. `-fanalyzer` z wymuszonym `-O0`, także dla `fcw_core` w `ci`.
+  4. `-fanalyzer` z wymuszonym `-O0`: zrobione w F1-03 dla całego `analyze`.
   5. `ara/core/initialization.h` tylko w `main.cc`, a logika aplikacji w
      osobnych `.cc` bez tego nagłówka. Dla samego `main.cc` raport podaje
-     „`-fanalyzer` nieskuteczny”, nie „OK”. Wymaga zgody właścicieli aplikacji.
+     „`-fanalyzer` nieskuteczny”, nie „OK”. Przyjęte jako D-017.
   6. Bramka z CAPI kończy się błędem, gdy bazy brakuje, jest starsza niż
-     źródła albo ma 0 jednostek. Dziś 0 jednostek daje „OK”.
+     źródła albo ma 0 jednostek. Dziś 0 jednostek daje „POMINIĘTE” i kod 0.
   7. Próba kontrolna z podłożonym błędem dla obu narzędzi przed uznaniem
      bramki za działającą.
 

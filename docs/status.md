@@ -6,7 +6,8 @@ Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-15.
 
 Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez ludzi i zamrożone.
 
-- [ ] Decyzje ludzi DEC-01…17 (Q-004)
+- [x] Decyzje ludzi DEC-01, 02, 03, 11, 12, 13, 17 (D-019)
+- [ ] Decyzje ludzi DEC-04…10 i DEC-14…16 (Q-004)
 - [ ] Architektura i format scenariuszy (F1-04, w toku)
 - [ ] ARXML interfejsów (po decyzjach ludzi)
 - [ ] Zgoda ludzi na zamrożenie
@@ -48,7 +49,7 @@ Bramkę sprawdza Orkiestrator komendą i logami, nie deklaracją.
 
 Pierwszy commit: `6b354b4` (szkielet, dokumenty, REQ DRAFT, skill capi-integration, konfiguracja jakości).
 
-Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg propozycji w `reports/static-analysis.md`, sekcja 5 (dziś pominęłaby je po cichu); reguła D-017 w zleceniach Developerów; proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
+Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg propozycji w `reports/static-analysis.md`, sekcja 5 (dziś pominęłaby je po cichu); reguły D-017 i D-018 w zleceniach Developerów; każdy cel musi mieć `fcw_target_defaults`, bez niego `analyze` tylko ostrzega; proponowany `libs/fcw_core/CMakeLists.txt` od B&Q dla Developera Consumer – treść w `docs/ai/prompts.md` (M-007).
 
 Developerzy i Tester: bez zadań w F0.
 
@@ -64,7 +65,8 @@ Developerzy i Tester: bez zadań w F0.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
 - F1-02, Architekt (zrobione, przyjęte; diff i liczby sprawdzone przez Orkiestratora z CSV): DRAFT v0.1.5. DEC-12 gotowa do decyzji ludzi: field, 20 ms, odbiór przez handler. Suma zmierzonych maksimów przesłania i wysłania ostrzeżenia to ok. 18,5 ms, bez obliczeń, które nie są jeszcze zmierzone.
 - Tester, F3: w REQ-20 liczy się tylko pierwsza publikacja dla danej listy; wartość początkowa fieldu i powtórzenia niosą stary znacznik czasu.
-- F1-03, Build & Quality (w toku, M-022): `analyze` zawsze z -O0 i komunikat „POMINIĘTE” przy 0 jednostek. Próba Orkiestratora: przy -O2 `-fanalyzer` przeoczył 1 z 6 podłożonych błędów, przy -O0 żadnego.
+- F1-03, Build & Quality (zrobione, przyjęte; podłożone błędy powtórzone przez Orkiestratora w kopii repo): `analyze` zawsze z -O0, „POMINIĘTE” przy 0 jednostek, `ci` → exit 0. Zasady: D-018.
+- F1-05, Architekt (w toku, M-024): siedem zatwierdzonych DEC w wymaganiach, DRAFT v0.1.6.
 - F1-04, Architekt (zlecone, M-023, po F1-02): szkic docs/architecture.md i model/scenario_format.md.
 - Priorytet 12 przy SCHED_OTHER to nice 8 (`ps`), więc pod obciążeniem FCW dostanie mniej czasu procesora niż procesy z nice 0. Uwzględnić, jeśli REQ-20 będzie mierzone pod obciążeniem.
 - F3: powtórzyć pomiar opóźnienia na prawdziwej ObjectList, razem z obliczeniami i wysłaniem DriverWarning.
@@ -83,8 +85,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Q-004, kolejność wg audytu: najpierw DEC-01, 02, 03, 13 (oraz 11 i 17), a także DEC-12 (rekomendacja po pomiarze w v0.1.5), reszta to strojenie liczb.
-- Q-004: Decyzje DEC-01…DEC-17 w `docs/requirements.md` (progi TTC, histereza, timeout, cykl itd.) – potrzebne przed zamrożeniem w F1. Uwaga: progi TTC (DEC-03) to wyprowadzenie z modelu kierowcy Euro NCAP, nie wartość podana wprost w normie. DEC-12 (zmiana rekomendacji w v0.1.2): DriverWarning jako **field** (notifier + getter) z polami `level` i `source_timestamp_ns`, wartość początkowa `kUnavailable`; event jako wariant zapasowy. Powód: nowy subskrybent od razu dostaje bieżący poziom. Pole `source_timestamp_ns` wykracza poza pierwotny profil kontraktu. Test F0-06 przeszedł (field działa w CAPI), więc rekomendacja (c) jest technicznie potwierdzona; decyzja nadal należy do ludzi.
+- Q-004: zostały DEC-04…10 i DEC-14…16 w `docs/requirements.md`, potrzebne przed zamrożeniem. Od DEC-08 i DEC-09 zależą pola ObjectList w ARXML. Pozostałe siedem: D-019.
 
 
 Rozstrzygnięte: Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

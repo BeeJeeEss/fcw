@@ -10,7 +10,11 @@ Zasady:
   ponownej konfiguracji),
 - kod generowany (ara-gen) pomijamy wzorcem --exclude, a katalogi ukryte
   i drzewa buildu CMake (z CMakeCache.txt) pomijamy zawsze,
-- brak plików do sprawdzenia = sukces z komunikatem,
+- brak plików do sprawdzenia = sukces z komunikatem; gdy clang-tidy albo
+  analyze mają 0 jednostek, komunikat to POMINIĘTE, nie OK (nic nie
+  sprawdzono),
+- analyze zawsze kompiluje z -O0 i bez sanitizerów, niezależnie od presetu:
+  inaczej -fanalyzer przeocza część błędów (reports/static-analysis.md),
 - brak narzędzia = błąd z instrukcją (nie ciche przejście).
 """
 
@@ -31,10 +35,25 @@ INSTALL_HINT = (
     "i skonfiguruj build ponownie."
 )
 MIN_GCC_ANALYZER = 10
+# Flagi presetu, których analyze nie przekazuje do -fanalyzer: wynik ma nie
+# zależeć od presetu. Przy -O1/-O2 i z -fsanitize=undefined analizator
+# przeocza część błędów (próby w reports/static-analysis.md), więc zamiast
+# nich dajemy zawsze -O0.
+ANALYZER_DROPPED_FLAGS = ("-O", "-fsanitize", "-fno-sanitize")
+# Reguły -fanalyzer, które zostają widoczne jako ostrzeżenia, ale nie psują
+# celu analyze. Uzasadnienie w reports/static-analysis.md, sekcja 3.
+#  - use-of-uninitialized-value: GCC 13 zgłasza ją fałszywie w poprawnym
+#    kodzie zwracającym std::string lub std::unique_ptr, na każdym -O*.
+ANALYZER_NON_BLOCKING = ("analyzer-use-of-uninitialized-value",)
 
 
 def log(msg):
     print(f"[fcw-quality] {msg}", flush=True)
+
+
+def log_skipped(name, dirs):
+    log(f"{name}: POMINIĘTE: 0 jednostek (w compile_commands.json nie ma "
+        "plików z " + ", ".join(dirs) + ")")
 
 
 def rel(path, root):
@@ -151,7 +170,7 @@ def cmd_clang_tidy(args):
     require_tool(args.tool, "clang-tidy")
     units = compdb_units(args, args.dirs)
     if not units:
-        log("clang-tidy: brak jednostek kompilacji w compile_commands.json – OK")
+        log_skipped("clang-tidy", args.dirs)
         return 0
     cmds = [[args.tool, "-p", args.build_dir, "--quiet",
              # compile_commands.json jest z GCC: flagi ostrzeżeń nieznane
@@ -188,8 +207,7 @@ def gcc_major(compiler):
 def cmd_analyze(args):
     units = compdb_units(args, args.analyze_dirs)
     if not units:
-        log("analyze: brak jednostek kompilacji w "
-            + ", ".join(args.analyze_dirs) + " – OK")
+        log_skipped("analyze", args.analyze_dirs)
         return 0
     cmds = []
     for path, entry in units:
@@ -211,8 +229,11 @@ def cmd_analyze(args):
                 continue
             if a.startswith("-o") and len(a) > 2:
                 continue
+            if a.startswith(ANALYZER_DROPPED_FLAGS):
+                continue
             out.append(a)
-        out += ["-fanalyzer", "-o", os.devnull]
+        out += ["-O0", "-fanalyzer", "-o", os.devnull]
+        out += [f"-Wno-error={w}" for w in ANALYZER_NON_BLOCKING]
         cmds.append(["sh", "-c", f"cd {shlex.quote(entry['directory'])} && "
                      + " ".join(shlex.quote(a) for a in out)])
     failed = run_parallel(cmds)

@@ -729,3 +729,29 @@ REQ: wszystkie.
 ```
 
 Wynik F1-02 (M-020): przyjęty, DRAFT v0.1.5; liczby w budżecie opóźnienia sprawdzone przez Orkiestratora z surowych CSV.
+
+Wynik F1-03 (M-022): przyjęty razem z dwiema zmianami ponad zlecenie → D-018.
+
+## P-009 · 2026-12-15 · Ludzie → Orkiestrator · Zgoda na decyzje
+
+> Zgoda na wszystkie decyzje
+
+Odpowiedź na tabelę Orkiestratora z DEC-01, 02, 03, 11, 12, 13 i 17 → D-019.
+
+## M-024 · 2026-12-15 · Orkiestrator → Architekt · F1-05 zatwierdzone decyzje
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F1-02 przyjęte i commitowane (DRAFT v0.1.5). Ludzie zgodzili się dziś na rekomendacje w siedmiu decyzjach (D-019): DEC-01 (a), DEC-02 (a), DEC-03 (a) 4,0/3,0 s, DEC-11 150 ms i 1 lista, DEC-12 (c) field + 20 ms + (h) SetReceiveHandler, DEC-13 (a), DEC-17 (a).
+Nie ma jeszcze zgody na DEC-04…10 i DEC-14…16. Pytam o nie ludzi teraz. To nie jest też zgoda na zamrożenie.
+
+Zadanie F1-05, zrób je w przerwie F1-04 albo zaraz po nim:
+1. docs/requirements.md, DRAFT v0.1.6: oznacz te siedem decyzji jako zatwierdzone przez ludzi 2026-12-15 (D-019) w tabeli DEC, w tabeli stałych 1.2 i w źródłach REQ. Pozostałe zostają [PROPOZYCJA – decyzja ludzi]. Treści wymagań nie zmieniaj. Jeśli zatwierdzona decyzja wymusza zmianę treści REQ, opisz ją w odpowiedzi.
+2. W szkicach F1-04 traktuj te siedem jako ustalone, bez wariantów zapasowych. Warianty zostają tylko przy pozostałych DEC.
+ARXML nadal nie twórz: pola ObjectList zależą od DEC-08 i DEC-09.
+
+Kryteria akceptacji: 27 REQ i 17 DEC; dokładnie 7 DEC oznaczonych jako zatwierdzone; wpis 0.1.6 w historii; `git diff --check` bez uwag.
+Dozwolone pliki: docs/requirements.md oraz pliki z F1-04. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz. Zgłoś razem z F1-04.
+REQ: 02, 14, 20, 24, 27 i inne powiązane z tymi DEC.
+```
