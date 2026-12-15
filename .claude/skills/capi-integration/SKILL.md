@@ -290,6 +290,10 @@ Wymaga wcześniej `f0_build.sh` i `f0_config.sh`. Skrypt sam startuje i zatrzymu
 
 **Dane nie idą przez UDP:** na jednej maszynie próbki przechodzą przez gniazdo uniksowe demona `nsomeipd`. W 10 s wysłano 400 komunikatów, a licznik `OutDatagrams` wzrósł o 25 przy `InDatagrams` 0 (`transport_check.txt`). Pomiar nie mówi nic o opóźnieniu w sieci Ethernet.
 
-**Pułapka `SCHEDULING-POLICY`:** wartość `RR` w naszych manifestach jest odrzucana (`Invalid SchedulingPolicy of { RR }, set to default value {Other}`), więc procesy działają w zwykłej klasie (`ps`: TS). Parser przyjmuje m.in. `SCHED_RR` i `SCHED_OTHER` (`exec/execution-manager/src/config/src/execution_manifest.cpp:471-482`). Działanie procesu z `SCHED_RR` i potrzebne do tego uprawnienia [NIEPEWNE], nieuruchamiane.
+**Reguła `SCHEDULING-POLICY`:** w manifestach FCW używamy `SCHED_OTHER` z `SCHEDULING-PRIORITY` 12, tak jak 40 STARTUP-CONFIG w `isoft/` i `samples/` CAPI.
+- Nie kopiuj `RR` z helloworld-cm (`client_deployment.arxml`, `server_deployment.arxml`). EMD odrzuca tę wartość (`Invalid SchedulingPolicy of { RR }, set to default value {Other}`) i ustawia zwykłą klasę. Pomiar F1-01 szedł jeszcze z `RR`, czyli w tej samej klasie co teraz.
+- Parser zna m.in. `SCHED_RR` (`exec/execution-manager/src/config/src/execution_manifest.cpp:471-482`), ale żadne REQ go nie wymaga i go nie testujemy.
+- Priorytet przy `SCHED_OTHER` działa jako nice: nice = 20 − priorytet, czyli 12 daje nice 8 (`process.cpp:850-855`, `nai_unix.c:306-395`; `ps` w F0-14: TS, NI 8). To samo mają `nsomeipd`, `tsyncd` i `phmd`. Wyższa liczba to wyższy priorytet. Pod obciążeniem procesy z nice 0 dostaną więcej czasu procesora niż FCW.
+- Po zmianie (F0-14) log EMD nie zawiera `Invalid SchedulingPolicy`: `~/OpenBot/Shared/fcw_logs/f1/F0-14_f0_run_ara_loader.log`.
 
 **Ograniczenia:** jedna maszyna; WSL2 (bez gwarancji czasu rzeczywistego, stąd możliwe pojedyncze skoki do 9,5 ms, przyczyny nie badano); bez obciążenia; ładunek 12 B (field) i 8 B (event), dużo mniejszy niż lista do 32 obiektów; SDK z buildu Debug; logi CAPI na poziomie DEBUG w czasie pomiaru. Po powstaniu prawdziwej ObjectList pomiar trzeba powtórzyć na jej ładunku.

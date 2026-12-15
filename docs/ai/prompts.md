@@ -693,3 +693,37 @@ Kryteria akceptacji: `cmake --workflow --preset ci` → exit 0; próba kontrolna
 Dozwolone pliki: cmake/, reports/static-analysis.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz; gdy człowiek zapyta Cię sam, odpowiedz krótko i daj mi znać, jak teraz.
 REQ: brak (jakość).
 ```
+
+Wynik F0-14 (M-021): przyjęty; logi i `ci` sprawdzone przez Orkiestratora. F0 zamknięte.
+
+## M-023 · 2026-12-15 · Orkiestrator → Architekt · F1-04 szkic architektury i formatu scenariuszy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F0 jest zamknięte, zaczyna się F1. Najpierw skończ F1-02 (M-020), potem to zlecenie.
+
+Zadanie F1-04: szkic architektury i formatu scenariuszy, do przeglądu przez ludzi.
+Ludzie nie podjęli jeszcze żadnej decyzji DEC. Pracuj na rekomendacjach, każde zależne miejsce oznacz numerem DEC i zapisz, co się zmieni przy innym wyborze. Niczego nie oznaczaj jako zatwierdzone ani zamrożone. ARXML w model/ jeszcze nie twórz: zlecę go po decyzjach ludzi.
+
+Wejście: docs/requirements.md; .claude/skills/capi-integration/SKILL.md; tools/scenario_gen/open_acc_report.md, sekcja „Propozycja dla kontraktu Architekta”; docs/decisions.md (D-017).
+
+1. docs/architecture.md (DRAFT):
+   - komponenty: radar_provider, fcw_consumer, fcw_core i granica między nimi; fcw_core bez ara::, C++14, bez wyjątków. Jak fcw_core zwraca błędy, skoro ara::core::Result jest typem ara::? AGENTS.md mówi jedno i drugie, więc zaproponuj rozwiązanie;
+   - interfejsy ObjectList i DriverWarning: pola, typy, jednostki, zakresy, event albo field (opisowo, bez ARXML);
+   - diagramy sekwencji (Mermaid): start, normalny cykl, brak danych i timeout (REQ-14), koniec scenariusza, zatrzymanie przez SIGTERM;
+   - wątki: odbiór przez handler działa w wątku CAPI, więc opisz współdzielenie danych z pętlą główną i timeoutem;
+   - kolejność subskrypcji z F0-06 (najpierw fieldy, potem eventy, po Subscribe dodatkowo Get());
+   - D-017: co trafia do main.cc, a co do osobnych plików .cc;
+   - macierz REQ → komponent → rodzaj testu dla wszystkich 27 REQ.
+2. model/scenario_format.md (DRAFT): format pliku scenariusza:
+   - kolumny, jednostki, czas, wiele obiektów w jednej chwili, pusta lista obiektów, wersja formatu, zachowanie przy błędnym wierszu i na końcu pliku;
+   - zapis NaN i nieskończoności (REQ-13). Napisz wprost, czy format zachowuje bity NaN; od tego zależy, czy test porównuje bity, czy tylko sprawdza, że wartość jest NaN;
+   - odwzorowanie Open ACC: distance_m, rel_speed_mps, TTC przy równej prędkości i przy oddalaniu. Open ACC ma próbki co 0,1 s, a kCyclePeriodMs to 50 ms, więc zaproponuj, jak to pogodzić;
+   - krótki poprawny przykład, oznaczony jako przykład.
+
+Kryteria akceptacji: 27 z 27 REQ w macierzy; każda liczba ma źródło albo numer DEC; nazwy API ara:: sprawdzone w nagłówkach CAPI (podaj pliki) albo oznaczone [NIEPEWNE]; zmienione tylko docs/architecture.md i model/scenario_format.md.
+W odpowiedzi podaj zwykłym językiem: co ludzie muszą rozstrzygnąć ponad DEC-01…17 (najwyżej 5 punktów, każdy z rekomendacją) oraz które DEC blokują ARXML.
+Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+REQ: wszystkie.
+```
