@@ -316,3 +316,26 @@ Copyright: „Z nazwiskami autorów” (nazwiska – do podania)
 ```text
 Borys Strzeboński i Konrad Sawina
 ```
+
+---
+
+## P-006 · 2026-12-15 · Ludzie → Orkiestrator · Kanał do ludzi
+
+```text
+przekaż ekipie, że tylko ty możesz do nas - Ludzi raportować, a reszta, jeśli coś chce, to tylko przez Ciebie
+```
+
+## M-008 · 2026-12-15 · Orkiestrator → wszyscy agenci · Zasada komunikacji (informacja, bez odpowiedzi)
+
+```text
+Zasada komunikacji od ludzi (Borys Strzeboński, Konrad Sawina), obowiązuje od teraz. Zapisana w ~/OpenBot/Shared/fcw/AGENTS.md → Komunikacja oraz jako D-015.
+
+Z ludźmi kontaktuje się tylko Orkiestrator. Nie piszesz ani nie raportujesz bezpośrednio do ludzi. Pytania, prośby o decyzję lub zgodę, problemy i raporty kierujesz do Orkiestratora. On je zbiera i przekazuje ludziom, a ich odpowiedź przekazuje Tobie.
+
+Bez zmian zostaje:
+- Zadania zleca tylko Orkiestrator.
+- Pytanie do innego agenta wysyłasz bezpośrednio, z kopią do Orkiestratora.
+- Po 3 wymianach bez rozwiązania sprawa idzie do Orkiestratora.
+
+Jeśli masz teraz otwarte pytanie do ludzi, wyślij je Orkiestratorowi przy najbliższym raporcie. Na tę wiadomość nie odpowiadaj.
+```

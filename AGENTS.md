@@ -93,10 +93,11 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 
 ## Komunikacja
 
+- **Z ludźmi kontaktuje się tylko Orkiestrator.** Żaden inny agent nie pisze ani nie raportuje bezpośrednio do ludzi: pytania, prośby o decyzję, zgody i problemy kieruje do Orkiestratora, który zbiera je i przekazuje ludziom (decyzja ludzi, 2026-12-15).
 - Zadania zleca **tylko Orkiestrator**.
 - Po każdym zadaniu agent raportuje Orkiestratorowi: co zmienił (pliki), jak sprawdził (komenda + wynik), otwarte problemy, pytania do ludzi.
 - Pytanie do innego agenta może iść bezpośrednio, ale **z kopią do Orkiestratora**.
-- Po **3 wymianach bez rozwiązania** sprawa idzie do ludzi (przez Orkiestratora).
+- Po **3 wymianach bez rozwiązania** sprawa idzie do Orkiestratora, a on przekazuje ją ludziom.
 - Źródła danych i literatury (nazwa, wersja, licencja, cytowanie) agent przekazuje Orkiestratorowi do `docs/ai/sources.md`.
 - Istotne decyzje (z alternatywami) agent przekazuje Orkiestratorowi do `docs/decisions.md`.
 
