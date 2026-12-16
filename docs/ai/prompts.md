@@ -1276,3 +1276,48 @@ Dozwolone: tests/scenario_reader_test.cc, docs/test-traceability.md. Nie czytasz
 W odpowiedzi: dodane przypadki, komendy z wynikami, znalezione błędy.
 REQ: 13, 17, 27.
 ```
+
+## M-046 · 2026-12-16 · Orkiestrator → Developer Consumer · F2-09
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F2-02 jest przyjęte: build z CAPI i bramka analizy działają.
+
+Zadanie F2-09: biblioteka libs/fcw_error_domain, wspólna domena błędów obu aplikacji. Potrzebują jej radar_provider i fcw_consumer, więc jest pierwsza.
+
+Wejście: docs/architecture.md v1.0 (2.2 „Domena błędów” i tabele zamiany, 2.3), D-021, D-028, D-029 (docs/decisions.md), FcwError w libs/fcw_core/include/fcw_core/types.h, ScenarioErrorCode w libs/scenario_reader/include/scenario_reader/scenario_error.h, wzorzec CAPI ~/merit/capi/com/com/src/com/include/ara/com/com_error_domain.h:101-207 (tylko czytanie), config/README.md („Wzorzec dla Developerów”), reports/build.md („Tryb z CAPI”).
+
+Do zrobienia:
+1. include/fcw_error_domain/fcw_error_domain.h: FcwErrc (19 kodów: 7 z FcwError pod tymi samymi nazwami, 10 z ScenarioErrorCode z przedrostkiem kScenario, kMissingArgument, kInvalidArgument), FcwErrorDomain, GetFcwErrorDomain(), MakeErrorCode(FcwErrc, SupportDataType). Wartości kodów jawne, od 1 (0 nie jest błędem).
+2. src/fcw_error_domain.cc (D-029): Message() i ThrowAsException(). Message(): stały tekst dla każdego kodu, switch bez default; nieznana liczba ma swój tekst po switchu. ThrowAsException() woła ara::core::Abort, bez throw. Nie dołączasz ara/core/initialization.h (D-017).
+3. Numer domeny różny od wszystkich w ~/merit/capi, najwyższy bit wyzerowany. Reguła o bicie jest w architekturze oznaczona [NIEPEWNE], więc pokaż grep, który wyklucza kolizję.
+4. CMakeLists.txt: cel fcw_error_domain i alias fcw::error_domain, fcw_capi_target_defaults(fcw_error_domain NO_GEN), zależność tylko od ara::core. Biblioteka nie zależy od fcw_core ani scenario_reader; zamiana kodów jest w aplikacjach.
+
+Build w kontenerze: masz zgodę na czas F2-09, tylko budowanie głównego projektu. Na hoście, w katalogu repo:
+devcontainer exec --workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi -DCMAKE_TOOLCHAIN_FILE=$SDK_INST_DIR/toolchain/toolchain.cmake -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8'
+Potem `ci` na hoście; bez tego buildu ci kończy się błędem, celowo. Nie zmieniasz kontenera ani źródeł CAPI, nie uruchamiasz platformy.
+
+Kryteria akceptacji:
+- build w kontenerze rc=0, 0 ostrzeżeń; potem `cmake --workflow --preset ci` rc=0, a log pokazuje jednostkę CAPI fcw_error_domain.cc w clang-tidy i analyze;
+- jednorazowy program w build/ (nie w repo), zbudowany i uruchomiony w kontenerze: Result<int> z błędem FcwErrc zachowuje kod, domenę i SupportData = 12; wszystkie 19 tekstów niepuste i różne; nieznany kod nie kończy programu;
+- brak throw/try/catch.
+Dozwolone: libs/fcw_error_domain/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, numer domeny, komendy z wynikami, otwarte pytania. Następne zadanie po odbiorze: fcw_consumer.
+REQ: 16, 17, 25, 27.
+```
+
+## M-047 · 2026-12-16 · Orkiestrator → Build & Quality · F2-10
+
+```text
+F2-02 i M-044 przyjęte. Orkiestrator powtórzył w czystej kopii: ci i sanitizers rc=0, plik w apps/radar_provider bez bazy zatrzymuje ci, główny projekt z FCW_WITH_CAPI=ON w kontenerze rc=0, 0 ostrzeżeń. Twoja propozycja jest przyjęta jako D-030: nieskuteczny -fanalyzer nie blokuje, log go wymienia, logika poza plikami z ara::com.
+
+Zadanie F2-10: dwie kontrole, których wymagają REQ-16 i REQ-17, a których w bramce nie ma. Potrzebne, zanim Developerzy oddadzą aplikacje: kod z CAPI nie ma -fno-exceptions, więc dziś throw w apps/ przejdzie.
+
+1. REQ-17: kontrola w celu lint, która odrzuca throw, try, catch i ValueOrThrow w naszych plikach .h i .cc z libs/ i apps/. Komentarze i napisy nie są błędem (np. apps/f0_smoke/provider/src/main.cc:9), nazwa ThrowAsException też nie. Log podaje plik i wiersz. Kod z gen/ poza zakresem.
+2. REQ-16: pominięty ara::core::Result ma być błędem. Result nie ma w CAPI atrybutu nodiscard. Sprawdź bugprone-unused-return-value z opcją CheckedReturnTypes dla ara::core::Result i fcw::core::Expected; jeśli nie działa, zaproponuj inne rozwiązanie. Jawne pominięcie przez static_cast<void> zostaje dozwolone. Niesprawdzone HasValue() przed Value() nadal ocenia przegląd kodu; napisz to w raporcie.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0 na obecnym repo; w kopii poza repo podłożony throw w apps/radar_provider, ValueOrThrow i pominięty Result w kodzie z CAPI oraz pominięty Expected w libs/ dają rc≠0, a te same słowa w komentarzu i w napisie rc=0. Dla kodu z CAPI użyj istniejącej bazy z config/fcw/.build albo bazy syntetycznej jak w F2-02.
+Kontenera teraz nie używasz: do końca F2-09 pracuje w nim Developer Consumer. Nowy katalog libs/fcw_error_domain/ i build/capi/ są jego, nie ruszaj ich.
+Dozwolone: cmake/, główny CMakeLists.txt, .clang-tidy, CPPLINT.cfg, reports/build.md, reports/static-analysis.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, ograniczenia kontroli.
+REQ: 16, 17.
+```

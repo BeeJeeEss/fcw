@@ -39,7 +39,7 @@ devcontainer up   --workspace-folder ~/merit/capi
 devcontainer exec --workspace-folder ~/merit/capi <komenda>
 ```
 
-> CAPI jest gotowe (sygnał ludzi 2026-12-15). W kontenerze pracuje tylko Integrator CAPI. Odtworzenie kontenera kasuje SDK, więc tylko na zlecenie Orkiestratora (`scripts/capi_up.sh --recreate --install-sdk`).
+> CAPI jest gotowe (sygnał ludzi 2026-12-15). W kontenerze pracuje tylko Integrator CAPI, a inny agent wtedy, gdy zlecenie na to pozwala (sam build, jeden agent naraz). Odtworzenie kontenera kasuje SDK, więc tylko na zlecenie Orkiestratora (`scripts/capi_up.sh --recreate --install-sdk`).
 
 ## Struktura i właściciele katalogów
 
@@ -91,9 +91,10 @@ Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej kata
 | Sanitizery (ASan, UBSan) | `cmake --workflow --preset sanitizers` |
 | Pojedyncze kontrole | `cmake --build --preset debug --target format-check` (także `lint`, `analyze`) |
 | Dodanie testu jednostkowego | `fcw_add_unit_test(<nazwa> SOURCES ... LIBS fcw::core)` |
-| Build z CAPI | TODO (Integrator + Build & Quality; kontener ma CMake 3.16, bez presetów) |
+| Build z CAPI bez wdrożenia (host wywołuje kontener) | `devcontainer exec --workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi -DCMAKE_TOOLCHAIN_FILE=$SDK_INST_DIR/toolchain/toolchain.cmake -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8'` |
+| Kolejność po dodaniu lub usunięciu pliku `.cc` z `ara::` | najpierw build z CAPI, potem `ci`; inaczej `ci` kończy się błędem, celowo |
 | Szczegóły | `reports/build.md` |
-| Generowanie kodu `ara-gen` | TODO (Integrator) |
+| Generowanie kodu `ara-gen` | robi je build z CAPI (`fcw_capi_add_executable()`, `config/README.md`) |
 | Para testowa F0: build, konfiguracja, uruchomienie z oceną, zatrzymanie (Integrator) | `scripts/f0_build.sh`, `scripts/f0_config.sh`, `scripts/f0_run.sh`, `scripts/f0_stop.sh` |
 | Próba kontraktu jedną komendą; build i wdrożenie jednego projektu z `apps/` (Integrator) | `scripts/f1_contract_run.sh`, `scripts/fcw_deploy.sh PROJEKT` |
 | Build z CAPI, wdrożenie i uruchomienie aplikacji FCW / zatrzymanie (Integrator; opis: `config/README.md`) | `scripts/fcw_run.sh --scenario data/scenarios/PLIK.csv`, `scripts/fcw_stop.sh` |
