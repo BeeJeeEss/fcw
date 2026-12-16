@@ -1630,3 +1630,7 @@ Gotowe, gdy:
 Jeśli wyniki F2-13a i F2-16 masz w tym samym czasie, możesz odpowiedzieć osobno na każde. Zmiany w tych samych plikach rozdziel w opisie na F2-13a i F2-16.
 REQ: REQ-14, REQ-15, REQ-22, REQ-24, REQ-26, REQ-27; D-035.
 ```
+
+## M-058 · 2026-12-16 · Orkiestrator → Build & Quality · F2-10b zawężenie zakresu
+
+Streszczenie. Po godzinie prób przyczyna i poprawka dla plików Providera są znane (`-fno-analyzer-suppress-followups`). Nowych prób nie zaczynać, wdrożyć najprostszy sprawdzony wariant w `cmake/`. Pliki nierozwiązane zostają jawnie nieskuteczne (D-030). W raporcie napisać, że „skuteczna” nie znaczy pełna. Uwzględnić `apps/fcw_consumer` (371bca8) i zaproponować krótszy limit czasu dla plików, które i tak są nieskuteczne. Reszta kryteriów z M-053 bez zmian.
