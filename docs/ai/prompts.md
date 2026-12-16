@@ -1824,3 +1824,55 @@ Kryteria akceptacji: `ci` i `sanitizers` → kod 0; odbiorca buduje się z CAPI 
 Dozwolone: tests/ i docs/test-traceability.md; w kontenerze tylko build, przez flock build/container.lock (Integrator prowadzi równolegle F3-01 i mierzy czasy, więc build rób krótko i tylko pod blokadą). Nie wolno: zmieniać aplikacji, bibliotek, kontraktu, config/ i scripts/, uruchamiać platformy, commitować, pisać do ludzi.
 W odpowiedzi: lista plików, wyniki komend, metoda REQ-20, potrzeby wobec Integratora, rzeczy niesprawdzone.
 ```
+
+Wynik F3-02 (M-067): zwrócone do poprawek. Plan, ocena i progi w porządku, odbiorca kończyłby się przy pierwszej pustej kolejce → M-068.
+
+## M-068 · 2026-12-16 · Orkiestrator → Tester · F3-02a poprawki odbiorcy i dane z logów
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-02a: poprawki odbiorcy testowego i wyciąganie danych z logów.
+
+Plan, skrypt oceny i progi są w porządku: powtórzyłem `ci` (exit 0; u mnie 66 zaliczonych i 1 pominięty z braku locale) i 12 testów oceny. Przed przyjęciem trzeba poprawić odbiorcę.
+
+1. Pusta kolejka (blokuje). W CAPI GetNewSamples przy pustej kolejce zwraca błąd ComErrc::kMaxSamplesReached (~/merit/capi/com/com/src/nsomeip/include/ara/com/internal/nsomeip/proxy/nsomeip_event.h:295-302; docs/architecture.md, sekcja o pustej kolejce). receiver.cc przekazuje go do Check(), więc Poll() zwraca false i odbiorca kończy się błędem przy pierwszym odpytaniu bez danych. Ten jeden kod traktuj jako brak danych, każdy inny błąd nadal kończy pracę.
+2. Odpytywanie co 2 ms. Każde puste wywołanie zapisuje w logu Warn, czyli do ok. 1000 wpisów na sekundę dla dwóch usług. To zaśmieca log i może zmienić mierzone czasy. Użyj SetReceiveHandler dla obu usług: handler tylko ustawia znacznik, a pętla woła GetNewSamples wyłącznie po znaczniku (zeruj go przed wywołaniem). Pomysł jest w architekturze, sekcje 4.1 i 5.
+3. Zamykanie (architektura 4.1 i 4.5, D-038). Najpierw UnsetReceiveHandler, potem 150 ms przerwy, potem Unsubscribe, dla obu usług. StopFindService przy zamykaniu tylko wtedy, gdy żadna usługa nie została zgłoszona: po zgłoszeniu, a przed połączeniem, go nie wołaj (może się zakleszczyć). capture_end zapisz tak, żeby README mówiło, co oznacza.
+4. Dane z logów. Ktoś musi zamienić logi na updates.csv, timeout.csv i events.csv, a opisu tego kroku brakuje. Dodaj w tests/integration/ skrypt w Pythonie (biblioteka standardowa) z testami na krótkich spreparowanych logach. Developer Consumer dodaje równolegle (F3-03) jeden wpis Debug po każdym Update(), dokładnie w tej postaci (w logu poprzedza go czas, numer, FCWC i poziom):
+   Publikacja: przyczyna= lista lista_ns= 123 source_ns= 123 przyjeto_ns= 124 przed_ns= 125 po_ns= 126 poziom= 1 wynik= ok
+   przyczyna: lista | odrzucona | timeout | okresowa. lista_ns: timestamp_ns listy, która wywołała publikację, 0 gdy nie było listy. source_ns: wysłany source_timestamp_ns. przyjeto_ns: przyjęcie ostatniej poprawnej listy, 0 gdy jeszcze jej nie było. przed_ns i po_ns: SteadyClock tuż przed i tuż po Update(). poziom: 0–3. wynik: ok | blad. Między nazwą a wartością dopuść zero lub więcej spacji.
+   Użyj przyczyny także w `sequence`, żeby powiązać publikację z odrzuconą ramką (to ograniczenie opisałeś w README), jeśli podano ślad.
+   Zdarzenia procesów są w logach emd i aplikacji w czasie ściennym, a CSV odbiorcy w SteadyClock. Progi licz zawsze w obrębie jednego zegara. Tam, gdzie `eof` i `recovery` porównują kolejność między zegarami, wolno przeliczyć czas na podstawie wpisów „Publikacja”, które mają oba czasy. Opisz błąd przeliczenia, a wynik w jego granicach to INCONCLUSIVE. Przykładowe prawdziwe logi: ~/OpenBot/Shared/fcw_logs/f2/ i f3/ (ara_loader.log).
+   Jeśli któregoś zdarzenia nie ma w logach, napisz, którego i kto ma je dostarczyć.
+
+Kryteria akceptacji: build odbiorcy z CAPI i -Werror, clang-tidy, `ci` i `sanitizers` → exit 0; testy oceny i wyciągania danych przechodzą; README zgodne z kodem (w tym sposób odczytu i błąd pomiaru); progi bez zmian.
+Dozwolone: tests/ i docs/test-traceability.md; w kontenerze tylko build odbiorcy przez flock build/container.lock, krótko, bo Integrator nadal mierzy czasy (F3-01). Nie wolno: zmieniać aplikacji, bibliotek, kontraktu, config/ i scripts/, uruchamiać platformy, commitować, pisać do ludzi.
+W odpowiedzi: co zmieniłeś, wyniki komend, czego nie da się sprawdzić bez Machine1.
+```
+
+## M-069 · 2026-12-16 · Orkiestrator → Developer Consumer · F3-03 wpis Debug o każdej publikacji
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-03: wpis Debug o każdej publikacji DriverWarning w fcw_consumer (D-041).
+
+Cel: zmierzyć w F3 REQ-20 (koniec pomiaru to powrót z Update()) i REQ-14 (czas od przyjęcia ostatniej poprawnej listy). Dziś w logu nie ma tych chwil.
+
+Zrób: po każdym Update() wywołanym w pętli głównej (lista przyjęta, lista odrzucona, wejście w degradację, publikacja okresowa) jeden wpis LogDebug, dokładnie w tej postaci, bo czyta go skrypt Testera:
+   Publikacja: przyczyna= lista lista_ns= 123 source_ns= 123 przyjeto_ns= 124 przed_ns= 125 po_ns= 126 poziom= 1 wynik= ok
+- przyczyna: lista | odrzucona | timeout | okresowa;
+- lista_ns: timestamp_ns listy, która wywołała publikację, 0 gdy nie było listy;
+- source_ns: wysłany source_timestamp_ns;
+- przyjeto_ns: czas przyjęcia ostatniej poprawnej listy, 0 gdy jeszcze jej nie było;
+- przed_ns, po_ns: ara::core::SteadyClock bezpośrednio przed i bezpośrednio po Update();
+- poziom: liczba 0–3; wynik: ok | blad.
+Odstęp po „=” wstawia ara::log i może zostać.
+
+Pułapki: wpis powstaje po odczycie po_ns, nigdy między przed_ns i po_ns. Wpis Error o nieudanej publikacji zostaje bez zmian. Poziom tylko Debug: REQ-25 zabrania wpisów Info i wyższych w każdym cyklu. Zachowanie aplikacji (kolejność publikacji, terminy, poziomy) bez zmian. Logger ma dziś poziom kInfo w CreateLogger, a domyślny poziom w manifeście to DEBUG: sprawdź w źródłach CAPI, czy wpis Debug trafi do logu (radar_provider też pisze LogDebug), i podaj odnośnik. Jeśli potrzeba zmiany w config/, nie rób jej, tylko napisz jakiej.
+
+Kryteria akceptacji: build z CAPI → exit 0, 0 ostrzeżeń; `ci` i `sanitizers` → exit 0; z kodu wynika, że każde wywołanie Update() w pętli daje dokładnie jeden wpis z właściwą przyczyną. Przebieg pary zrobimy osobno, gdy Integrator skończy mierzyć (F3-01): oczekujemy wtedy dla ccrs.csv 80 wpisów „lista”, jednego „timeout” i dalej „okresowa”.
+Dozwolone: apps/fcw_consumer/; w kontenerze tylko build, przez flock build/container.lock i krótko, bo Integrator mierzy teraz czasy na Machine1. Nie wolno: wdrażać i uruchamiać platformy, zmieniać innych katalogów, commitować, pisać do ludzi.
+W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
+```

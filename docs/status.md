@@ -9,8 +9,10 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | ID | Agent | Zadanie | Status |
 |---|---|---|---|
 | F3-01 | Integrator CAPI | Przyczyna spóźnień ramek Providera o 11–15 ms co ok. 5 s (REQ-19, M-066) | w toku |
-| F3-02 | Tester | Plan testów integracyjnych, niezależny odbiorca ObjectList i DriverWarning, skrypt oceny (M-067) | w toku |
-| dalej | Integrator CAPI | Wdrożenie odbiorcy testowego na Machine1 | czeka na F3-02 |
+| F3-02 | Tester | Plan testów integracyjnych, niezależny odbiorca ObjectList i DriverWarning, skrypt oceny (M-067) | plan i ocena sprawdzone, odbiorca do poprawy → F3-02a |
+| F3-02a | Tester | Odbiorca: pusta kolejka, odbiór przez handler, zamykanie; skrypt zamieniający logi na dane do oceny (M-068) | w toku |
+| F3-03 | Developer Consumer | Wpis Debug z czasem przed i po każdej publikacji DriverWarning, potrzebny do REQ-14 i REQ-20 (D-041, M-069) | w toku |
+| dalej | Integrator CAPI | Wdrożenie odbiorcy testowego na Machine1 | czeka na F3-02a, F3-03 i koniec F3-01 |
 | dalej | Tester | Przebiegi integracyjne, pomiary, REQ-28, obciążenie (D-038) | czeka na wdrożenie odbiorcy |
 | dalej | Build & Quality | Test przecinka dziesiętnego jest w `ci` pomijany, bo brak locale `pl_PL.UTF-8` (65 zaliczonych i 1 pominięty, CTest liczy to jako 66 z 66) | do zlecenia |
 
