@@ -48,7 +48,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 | Ścieżka | Właściciel |
 |---|---|
 | `AGENTS.md`, `docs/status.md`, `docs/decisions.md`, `docs/learning.md`, `docs/ai/`, `.gitignore`, `.claude/skills/` (poza `capi-integration/`) | Orkiestrator |
-| `docs/requirements.md`, `docs/architecture.md`, `model/` (kontrakty, ARXML interfejsów) | Architekt |
+| `README.md` (główny, od F3-11), `docs/requirements.md`, `docs/architecture.md`, `model/` (kontrakty, ARXML interfejsów) | Architekt |
 | `config/` (manifesty), `scripts/`, `.claude/skills/capi-integration/` | Integrator CAPI |
 | `apps/f0_smoke/` (tylko F0: para f0_provider/f0_consumer z jednym eventem – ARXML, manifesty, kod, CMake) | Integrator CAPI |
 | `apps/f1_contract_probe/` (tylko F1: próba przesłania kontraktu, F1-07) | Integrator CAPI |

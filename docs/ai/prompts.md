@@ -2070,3 +2070,28 @@ REQ: REQ-13, REQ-24, REQ-27 (tylko narzędzia testowe, bez zmiany ocen).
 Dozwolone: scripts/, config/README.md, .claude/skills/capi-integration/; każde użycie Machine1 i build przez flock build/container.lock; logi w ~/OpenBot/Shared/fcw_logs/f3/f3-10/. Nie wolno: zmieniać tests/, aplikacji, bibliotek, modelu ARXML, kontraktu, źródeł CAPI; commitować; pisać do ludzi.
 W odpowiedzi: zmienione pliki, katalogi obu przebiegów z kodami, wynik ci, rzeczy niesprawdzone.
 ```
+
+## M-078 · 2026-12-16 · Orkiestrator → Architekt · F3-11 główny README i architektura po F3
+
+```
+Cel: dokumentacja końcowa projektu. W repo nie ma głównego README.md; od teraz jest Twój (AGENTS.md). Czytelnik: prowadzący i studenci, którzy pierwszy raz otwierają repo.
+Wejście: docs/requirements.md, docs/architecture.md, docs/decisions.md (zwłaszcza D-037–D-045), docs/test-traceability.md (wszystkie REQ-01–REQ-28 „zaliczone”; sekcje „Wyniki F3-06/08/09”), config/README.md, tests/integration/README.md, reports/build.md, reports/static-analysis.md, data/scenarios/README.md, docs/ai/sources.md, AGENTS.md (komendy), docs/status.md.
+Wyjście:
+1. README.md (po polsku, zwięźle, linki zamiast kopiowania): czym jest FCW; schemat Provider → ObjectList → Consumer → DriverWarning (diagram mermaid); struktura repo; wymagania wstępne (CAPI w kontenerze, narzędzia hosta); build bez CAPI i z CAPI; uruchomienie pary ze scenariuszem i zatrzymanie; co widać po uruchomieniu (program w terminalu bez GUI, logi ara::log, gdzie je znaleźć; przykładowe wpisy przepisane z prawdziwego logu, np. ~/OpenBot/Shared/fcw_logs/f3/f3-06/20261216T133805Z-Running/ara_loader.log – nie wymyślaj); testy: ci, sanitizers, testy integracyjne na Machine1; tabela wyników kluczowych pomiarów (REQ-19, 20, 21, 14, 28) z liczbami z macierzy; sekcja „Znane ograniczenia” (co najmniej: D-045 seria zamknięć pod obciążeniem, D-038 obejście błędu CAPI przy zamykaniu, D-030/D-017 -fanalyzer nieskuteczny w 6 z 16 jednostek, brak egzekwowania IAM na Machine1, D-039 Off w 1. s po awarii wymaga powtórzenia, wyszukiwanie usług w CAPI nie rozróżnia ID usługi przy tej samej instancji i wersji (F3-09), logi w pamięci podczas pomiarów D-042, ograniczenie GCC 9 z architecture.md); dane i licencja (Open ACC, CC BY 4.0, link do sources.md); zespół agentów AI i gdzie są zlecenia (docs/ai/).
+2. docs/architecture.md: uzupełnij o to, co doszło w F2–F3 i czego brak (wznawianie FcwSM D-039, wpis Debug D-041, logi w pamięci D-042, odbiorca testowy na Machine1 tylko we wdrożeniu testowym, częstość ostrzeżeń D-044). Bez zmiany treści wymagań i kontraktu (v1.1); jeśli coś w architekturze przeczy kodowi, zgłoś mi, nie poprawiaj kontraktu.
+Kryteria akceptacji: każda komenda w README istnieje w repo w tej postaci (sprawdź w AGENTS.md, config/README.md, CMakePresets.json, scripts/ --help); każda liczba ma źródło w macierzy lub decyzjach; wszystkie linki względne prowadzą do istniejących plików (sprawdź skryptem); bez nazw API ara:: wymyślonych – sprawdzaj w nagłówkach CAPI.
+REQ: dokumentacja całości (REQ-01–REQ-28 tylko jako odwołania).
+Dozwolone: README.md, docs/architecture.md. Nie wolno: uruchamiać buildów ani Machine1 (ludzie nie chcą obciążać komputera; D-045), zmieniać innych plików, docs/requirements.md i model/, commitować, pisać do ludzi.
+W odpowiedzi: zmienione pliki, lista sprawdzonych komend i linków, niezgodności architektury z kodem, rzeczy niesprawdzone.
+```
+
+## M-079 · 2026-12-16 · Orkiestrator → Build & Quality · F3-12 końcowy raport analizy statycznej
+
+```
+Cel: reports/static-analysis.md ma pokazywać stan końcowy F3 (teraz: F3-05a, HEAD 5567bc0).
+Wejście: HEAD 42456b1 (zmiany od F3-05a: tests/integration/receiver.cc w F3-09, scripts/fcw_probe_run.sh w F3-10, dokumentacja), docs/decisions.md D-017, D-030, D-045.
+Wyjście: sekcja „Aktualny: F3-12” z liczbami z jednego przebiegu `cmake --workflow --preset ci` i jednego `cmake --workflow --preset sanitizers` na HEAD (clang-tidy jednostki i zgłoszenia, -fanalyzer skuteczne/nieskuteczne, ostrzeżenia nieblokujące, cpplint, format-check, liczba testów); F3-05a przenieś do historycznych; zaktualizuj tabelę na górze i „Czego clang-tidy i -fanalyzer nie sprawdzają” oraz „Otwarte” (zamknij to, co już nieaktualne).
+Kryteria akceptacji: liczby odtwarzalne z logów, które zostawisz w ~/OpenBot/Shared/fcw_logs/f3/f3-12/; ci i sanitizers -> exit 0.
+Dozwolone: reports/ (poza audit.md); buildy przez flock build/container.lock; tylko te dwa przebiegi, bez Machine1 i bez dodatkowych prób obciążających (ludzie nie chcą obciążać komputera). Nie wolno: zmieniać CMake ani reguł bramki, innych plików, commitować, pisać do ludzi.
+W odpowiedzi: zmienione pliki, liczby, ścieżki logów, rzeczy niesprawdzone.
+```
