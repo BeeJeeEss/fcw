@@ -89,6 +89,8 @@ Developerzy i Tester: bez zadań w F0.
 Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
 - Kandydat do następnej wersji kontraktu, tylko za zgodą ludzi (Architekt, 2026-12-16): w `model/scenario_format.md`, sekcja 6, dopuścić `any` także dla ramki przyjętej 150 albo 200 ms po ostatniej przyjętej, gdy histereza i powrót z degradacji dają różny poziom, oraz w następnych ramkach, aż oba warianty się zrównają. To zmiana reguły, więc nie wchodzi w Q-009 (tam tylko opis znacznika). Na razie wystarcza D-025; Architekt niezależnie doszedł do tego samego.
+- F2, odbiór F2-04 (D-027): walidator Data engineera inaczej klasyfikuje katalog, `row_count` i `time_ms` ponad `uint64`. Wyrównać do D-027. W `data/scenarios/invalid/` nie ma takich plików.
+- F2, zlecenie testów `scenario_reader` dla Testera: podać D-027.
 - F2, odbiór F2-05 i F2-07 (D-025, wpisane do zleceń): komentarz w `warning_logic.h` ma mówić, że do degradacji wprowadza tylko `CheckTimeout`; testy jednostkowe obu kolejności wywołań przy 150 ms, z `kCollision` i TTC 3,4 s.
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
