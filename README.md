@@ -145,7 +145,9 @@ Uzasadnienia są w [decyzjach](docs/decisions.md) pod podanymi numerami.
 
 - **Open ACC:** cztery scenariusze `open_acc_*` powstały z danych [Open ACC Database](https://doi.org/10.2905/JRC.KMH3D00) (European Commission, Joint Research Centre, 2020) na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dane przekształcono, a opis zmian jest w nagłówku każdego pliku CSV. `open_acc_braking` ma dodane sztuczne hamowanie. Surowych danych nie ma w repo.
 - **Pozostałe scenariusze** są syntetyczne, część z parametrami z protokołów Euro NCAP. Pełna lista: [źródła](docs/ai/sources.md) i [opis scenariuszy](data/scenarios/README.md).
-- **Kod projektu:** repo nie ma jeszcze pliku z licencją.
+- **Własny kod i dokumentacja:** licencja [MIT](LICENSE) (D-048).
+- **Poza MIT:** pliki skopiowane albo przerobione z przykładów CAPI (`samples/helloworld-cm`), m.in. `aragen-helper.cmake` w [`apps/f0_smoke/`](apps/f0_smoke/) i [`apps/f1_contract_probe/`](apps/f1_contract_probe/), zostają na warunkach AUTOSAR/CAPI. Scenariusze `open_acc_*` zostają na CC BY 4.0.
+- **Poza repo:** samo CAPI i kod generowany przez `ara-gen`.
 
 ## Jak powstał projekt
 

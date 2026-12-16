@@ -22,11 +22,11 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-10 | Integrator CAPI | Usunięcie obejścia „ZNANY BLAD” ze skryptu i nieaktualnych opisów odbiorcy (M-077) | zrobione, przyjęte: Orkiestrator przeczytał zmianę (błąd sondy znów daje kod 1), sprawdził oba przebiegi z f3-10 (błędny plik i późny odbiorca: kod 0 skryptu i sond, `capture_end`, 0 asercji i zakończeń sygnałem) i log `ci` (5 kroków, 68 testów). `ci` nie powtarzał, bo zmieniły się tylko skrypt i opisy (D-045: bez zbędnego obciążania komputera). Nie sprawdzono celowej awarii sondy |
 | F3-11 | Architekt | Główny `README.md` i aktualizacja `docs/architecture.md` po F2–F3 (M-078) | zrobione, przyjęte: README (157 wierszy) i architektura 1.1.1, zatwierdzona przez ludzi (D-047). Architekt sprawdził skryptem 40 linków i porównał komendy z repo; Orkiestrator sprawdził, że logi obu aplikacji są po polsku zgodnie z D-035 (angielskie wpisy w logu pochodzą tylko z CAPI, kontekst #NAI i #COM, oraz z prób F0/F1). Sekcja „Podgląd na żywo” czeka na F3-13. Licencja: D-048 |
 | F3-14 | Tester | Liczba testów w macierzy (68 z F3-12), opis wpisu „Publikacja” zgodny z kodem | zrobione, przyjęte: Orkiestrator sprawdził `consumer_app.cc:240-245`; żadna ocena nie wymaga wpisu przy pierwszym `Update()`. D-041 doprecyzowane |
-| F3-11a | Architekt | Zgoda D-047 w nagłówku architektury, licencja w README (D-048) | zlecone |
+| F3-11a | Architekt | Zgoda D-047 w nagłówku architektury, licencja w README (D-048) | zrobione, przyjęte: Orkiestrator przeczytał zmienione wiersze; 43 linki względne bez błędów (skrypt Architekta) |
 | F3-15 | Integrator CAPI | Przywrócenie nagłówka AUTOSAR w plikach skopiowanych z przykładów CAPI (D-048) | zlecone, po F3-13 |
 | F3-12 | Build & Quality | Końcowy stan `reports/static-analysis.md` po F3-09 i F3-10 (M-079) | zrobione, przyjęte: Orkiestrator porównał raport z logami `f3-12/ci.log` i `sanitizers.log`: oba exit 0, 68 z 68 testów, 0 pominiętych; clang-tidy 22 jednostki z `receiver.cc`, 0 zgłoszeń; `-fanalyzer` 10 z 16 skutecznych (D-030), 76 ostrzeżeń nieblokujących; format-check i cpplint 55 plików, no-exceptions 49 |
 | F3-13 | Integrator CAPI | Podgląd ostrzeżeń na żywo w terminalu i kolorowe logi (D-046, M-080) | zlecone |
-| dalej | Audytor | Audyt końcowy F3 | czeka na F3-11a, F3-13 i F3-15 |
+| dalej | Audytor | Audyt końcowy F3 | czeka na F3-13 i F3-15 |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
 
