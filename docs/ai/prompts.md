@@ -1495,3 +1495,33 @@ Dozwolone: cmake/, reports/static-analysis.md, reports/build.md. Bez commitów, 
 W odpowiedzi: przyczyna, zmienione pliki, komendy z wynikami, czego nie sprawdziłeś.
 REQ: brak, dotyczy bramki jakości (D-017, D-018, D-030).
 ```
+
+## M-054 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-13 prawdziwa para, restart Providera
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw.
+
+Zadanie F2-13: wspólny przebieg prawdziwej pary radar_provider + fcw_consumer na Machine1: kolejność startu, restart Providera i zamknięcie w trudnym momencie. Obie aplikacje są przyjęte (F2-11, F2-12).
+
+Już sprawdzone, nie powtarzaj: Running na 12 scenariuszach, poziomy, TTC i chwile zmian zgodne z *.expected.csv, kod 0 w 71–112 ms po SIGTERM. Brak poważnych wpisów w logu; dwa Warn CAPI „subscribe bind event nack” przy zamykaniu, gdy Provider kończy pierwszy, są znane.
+
+Do zrobienia:
+1. Kolejność startu (REQ-23): ProviderOnly → Running oraz ConsumerOnly → Running, po 3 przebiegi. Consumer bez Providera ma być w kUnavailable i nie kończyć pracy. Po pojawieniu się Providera poziomy zgodne ze scenariuszem, od ramki, którą Consumer odebrał jako pierwszą. Podaj, ile pierwszych ramek przepadło, gdy Provider był pierwszy.
+2. Restart Providera przy działającym Consumerze (D-032): Running → ConsumerOnly → Running, co najmniej 5 powtórzeń w jednym życiu procesu Consumera (ten sam PID). Za każdym razem: degradacja 150 ms po ostatniej przyjętej liście (± cykl pętli 20 ms), powrót po pierwszej przyjętej liście, poziomy zgodne ze scenariuszem odtwarzanym od początku. Weź scenariusz, w którym ostrzeżenie jest aktywne w chwili zatrzymania, np. ccrs.csv, i osobno raz scenariusz dłuższy. Wypisz czas od kRunning Providera do pierwszej przyjętej listy w każdym powtórzeniu.
+3. Nagłe zniknięcie Providera: jeden przebieg z SIGKILL procesu radar_provider zamiast przejścia stanu. Opisz, co robi EMD (czy sam go wznawia) i czy Consumer wraca po ponownym starcie. Ustal przy okazji, kto wykonał 5 prób startu przy błędnym pliku scenariusza w F2-11: EMD czy fcw_run.sh.
+4. SIGTERM Consumera krótko po znalezieniu usługi (okno ok. 0–150 ms od wpisu o znalezieniu): co najmniej 30 zamknięć rozłożonych w tym oknie, metoda jak w F1-09. Każde: kod 0 w ≤ 1000 ms, bez zawieszenia i bez SIGKILL od EMD. Podaj rozkład opóźnień i najdłuższy czas.
+
+Ocena ma działać ze skryptu i wykrywać błąd: pokaż na zepsutej kopii logu, że brak powrotu z degradacji, zły kod wyjścia i pusty log dają FAIL.
+
+Ograniczenia:
+- Nie zmieniasz apps/fcw_consumer, apps/radar_provider, libs/, model/ ani źródeł CAPI. Jeśli coś nie działa, opisz objaw, log i prawdopodobną przyczynę, nie naprawiaj i nie obchodź.
+- Kontenera nie odtwarzasz. Każdy build, przebieg i ci przez flock build/container.lock <komenda>; Build & Quality pracuje teraz nad F2-10b i używa tej samej blokady, więc nie trzymaj jej między przebiegami.
+- Logi tylko w ~/OpenBot/Shared/fcw_logs/f2/, nie w repo (repo jest publiczne).
+- Na końcu platforma zatrzymana, pliki tymczasowe usunięte.
+
+Dozwolone: config/, scripts/, .claude/skills/capi-integration/ (dopisz do skilla to, co przyda się przy testach F3). Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+
+Kryteria akceptacji: punkty 1, 2 i 4 z wynikiem PASS albo FAIL dla każdego przebiegu i ścieżką do logu; punkt 3 opisany; fcw_stop.sh → exit 0; ci → rc=0, jeśli zmieniłeś pliki w repo.
+W odpowiedzi: tabela wyników, zmienione pliki, komendy z wynikami, czego nie sprawdziłeś.
+REQ: REQ-14, REQ-15 (degradacja i powrót, w zakresie widocznym w logu), REQ-22, REQ-23, REQ-24, REQ-26; D-031, D-032.
+```
