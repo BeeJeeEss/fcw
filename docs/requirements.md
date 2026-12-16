@@ -2,12 +2,12 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.0.1 |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem i odrzucaniu listy (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu, tak samo poprawka REQ-13 (D-023); wersja 1.0.1, tylko opisy: wyjątek D-031 w REQ-25 i odsyłacz w REQ-16 (D-033) |
+| Status | **ZAMROŻONE 2026-12-16 (D-023), wersja 1.1 zatwierdzona przez ludzi (D-040).** Zmiany tylko przez Architekta za zgodą ludzi. |
+| Wersja | 1.1 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem i odrzucaniu listy (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu, tak samo poprawka REQ-13 (D-023); wersja 1.0.1, tylko opisy: wyjątek D-031 w REQ-25 i odsyłacz w REQ-16 (D-033); wersja 1.1: REQ-28, DEC-18, DEC-19 i stałe `kRestartTimeoutMs`, `kRestartDelayMs` (D-040) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10, F1-11, F2-14 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10, F1-11, F2-14, F2-17 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -16,7 +16,7 @@
 - Każde wymaganie ma: ID `REQ-xx`, tytuł, treść, uzasadnienie, sposób weryfikacji, źródło.
 - Sposoby weryfikacji: **unit** (test jednostkowy `fcw_core`, bez CAPI), **integration** (test na Machine1 z CAPI, Provider + Consumer), **review** (przegląd kodu/konfiguracji, także automatyczny: grep, clang-tidy), **analysis** (obliczenie lub pomiar z logów).
 - Każda liczba ma źródło albo odsyłacz do decyzji z sekcji 4 (`DEC-xx`). Liczby i reguły, których żadna decyzja DEC nie obejmuje, ludzie zatwierdzili przy zamrożeniu (D-023). Mają oznaczenie **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** i obowiązują tak samo jak DEC. Do wersji 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę. Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
-- **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). **D-022** = reguła spoza listy DEC, także zatwierdzona przez ludzi. Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
+- **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020**, w wersji 1.1 **[ZATWIERDZONE – ludzie, 2026-12-16, D-040]** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). **D-022** = reguła spoza listy DEC, także zatwierdzona przez ludzi. Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
 - **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna. **[ZALEŻY OD WERYFIKACJI CAPI]** = wymaga uruchomienia CAPI, odpowiedź po buildzie.
 - Nazwy pól, typy i jednostki są takie jak w kontrakcie: ARXML i format scenariuszy w `model/`, opis w `docs/architecture.md`, sekcja 3.
 
@@ -42,6 +42,8 @@ Za ISO 15623:2013, 3.16: `rel_speed_mps = v_TV − v_SV` (prędkość obiektu mi
 | `kMaxLatencyMs` | 20 ms | [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-12; transport zmierzony w F1-01, całość do pomiaru w F3 |
 | `kShutdownTimeoutMs` | 1000 ms | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-15 |
 | `kLogRateLimitS` | 1 s | [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-16 |
+| `kRestartTimeoutMs` | 2000 ms | [ZATWIERDZONE – ludzie, 2026-12-16, D-040], DEC-18; REQ-28; stała platformy, nie kodu aplikacji |
+| `kRestartDelayMs` | 1000 ms | [ZATWIERDZONE – ludzie, 2026-12-16, D-040], DEC-19; REQ-28; stała platformy, nie kodu aplikacji |
 
 ## 2. Kontekst (skrót)
 
@@ -278,7 +280,31 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Weryfikacja:** integration – scenariusz N ramek → dokładnie N list u testowego subskrybenta, potem `kUnavailable` u Consumera; plik uszkodzony → kod wyjścia ≠ 0.
 - **Źródło:** Wymaganie projektu (Provider emuluje radar z pliku); format pliku – kontrakt F1; zachowanie na końcu [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-17; znaczenie `timestamp_ns` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-09.
 
-### 3.10 Podsumowanie
+### 3.10 Wznawianie po awarii
+
+#### REQ-28 – Wznowienie aplikacji po nieoczekiwanym końcu procesu [ZATWIERDZONE – ludzie, 2026-12-16, D-040]
+
+- **Treść:**
+  - **Kiedy:** w pracy normalnej, w której platforma ma uruchomione obie aplikacje, proces `radar_provider` albo `fcw_consumer` kończy się nieoczekiwanie. Nieoczekiwany koniec to każde zakończenie procesu, o które platforma nie prosiła: zabicie dowolnym sygnałem (także SIGTERM wysłanym spoza platformy), wyjście z dowolnym kodem, także 0, i wyjście przed zgłoszeniem `kRunning`.
+  - **Co i w jakim czasie:** platforma, bez udziału operatora i bez kodu w aplikacjach, musi uruchomić tę aplikację ponownie. Nowy proces musi zgłosić `kRunning` najpóźniej `kRestartTimeoutMs` po końcu poprzedniego. To samo dotyczy awarii obu aplikacji naraz i awarii jednej w czasie wznawiania drugiej: wracają obie, każda w tym limicie liczonym od własnego końca.
+  - **Druga aplikacja:** aplikacja bez awarii musi pracować dalej w tym samym procesie, bez restartu. W przerwie w danych Consumer przechodzi w degradację (REQ-14), a po wznowieniu Providera wychodzi z niej przy pierwszej poprawnej liście (REQ-15), bez własnego restartu.
+  - **Stan po wznowieniu:** wznowiona aplikacja zaczyna jak po zwykłym starcie i nie przenosi stanu sprzed awarii: Provider odtwarza scenariusz od pierwszej ramki (REQ-27), Consumer zaczyna od `kUnavailable` (REQ-15).
+  - **Ponawianie:** jeżeli wznowiona aplikacja znów kończy się nieoczekiwanie, także przed `kRunning` (np. zły plik scenariusza, REQ-27), platforma musi ponawiać uruchomienie według tych samych reguł, bez limitu prób, aż do zatrzymania systemu na żądanie. Aplikację, która kończy się zaraz po każdym starcie, platforma uruchamia nie częściej niż raz na `kRestartDelayMs`.
+  - **Zatrzymanie na żądanie:** zatrzymanie całego systemu albo jednej aplikacji na żądanie operatora nie może wywołać wznowienia. Wyjątek: żądanie zatrzymania całego systemu albo jednej aplikacji wysłane w ciągu `kRestartDelayMs` po nieoczekiwanym końcu może zostać nadpisane przez wznowienie; wtedy to samo żądanie wysłane ponownie po wznowieniu musi zadziałać.
+  - **Nie obejmuje:** awarii procesów samej platformy CAPI (m.in. Execution Manager i State Management); zawieszenia aplikacji, której proces działa dalej; wznawiania przy pracy z jedną aplikacją (tryb do testów): awaria kończy się wtedy uruchomieniem obu aplikacji; limitu prób; pracy pod obciążeniem.
+- **Uzasadnienie:** Prośba ludzi (P-013): bez wznawiania jedna awaria wyłącza FCW do ręcznego restartu, a Consumer w tym czasie podaje tylko `kUnavailable` (D-036). `kRestartTimeoutMs` = 2000 ms: zmierzone 1018–1027 ms, z czego ok. 1000 ms to celowa przerwa `kRestartDelayMs`, a sam start do `kRunning` trwa 16–22 ms. Zapas ok. 970 ms, ponad 40 razy więcej niż zmierzony start, pokrywa obciążenie, build Debug i dłuższe wczytywanie pliku scenariusza. Limit jest krótszy niż opóźnienie startu odtwarzania Providera (3000 ms, D-021), więc o przerwie w danych po awarii Providera decyduje to opóźnienie, a nie wznowienie. `kRestartDelayMs` chroni przed pętlą restartów: bez przerwy platforma robiła 89 prób w 15 s, a z nią przy złym pliku powstaje najwyżej ok. 1 wpis Error na sekundę, tyle co `kLogRateLimitS`. Brak limitu prób: platforma nie liczy prób, a limit wymagałby osobnego nadzorcy (odrzucony w D-039); pętlę przerywa żądanie zatrzymania.
+- **Weryfikacja:** integration, z analizą logów `emd` i aplikacji (REQ-25); czasy z jednego zegara Machine1; czas awarii = chwila wysłania sygnału przez skrypt testu; scenariusz dłuższy niż przebieg.
+  1. Dla każdej aplikacji osobno, w pracy normalnej: SIGKILL, SIGSEGV, SIGABRT i SIGTERM spoza platformy, po jednym przebiegu na sygnał → nowy proces (inny pid) zgłasza `kRunning` najpóźniej `kRestartTimeoutMs` po sygnale; druga aplikacja ma przez cały przebieg ten sam pid i nie zapisuje wpisów stopu ani startu.
+  2. Po awarii Providera Consumer zapisuje Warn o wejściu w degradację (REQ-14), a po pierwszej liście nowego Providera Warn o wyjściu z niej (REQ-15).
+  3. 5 awarii z rzędu tej samej aplikacji, każda po `kRunning` poprzedniego wznowienia, oraz 5 awarii na zmianę obu aplikacji → każda wznowiona w limicie z punktu 1.
+  4. Awaria obu naraz oraz awaria drugiej aplikacji przed `kRunning` wznawianej pierwszej → wracają obie, każda w limicie liczonym od własnego sygnału.
+  5. Provider z plikiem niezgodnym z formatem przez 15 s: każda próba kończy się wpisem Error i `EXIT_FAILURE` (REQ-27); kolejne starty są co najmniej `kRestartDelayMs` od siebie, a każdy następuje najpóźniej `kRestartTimeoutMs` po końcu poprzedniej próby; po żądaniu zatrzymania (powtórzonym jak w punkcie 7, jeśli procesy wrócą) przez 5 s nie startuje żaden proces.
+  6. Zatrzymanie na żądanie całego systemu i każdej aplikacji osobno, ponad `kRestartDelayMs` po ostatniej awarii → zatrzymane procesy kończą się kodem 0 i przez 5 s żaden z nich nie startuje ponownie.
+  7. Żądanie zatrzymania w ciągu `kRestartDelayMs` po awarii, w osobnych przebiegach: całego systemu, samego Consumera (praca tylko z Providerem) i samego Providera (praca tylko z Consumerem); jeśli wznowienie je nadpisze, to samo żądanie powtórzone po wznowieniu → procesy objęte żądaniem zatrzymane i przez 5 s żaden z nich nie startuje ponownie.
+  - review: kod w `apps/` nie dołącza nagłówków `ara/sm/` i nie uruchamia procesów.
+- **Źródło:** Prośba ludzi P-013 i decyzja D-037; mechanizm w konfiguracji platformy: D-039; próby F2-16 (Machine1, WSL2, bez obciążenia; `.claude/skills/capi-integration/SKILL.md`, sekcja „Wznawianie FcwGroup po awarii procesu”): nowy proces 1003–1008 ms po SIGKILL, `kRunning` po 1018–1027 ms, ponawianie co ok. 1,07–1,2 s bez limitu, State Management bez licznika prób, nadpisanie zatrzymania w ciągu 1 s po awarii. Wartości `kRestartTimeoutMs` i `kRestartDelayMs`: DEC-18 i DEC-19 [ZATWIERDZONE – ludzie, 2026-12-16, D-040].
+
+### 3.11 Podsumowanie
 
 | Obszar | Wymagania | Liczba |
 |---|---|---|
@@ -293,7 +319,8 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 | `ara::log` | REQ-25 | 1 |
 | `ara::exec` | REQ-26 | 1 |
 | Provider (scenariusz) | REQ-27 | 1 |
-| **Razem** | | **27** |
+| Wznawianie po awarii | REQ-28 | 1 |
+| **Razem** | | **28** |
 
 Wstępny przydział do komponentów i rodzaj testu (pełna macierz REQ → komponent → test: `docs/architecture.md`, F1):
 
@@ -314,10 +341,11 @@ Wstępny przydział do komponentów i rodzaj testu (pełna macierz REQ → kompo
 | 23–24 | `fcw_consumer` | integration |
 | 25 | `radar_provider`, `fcw_consumer` | integration + review |
 | 26 | `radar_provider`, `fcw_consumer` | integration |
+| 28 | platforma (konfiguracja EM i State Management), obie aplikacje jako obiekt testu | integration + review |
 
 ## 4. Decyzje ludzi
 
-Każda decyzja: alternatywy, rekomendacja Architekta, status. Zapis decyzji: `docs/decisions.md`. Ludzie zatwierdzili rekomendacje we wszystkich 17 decyzjach (2026-12-15): siedem w D-019, dziesięć w D-020. Zatwierdzenie nie jest zamrożeniem.
+Każda decyzja: alternatywy, rekomendacja Architekta, status. Zapis decyzji: `docs/decisions.md`. Ludzie zatwierdzili rekomendacje we wszystkich 19 decyzjach: 17 w dniu 2026-12-15 (siedem w D-019, dziesięć w D-020) oraz DEC-18 i DEC-19 w dniu 2026-12-16 (D-040, wersja 1.1, REQ-28). Zatwierdzenie nie jest zamrożeniem.
 
 ### Wyprowadzenie progów TTC (podstawa DEC-03)
 
@@ -375,6 +403,8 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 | DEC-15 | `kShutdownTimeoutMs` | 500 / **1000** / 3000 ms | **1000 ms** | Pętla `helloworld-cm` śpi 1000 ms; nasza pętla cyklu 50 ms mieści się z zapasem | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-16 | `kLogRateLimitS` | brak limitu / **1 s** / 5 s | **1 s** | Przy 20 Hz bez limitu uszkodzony scenariusz daje 20 wpisów/s | **zatwierdzone** 2026-12-15 (D-020) |
 | DEC-17 | Koniec scenariusza w Providerze | (a) stop publikacji, usługa nadal oferowana; (b) zapętlenie; (c) zakończenie procesu | **(a)** | Daje test timeoutu bez zabijania procesu; (c) myli koniec scenariusza z awarią w `ara::exec` | **zatwierdzone** 2026-12-15 (D-019) |
+| DEC-18 | Limit czasu wznowienia `kRestartTimeoutMs` (REQ-28) | 1500 / **2000** / 3000 ms | **2000 ms** | Zmierzone 1018–1027 ms, w tym 1000 ms celowej przerwy; 2000 ms daje ok. 970 ms zapasu na obciążenie i build Debug. 1500 ms zostawia ok. 470 ms i może zawieść pod obciążeniem bez awarii systemu; 3000 ms nic nie daje testom, a zrównuje się z opóźnieniem startu odtwarzania (D-021) | **zatwierdzone** 2026-12-16 (D-040) |
+| DEC-19 | Ponawianie wznowień (REQ-28) | (a) bez limitu prób, przerwa `kRestartDelayMs` = 1000 ms przed każdą próbą; (b) limit prób (np. 5), potem system zatrzymany z wpisem Error; (c) rosnąca przerwa między próbami | **(a)** | (a) działa samą konfiguracją platformy i jest sprawdzone w F2-16; zły plik daje ok. 1 wpis Error na sekundę, aż do zatrzymania na żądanie. (b) wymaga osobnego nadzorcy, bo State Management nie liczy prób (odrzucone w D-039). (c) samą konfiguracją sprawdzoną w F2-16 się nie da [NIEPEWNE] | **zatwierdzone** 2026-12-16 (D-040) |
 
 ## 5. Poza zakresem
 
@@ -385,7 +415,7 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 - Śledzenie obiektów, fuzja czujników, filtracja szumu w `fcw_core`, ETTC z przyspieszeniami (ISO 15623 3.21).
 - Unikalność `id` obiektów – `id` służy tylko do logów i rozstrzygania remisów.
 - Dwie maszyny (`capi_demo`), E2E, SecOC, bezpieczeństwo, ISO 26262 (ASIL).
-- Moduły opcjonalne `ara::per`, `ara::phm`, `ara::sm`, CARLA – decyzja ludzi (AGENTS.md).
+- Moduły opcjonalne `ara::per`, `ara::phm`, CARLA – decyzja ludzi (AGENTS.md). API `ara::sm` w aplikacjach też jest poza zakresem; wznawianie po awarii (REQ-28) daje sama konfiguracja State Management w platformie (D-037, D-039, D-040).
 - Wydajność na docelowym sprzęcie samochodowym; wymagania czasowe dotyczą tylko Machine1.
 
 ## 6. Słownik
@@ -412,6 +442,8 @@ REQ-20 liczy czas od wysłania ObjectList do końca wysłania DriverWarning. Sk�
 | Event / Field | Rodzaje elementów usługi `ara::com`: zdarzenie / wartość z powiadomieniem |
 | `ara::core::Result` | Typ wyniku z wartością albo kodem błędu (`ErrorCode`), zamiast wyjątków |
 | EM, `emd` | Execution Manager – proces CAPI uruchamiający i zatrzymujący aplikacje |
+| SM, `smd` | State Management – proces CAPI, który zmienia stany grup procesów; jego konfiguracja wznawia aplikacje po awarii (REQ-28) |
+| Nieoczekiwany koniec procesu | Zakończenie procesu aplikacji, o które platforma nie prosiła (REQ-28) |
 | `ExecutionState` | Stan zgłaszany przez aplikację do EM (`kRunning`, `kTerminating`) |
 | DLT | *Diagnostic Log and Trace* – protokół logów `ara::log` |
 | Cykl | Okres publikacji ObjectList (`kCyclePeriodMs`) |
@@ -445,3 +477,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.3.1 | 2026-12-16 | Poprawka REQ-13 przed zamrożeniem (F1-10, zgoda ludzi D-023): w treści i weryfikacji (2) „plik niepoprawny składniowo” zastąpiony plikiem niezgodnym z `model/scenario_format.md` (format w wersji 1), z odnośnikiem do tabeli błędów pliku scenariusza w `docs/architecture.md`, 2.2; REQ-27 – to samo kryterium dla wpisu Error i `EXIT_FAILURE` zamiast „nie da się sparsować”. Wartości obiektów nadal przechodzą bez filtrowania. Dokument nie jest zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Treść wymagań bez zmian względem 0.3.1 |
 | 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji (1), w nagłówku i w REQ-01, 19, 20, 24. REQ-25: wyjątek D-031 – nieudane `Initialize()` albo `Deinitialize()` daje `EXIT_FAILURE` bez wpisu w logu, z uzasadnieniem, weryfikacją review i źródłem. REQ-16: odsyłacz do tego wyjątku, `HasValue()` obowiązuje nadal. Progi, liczby, numeracja REQ i status ZAMROŻONE bez zmian |
+| 1.1 | 2026-12-16 | **Zatwierdzone przez ludzi (D-040)**, F2-17, na podstawie D-037 i D-039. Nowa sekcja 3.10 z REQ-28 (wznowienie aplikacji po nieoczekiwanym końcu procesu), dawne Podsumowanie to teraz 3.11 (28 wymagań, wiersz 28 w przydziale). Nowe stałe `kRestartTimeoutMs` 2000 ms i `kRestartDelayMs` 1000 ms (1.2) oraz decyzje DEC-18 i DEC-19 (4). Poza zakresem: `ara::sm` jako API aplikacji, a konfiguracja State Management jest używana. Słownik: SM i nieoczekiwany koniec procesu. Znacznik [ZATWIERDZONE – ludzie, 2026-12-16, D-040] przy REQ-28, DEC-18, DEC-19 i nowych stałych; status ZAMROŻONE z zatwierdzeniem wersji 1.1. Poprawka przy zatwierdzeniu: wyjątek „Zatrzymanie na żądanie” w REQ-28 obejmuje żądanie zatrzymania całego systemu albo jednej aplikacji, a punkt 7 weryfikacji także przypadki z jedną aplikacją. REQ-01–REQ-27, ich stałe i decyzje DEC-01–DEC-17 bez zmian; REQ-14, 15, 26 i 27 sprawdzone, nie przeczą REQ-28 |

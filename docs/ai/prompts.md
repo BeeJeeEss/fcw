@@ -1676,3 +1676,27 @@ Dozwolone: tylko Twój katalog roboczy. Repo tylko do odczytu. Kontenera nie uż
 W odpowiedzi: ścieżka łatki, pełna treść REQ-28, tekst dla ludzi, lista pozostałych zmian (plik, sekcja, jedno zdanie), wynik `git apply --check`.
 REQ: nowe REQ-28; przegląd 14, 15, 26, 27.
 ```
+
+## P-014 · 2026-12-16 · Ludzie → Orkiestrator · Zgoda na kontrakt v1.1
+
+Odpowiedzi na trzy pytania Orkiestratora o wznawianie po awarii: limit czasu „2 s”, liczba prób „Próby bez limitu”, REQ-28 w wersji 1.1 „Tak, zatwierdzam”.
+
+Wynik: D-040.
+
+## M-062 · 2026-12-16 · Orkiestrator → Architekt · F2-17 wpisanie kontraktu v1.1
+
+```text
+F2-17, część 2: ludzie zatwierdzili kontrakt v1.1 (D-040, 2026-12-16). Pracujesz w ~/OpenBot/Shared/fcw.
+
+Zgoda ludzi: REQ-28 w wersji 1.1 tak; DEC-18 = 2000 ms; DEC-19 = bez limitu prób, przerwa 1000 ms. Wszystkie trzy zgodnie z Twoją rekomendacją. To zgoda na zmianę zamrożonych plików tylko w tym zakresie.
+
+Zrób:
+1. Nałóż swoją łatkę f2-17_contract_v1.1.patch na docs/requirements.md i docs/architecture.md (HEAD 4c1efed, `git apply --check` przechodzi).
+2. Jedna poprawka treści, REQ-28, „Zatrzymanie na żądanie”: wyjątek obejmuje teraz tylko zatrzymanie systemu, a lista Recover wysyła Running po 1 s bez względu na to, jaki stan żądano wcześniej, więc nadpisuje też zatrzymanie jednej aplikacji (ProviderOnly, ConsumerOnly). Wyjątek ma obejmować żądanie zatrzymania całego systemu albo jednej aplikacji; kolejne żądanie po wznowieniu musi zadziałać. Ludzie zatwierdzili zdanie „Polecenie zatrzymania w 1. sekundzie po awarii może wymagać powtórzenia”, więc to się w nim mieści. Wyrównaj punkt 7 weryfikacji (dodaj przypadek z jedną aplikacją) i ograniczenie w architekturze 4.6. Dla jednej aplikacji to wniosek z mechanizmu, bez osobnej próby: zaznacz to w 4.6 jako [NIEPEWNE], sprawdzi test REQ-28 w F3.
+3. Usuń stan projektu: wersja 1.1, status „ZAMROŻONE 2026-12-16 (D-023), wersja 1.1 zatwierdzona przez ludzi (D-040)”. Każdy znacznik [PROJEKT v1.1 – czeka na zgodę ludzi (F2-17)] zamień na [ZATWIERDZONE – ludzie, 2026-12-16, D-040] przy REQ-28, DEC-18, DEC-19 i obu stałych, a w pozostałych miejscach usuń razem z definicją. DEC-18 i DEC-19: status „zatwierdzone”. Zdania „Wszystkie 17 decyzji” i podobne w obu plikach wyrównaj do 19. „Do decyzji ludzi” w sekcji 10 architektury przenieś do „Ustalone”. Wiersze historii 1.1: zatwierdzone (D-040), w tym poprawka z punktu 2.
+4. Nic więcej nie zmieniaj: REQ-01–27, stałe, DEC-01–17, model/, ARXML bez zmian. model/ zostaje w wersji 1.0.1.
+
+Kryteria: zmienione tylko te dwa pliki; `grep -n "PROJEKT v1.1\|czeka na zgodę" docs/requirements.md docs/architecture.md` → 0 wierszy; 28 nagłówków REQ, 19 wierszy DEC; `git diff --check` czysto.
+Dozwolone: edycja tych dwóch plików. Pozostałe dokumenty (docs/decisions.md, docs/status.md, docs/ai/prompts.md, AGENTS.md) zmieniam ja, nie ruszaj ich. Bez commitów i tagów, bez kontenera, do ludzi nie piszesz.
+W odpowiedzi: wyniki tych sprawdzeń i pełny nowy tekst „Zatrzymanie na żądanie” i punktu 7.
+```

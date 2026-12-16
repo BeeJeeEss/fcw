@@ -2,18 +2,18 @@
 
 | Pole | Wartość |
 |---|---|
-| Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.0.1 |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja 1.0.1, tylko opisy: wyjątki z D-031 i D-032 w sekcjach 2.3, 5 i 7 (D-033) |
+| Status | **ZAMROŻONE 2026-12-16 (D-023), wersja 1.1 zatwierdzona przez ludzi (D-040).** Zmiany tylko przez Architekta za zgodą ludzi. |
+| Wersja | 1.1 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja 1.0.1, tylko opisy: wyjątki z D-031 i D-032 w sekcjach 2.3, 5 i 7 (D-033); wersja 1.1: wznawianie po awarii, REQ-28, DEC-18, DEC-19 (D-040) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11, F2-14 |
-| Wymagania | `docs/requirements.md` v1.0.1 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11, F2-14, F2-17 |
+| Wymagania | `docs/requirements.md` v1.1 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
 
-- Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery. Ludzie zatwierdzili też regułę spoza listy DEC: obiekty poza zasięgiem i odrzucanie listy (D-022).
+- Wszystkie 19 decyzji DEC jest zatwierdzonych przez ludzi: DEC-01–DEC-17 w D-019 i D-020 (2026-12-15), DEC-18 i DEC-19 w D-040 (2026-12-16). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery. Ludzie zatwierdzili też regułę spoza listy DEC: obiekty poza zasięgiem i odrzucanie listy (D-022).
 - **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje; ludzie zatwierdzili je przy zamrożeniu (D-023) i obowiązuje tak samo jak DEC. Do wersji 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę. Pełna lista: sekcja 10.
 - **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
 - Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
@@ -296,7 +296,7 @@ sequenceDiagram
 
 - Kolejność startu procesów jest dowolna (REQ-23).
 - **Szukanie usługi (F1-09, REQ-23 bez zmian).** Handler `StartFindService` tylko zapisuje uchwyt pod mutexem aplikacji (sekcja 5), nie robi nic więcej. `StopFindService` woła pętla główna zaraz po znalezieniu usługi (w F1-09: w następnym obiegu po pierwszym zgłoszeniu, gdy wątek CAPI skończył jego obsługę). Przy zamykaniu (4.5) woła je tylko wtedy, gdy usługi nie znaleziono. Powód: `StopFindService` przy zamykaniu może się zakleszczyć z wątkiem CAPI, gdy nadawca znika w tej samej chwili, a wtedy `emd` zabija proces po `ExitTimeout`. Źródło: `.claude/skills/capi-integration/SKILL.md`, sekcja k, „Szukanie usługi: StartFindService (F1-09)”.
-- Odwrotna kolejność `kRunning` i sprawdzenia pliku ukryłaby błąd scenariusza przed `emd`. Jak `emd` reaguje na wyjście procesu przed `kRunning`: [NIEPEWNE].
+- Odwrotna kolejność `kRunning` i sprawdzenia pliku ukryłaby błąd scenariusza przed `emd`. Wyjście procesu przed `kRunning` platforma traktuje jak awarię i uruchamia proces ponownie co ok. 1 s, aż do zatrzymania na żądanie; przy złym pliku każda próba kończy się tak samo (4.6, REQ-28, F2-16).
 - **Opóźnienie startu odtwarzania** `kStartDelayMs` = 3000 ms, zmieniane argumentem (D-021). Powód: Skeleton nie daje Providerowi informacji o subskrybentach (w `P/skeleton/` nie ma takiej funkcji), a próbki wysłane przed subskrypcją przepadają. W F0-06 (przebieg 2) subskrypcja przyszła ok. 1,3 s po pierwszym `Update`, w F1-01 przyjęto 8 s (`apps/f0_smoke/probe_provider/src/latency_provider.cc:27`). Bez opóźnienia test „N ramek → N list” (REQ-27) będzie czasem gubił początek.
 
 ### 4.2 Normalny cykl
@@ -391,6 +391,47 @@ sequenceDiagram
 - Handler sygnału nie woła `ara::` ani nie budzi pętli, bo w handlerze sygnału wolno niewiele. Pętla i tak budzi się najpóźniej co `kCyclePeriodMs`.
 - Opóźnienie startu i czekanie po końcu scenariusza też są dzielone na odcinki po najwyżej `kCyclePeriodMs`.
 - `EXIT-TIMEOUT-VALUE` w manifeście musi być większe niż `kShutdownTimeoutMs` (1000 ms, DEC-15), bo potem `emd` wysyła SIGKILL.
+- SIGTERM spoza `emd` aplikacja obsługuje tak samo, ale dla platformy to nieoczekiwany koniec: proces startuje ponownie (4.6, REQ-28).
+
+### 4.6 Wznowienie po awarii (REQ-28, D-039, D-040)
+
+Przykład: awaria Providera w pracy normalnej. Awaria Consumera przebiega tak samo, z rolami zamienionymi jak w opisie niżej.
+
+```mermaid
+sequenceDiagram
+    participant EM as emd
+    participant SM as smd (FcwSM)
+    participant P as radar_provider
+    participant C as fcw_consumer
+    Note over P: awaria: sygnał albo wyjście bez żądania
+    P--xEM: koniec procesu, o który EM nie prosił
+    EM->>EM: FcwGroup w Undefined
+    EM->>SM: błąd wykonania FcwGroup
+    SM->>SM: FcwSM: Initial → Recover, Sleep 1 s
+    C->>C: brak list, kUnavailable po 150–200 ms (4.3)
+    SM->>EM: SetFunctionGroupState FcwGroup Running
+    SM->>SM: FcwSM wraca do Initial, potem Sync
+    EM->>P: start tylko brakującego procesu
+    P->>EM: kRunning, 1018–1027 ms po awarii
+    P->>C: OfferService, po 3 s pierwsza ramka scenariusza
+    C->>C: ten sam proxy, wyjście z degradacji (REQ-15)
+```
+
+- **Kto wykrywa:** `emd`. Proces, który kończy się bez żądania (dowolny sygnał, dowolny kod wyjścia, także 0, także przed `kRunning`), przełącza FcwGroup w Undefined, a `emd` zgłasza błąd wykonania do `smd`. Inne grupy i procesy platformy się nie zmieniają. Aplikacje nic nie wykrywają, nie wołają `ara::sm` i nie mają kodu wznawiania.
+- **Kto uruchamia:** maszyna stanów `FcwSM` w `smd`. Każdy błąd z FcwGroup przełącza ją do Recover, a lista Recover to: Sleep 1 s (`kRestartDelayMs`), `FcwGroup.Running`, powrót `FcwSM` do Initial, `Sync`. `emd` uruchamia tylko brakujący proces. Powrót do Initial przed `Sync` sprawia, że nieudane wznowienie nie blokuje następnych. Konfiguracja: `config/fcw/model/machine1/fcw_state_machine.arxml`; Sleep i powrót do Initial dopisuje `scripts/fcw_deploy.sh` (`scripts/lib/fcw_sm_patch.py`), bo `ara-gen` nie przenosi ich z ARXML. Właściciel: Integrator CAPI. Szczegóły: `.claude/skills/capi-integration/SKILL.md`, „Wznawianie FcwGroup po awarii procesu”.
+- **Co widzi druga aplikacja po awarii Providera:** Consumer pracuje dalej w tym samym procesie. Proxy zostaje (sekcja 5, D-032), a `kUnavailable` daje zwykły timeout (4.3). Nowy Provider oferuje usługę i po `kStartDelayMs` (D-021) nadaje scenariusz od pierwszej ramki. Ten sam proxy dostaje listy, a Consumer wychodzi z degradacji przy pierwszej z nich (F2-16). `timestamp_ns` rośnie dalej, bo zegar jest wspólny dla maszyny (DEC-09), więc REQ-12 przyjmuje listy nowego Providera.
+- **Co widzi druga aplikacja po awarii Consumera:** Provider nadaje dalej; próbki bez odbiorcy przepadają. Nowy Consumer startuje jak w 4.1: `kUnavailable`, wyszukanie usługi, subskrypcja. Pierwszą listę dostaje 57–98 ms po `kRunning`, gdy Provider nadaje. Odbiorcy DriverWarning przez ok. 1 s nie dostają publikacji. Czy istniejący proxy odbiorcy dostaje potem wartości od nowego Consumera, F2-16 nie sprawdzało [NIEPEWNE]; test REQ-28 opiera się na logach.
+- **Awaria obu naraz i awaria w czasie wznawiania:** wracają obie aplikacje (F2-16).
+
+**Ograniczenia:**
+
+- Żądanie zatrzymania wysłane w ciągu 1 s po awarii zostaje nadpisane przez `Running` z listy Recover, bo lista wysyła `Running` bez względu na wcześniej żądany stan: oba procesy startują ponownie. To samo żądanie wysłane po wznowieniu działa (REQ-28, wyjątek przy zatrzymaniu). Dla `FcwGroup.Off` sprawdzone w F2-16. Dla `ProviderOnly` i `ConsumerOnly` to wniosek z mechanizmu, bez osobnej próby [NIEPEWNE]; sprawdzi to test REQ-28 w F3 (punkt 7 weryfikacji).
+- Awaria w `ProviderOnly` albo `ConsumerOnly` kończy się stanem `Running`: startuje też druga aplikacja, bo lista Recover zna tylko `Running`.
+- Brak limitu prób (DEC-19): przy złym pliku scenariusza Provider co ok. 1,07 s zapisuje Error i kończy się `EXIT_FAILURE` (REQ-27), aż do `FcwGroup.Off`.
+- Awarii `emd` i `smd` nic nie wznawia. Zawieszenia aplikacji, której proces działa dalej, platforma nie wykrywa (bez `ara::phm`).
+- Wznowiony Provider zaczyna scenariusz od początku, więc oczekiwane wyniki scenariusza (`model/scenario_format.md`) nie obowiązują w przebiegu z awarią Providera.
+- Awaria procesu w trakcie zatrzymania na żądanie mogłaby wywołać zbędne wznowienie (D-038) [NIEPEWNE: w F2-16 niesprawdzone].
+- Nie sprawdzono pracy pod obciążeniem ani pętli wznowień dłuższej niż 15 s.
 
 ## 5. Wątki i dane wspólne
 
@@ -418,7 +459,7 @@ Szczegóły sprawdzone w CAPI:
 - **Pusta kolejka:** `GetNewSamples` zwraca wtedy `kMaxSamplesReached` i CAPI zapisuje Warn (`N/proxy/nsomeip_event.h:308-314`). Traktujemy to jako „brak danych”, nie jako błąd. Dlatego pętla woła `GetNewSamples` tylko po obudzeniu przez handler.
 - **Handler po wyłączeniu:** CAPI kopiuje handler i woła go poza blokadą (`N/proxy/nsomeip_event.h:589-594`), więc może on zadziałać jeszcze chwilę po `UnsetReceiveHandler`. Handler trzyma `std::shared_ptr` na mały obiekt ze znacznikiem, a nie wskaźnik na aplikację.
 - **Find handler:** bywa wołany od razu w wątku wywołującym albo w wątku CAPI pod blokadą CAPI (`com/com/src/nsomeip/src/nsomeip_runtime.cpp:2229,2492-2575`). Dlatego tylko przekazuje uchwyt. Proxy tworzy pętla główna.
-- **Zniknięcie usługi (D-032):** po znalezieniu usługi pętla woła `StopFindService` (4.1), więc find handler nie zgłasza już zniknięcia nadawcy. Proxy zostaje i Consumer nie szuka usługi od nowa. Gdy nadawca znika, listy przestają przychodzić, a poziom `kUnavailable` ustawia zwykły timeout (4.3), bez osobnej ścieżki. Powrót nadawcy do tego samego proxy widziano w F1-09 tylko w jednym przebiegu: po restarcie nadawca znów wysyłał do tego proxy. To nie jest jeszcze potwierdzone; próbę powtórzymy na prawdziwej parze `radar_provider` i `fcw_consumer`. Jeśli powrót nie zadziała, Consumer zostaje w degradacji (`kUnavailable`). Szukanie od nowa jest tylko po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` (sekcja 7). `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
+- **Zniknięcie usługi (D-032):** po znalezieniu usługi pętla woła `StopFindService` (4.1), więc find handler nie zgłasza już zniknięcia nadawcy. Proxy zostaje i Consumer nie szuka usługi od nowa. Gdy nadawca znika, listy przestają przychodzić, a poziom `kUnavailable` ustawia zwykły timeout (4.3), bez osobnej ścieżki. Powrót nadawcy do tego samego proxy widziano w F1-09 tylko w jednym przebiegu: po restarcie nadawca znów wysyłał do tego proxy. Na prawdziwej parze `radar_provider` i `fcw_consumer` potwierdziły to próby wznawiania F2-16: po wznowieniu Providera Consumer wraca przy pierwszej liście, bez własnego restartu (4.6). Szukanie od nowa jest tylko po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` (sekcja 7). `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
 
 **Odrzucona możliwość:** liczenie w samym handlerze pod wspólnym mutexem. Oszczędza jedno przełączenie wątku, ale blokuje wątek CAPI na czas obliczeń i publikacji, a logika i timeout wymagają wtedy wspólnej blokady. Koszt przełączenia nie był mierzony; sprawdzi go pomiar REQ-20 w F3. Budżet na obliczenia i przełączenie to co najmniej 16 ms w ponad 99 % cykli (`docs/requirements.md`, „Budżet opóźnienia”).
 
@@ -446,6 +487,8 @@ Ograniczenie częstości nie dotyczy wejścia w degradację i wyjścia z niej: k
 | `Deinitialize` | `EXIT_FAILURE` bez wpisu w logu (D-031) |
 
 Wyjątek D-031: poza okresem między `Initialize` i `Deinitialize` `ara::log` nie ma gwarancji działania, a jedynym pewnym sygnałem błędu jest `Result` (`core/src/core/include/ara/core/initialization.h:48-67`, `147-165`). REQ-25 zabrania innych wyjść, więc nie ma też wpisu na `std::cerr`. Przyczynę widać po kodzie wyjścia w logu `emd`. Sprawdzenie `HasValue()` obowiązuje nadal (REQ-16).
+
+Każde `EXIT_FAILURE` z tej tabeli w pracy normalnej jest dla platformy nieoczekiwanym końcem: aplikacja startuje ponownie po ok. 1 s (4.6, REQ-28).
 
 Konstruktory klas z `ara-gen` wołają `ValueOrThrow`, dlatego używamy tylko statycznych `Create()`, które zwracają `Result` (REQ-17).
 
@@ -482,6 +525,7 @@ Rodzaje testów jak w `docs/requirements.md`, sekcja 1.
 | REQ-25 | logowanie | obie aplikacje | `main.cc`, `rate_limited_log` | integration, review |
 | REQ-26 | cykl życia | obie aplikacje | `main.cc`, `*_app` | integration |
 | REQ-27 | odtwarzanie scenariusza | `radar_provider` | `provider_app`, `scenario_reader` | integration |
+| REQ-28 | wznowienie po awarii | platforma: `emd`, `smd` (`FcwSM`); obie aplikacje jako obiekt testu | `config/fcw/model/machine1/fcw_state_machine.arxml`, `scripts/fcw_deploy.sh` | integration, review |
 
 Dodatkowo parser `scenario_reader` może mieć testy jednostkowe błędnych wierszy na hoście. Uzupełniają one REQ-13 i REQ-27, ale nie zastępują testów integracyjnych.
 
@@ -503,6 +547,8 @@ Dodatkowo parser `scenario_reader` może mieć testy jednostkowe błędnych wier
 | Event w skeletonie: `Send` | `P/skeleton/event.h:342` |
 | Field w skeletonie: `Update` | `P/skeleton/field.h:658` |
 
+REQ-28 nie dodaje API: aplikacje nie wołają `ara::sm`, wznawianie daje konfiguracja `smd` (4.6).
+
 ## 10. Otwarte sprawy
 
 Ustalone:
@@ -518,10 +564,11 @@ Ustalone:
 | 7 | Odbiorca DriverWarning dostaje `level` spoza 0–3 (3.2, uwaga w REQ-24) | traktuje go jak `kUnavailable` | D-023 |
 | 8 | Głębokość kolejki ObjectList w Consumerze (5) | `Subscribe(4)` | D-023 |
 | 9 | Identyfikatory kontekstu logów (6) | `RADP` i `FCWC` | D-023 |
+| 10 | Wznawianie po awarii (4.6, REQ-28) | REQ-28 w wersji 1.1; `kRestartTimeoutMs` = 2000 ms (DEC-18); bez limitu prób, przerwa `kRestartDelayMs` = 1000 ms (DEC-19) | D-040 |
 
 Punkty 3–5 i 7–9 są poza DEC; ludzie zatwierdzili je przy zamrożeniu kontraktów (D-023), a w tekście mają znacznik [POZA DEC – zatwierdzone przy zamrożeniu (D-023)]. Punkty 8 i 9 dotyczą tylko kodu aplikacji, nie kontraktu.
 
-Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), reakcja `emd` na wyjście przed `kRunning` (4.1), czekanie z zegarem monotonicznym w GCC 9 (5).
+Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), czekanie z zegarem monotonicznym w GCC 9 (5).
 
 ## 11. Historia zmian
 
@@ -533,3 +580,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | 0.4 | 2026-12-15 | F1-08: wyniki próby F1-07 (3.1, 3.2), w tym zmierzone 684 B danych listy 32 obiektów (700 B z nagłówkiem); reguła dla odbiorców: `level` spoza 0–3 jak `kUnavailable` [PROPOZYCJA – poza DEC] (3.2); pełna lista propozycji w sekcji 10 (dodane punkty 7–9); w tabeli publikacji dopisana lista odrzucona w degradacji, zgodnie z REQ-21. Nie zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Reguła szukania usługi z F1-09 (4.1, diagramy 4.1 i 4.5): handler `StartFindService` tylko zapisuje uchwyt, `StopFindService` zaraz po znalezieniu, przy zamykaniu tylko bez znalezionej usługi. REQ-23 bez zmian. Poza tym treść bez zmian względem 0.4 |
 | 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji (1), w nagłówku, w 3.2, 5 i 6; w sekcji 10 punkty 3–5 i 7–9 przeniesione do „Ustalone” z D-023. Sekcja 7: nieudane `Initialize` i `Deinitialize` to `EXIT_FAILURE` bez wpisu w logu (D-031), po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` ponowne `StartFindService` z tą samą regułą `StopFindService` (D-032). Sekcja 5, „Zniknięcie usługi”: proxy zostaje, `kUnavailable` daje zwykły timeout (D-032). Sekcja 2.3: plik spoza listy, gdy wymaga go D-030. Wymagania v1.0.1. Progi, liczby, interfejsy, diagramy i ARXML bez zmian |
+| 1.1 | 2026-12-16 | **Zatwierdzone przez ludzi (D-040)**, F2-17, na podstawie D-037 i D-039. Nowa sekcja 4.6: sekwencja wznowienia po awarii (kto wykrywa, kto uruchamia, co widzi druga aplikacja) i ograniczenia. 4.1: wyjście przed `kRunning` wznawiane co ok. 1 s, z listy „Do sprawdzenia w CAPI” (10) usunięte. 4.5: SIGTERM spoza `emd` to nieoczekiwany koniec. Sekcja 5: powrót do tego samego proxy potwierdzony w F2-16. Sekcja 7: `EXIT_FAILURE` prowadzi do wznowienia. Macierz (8): REQ-28. Sekcja 9: bez nowego API. Sekcja 10: wznawianie (REQ-28, DEC-18, DEC-19) w „Ustalone” jako punkt 10. Poprawka przy zatwierdzeniu: ograniczenie w 4.6 obejmuje nadpisanie zatrzymania całego systemu i jednej aplikacji, przypadek jednej aplikacji jako [NIEPEWNE] do testu REQ-28 w F3. Status ZAMROŻONE z zatwierdzeniem wersji 1.1, wymagania v1.1. Interfejsy, ARXML interfejsów, format scenariusza i reakcje z sekcji 7 bez zmian |

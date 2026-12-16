@@ -75,7 +75,7 @@ Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej kata
 - Narzędzia jakości: `clang-format`, `cpplint`, `clang-tidy`. Flagi `-Wall -Wextra -Wpedantic -Werror` dla naszych celów.
 - Nie zmieniamy źródeł CAPI.
 - Kontrakty (`model/`, format scenariuszy) zmienia tylko Architekt, za zgodą ludzi, jako nowa wersja z uzasadnieniem.
-- Obowiązuje kontrakt v1.0.1 (D-033, tag `contract-v1.0.1`; pliki `.arxml` nadal v1.0). Znacznik **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** oznacza liczbę albo regułę spoza listy DEC, zatwierdzoną przez ludzi. Obowiązuje tak samo jak DEC.
+- Obowiązuje kontrakt v1.1 (D-040, tag `contract-v1.1`): wymagania i architektura v1.1, `model/` nadal v1.0.1, pliki `.arxml` v1.0. Znacznik **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** oznacza liczbę albo regułę spoza listy DEC, zatwierdzoną przez ludzi. Obowiązuje tak samo jak DEC.
 - Tester dostaje wymagania, nie implementację. Data engineer liczy oczekiwane wyniki z wymagań, nie z kodu.
 - Zadanie jest skończone, gdy build i testy przechodzą – potwierdzone wynikiem komendy.
 - Surowe dane nie trafiają do repo.
