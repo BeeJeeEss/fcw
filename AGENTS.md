@@ -93,6 +93,7 @@ Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej kata
 | Dodanie testu jednostkowego | `fcw_add_unit_test(<nazwa> SOURCES ... LIBS fcw::core)` |
 | Build z CAPI bez wdrożenia (host wywołuje kontener) | `devcontainer exec --workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi -DCMAKE_TOOLCHAIN_FILE=$SDK_INST_DIR/toolchain/toolchain.cmake -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8'` |
 | Kolejność po dodaniu lub usunięciu pliku `.cc` z `ara::` | najpierw build z CAPI, potem `ci`; inaczej `ci` kończy się błędem, celowo |
+| Świeża kopia repo: dwa buildy w kontenerze przed `ci` (aplikacje i odbiorca testowy) | `reports/build.md`, „Świeża kopia” |
 | Szczegóły | `reports/build.md` |
 | Generowanie kodu `ara-gen` | robi je build z CAPI (`fcw_capi_add_executable()`, `config/README.md`) |
 | Para testowa F0: build, konfiguracja, uruchomienie z oceną, zatrzymanie (Integrator) | `scripts/f0_build.sh`, `scripts/f0_config.sh`, `scripts/f0_run.sh`, `scripts/f0_stop.sh` |

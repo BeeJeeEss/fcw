@@ -1947,3 +1947,5 @@ Kryteria akceptacji: `ci` → exit 0, w logu clang-tidy 22 jednostki, w tym rece
 Dozwolone i zakazane: jak w M-071. W drzewie są niezacommitowane zmiany Integratora w scripts/ i config/ (F3-04), nie ruszaj ich. Każdy build pod blokadą build/container.lock, krótko, bo Integrator mierzy.
 W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
 ```
+
+Wynik F3-05a (M-072): przyjęte. Orkiestrator powtórzył `ci`, `sanitizers`, próbę bez bazy i próbę z podłożonym pominiętym `Result`.
