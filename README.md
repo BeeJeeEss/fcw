@@ -99,9 +99,20 @@ To wybrane wpisy z prawdziwego przebiegu (F3-06, scenariusz pomiarowy: 1260 rame
 
 ### Podgląd na żywo
 
-> W przygotowaniu (F3-13).
+Podgląd pokazuje w terminalu duży kolorowy poziom `DriverWarning` oraz odległość, prędkość i TTC najbliższego obiektu. To TTC służy tylko do podglądu i nie wpływa na ostrzeżenie (D-046).
 
-Podgląd w terminalu pokaże duży kolorowy poziom `DriverWarning` oraz odległość, prędkość i TTC najbliższego obiektu; to TTC służy tylko do podglądu i nie wpływa na ostrzeżenie (D-046). Opis znajdzie się w [`config/README.md`](config/README.md), w sekcji „Podgląd na żywo”.
+```bash
+scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv            # na żywo; Ctrl+C kończy i zatrzymuje platformę
+scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv --log 5    # dodatkowo 5 ostatnich wpisów logu
+scripts/fcw_live.sh --replay capture.csv --speed 2                # zapisany przebieg, bez platformy, 2 razy szybciej
+scripts/fcw_log_color.sh                                          # kolorowy log bieżącego przebiegu
+```
+
+- **Opóźnienie:** obraz na żywo jest dziś spóźniony, zwykle o 5–10 s, bo odbiorca testowy zapisuje dane porcjami. Samo ostrzeżenie w `fcw_consumer` nie jest przez to opóźnione.
+- **Odtwarzanie:** w miejsce `capture.csv` podaj plik z katalogu wyników wcześniejszego przebiegu.
+- **Kolorowy log:** `scripts/fcw_log_color.sh` przyjmuje też ścieżkę do zapisanego logu albo `-` (dane z potoku).
+
+Pozostałe opcje i katalog wyników: [`config/README.md`](config/README.md#podgląd-na-żywo).
 
 ## Testy
 
