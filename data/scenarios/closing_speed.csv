@@ -1,0 +1,10 @@
+# fcw_scenario_version: 1
+# cycle_period_ms: 50
+# row_count: 5
+# source: synthetic, test wymagań FCW v1.0
+time_ms,id,distance_m,rel_speed_mps,quality_pct
+0,1,20.0,5.0,100
+50,1,20.0,0.0,100
+100,1,20.0,-0.05,100
+150,1,20.0,-0.1,100
+200,1,20.0,-0.1001,100

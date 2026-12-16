@@ -1179,3 +1179,25 @@ Dozwolone katalogi: tests/, docs/test-traceability.md. Kontenera CAPI nie używa
 W odpowiedzi: lista plików, liczba testów na REQ, komendy z wynikami, co czeka na F2-05, znalezione błędy, otwarte pytania.
 REQ: 01–12, 14, 15, 17.
 ```
+
+## M-041 · 2026-12-16 · Orkiestrator → Data engineer · F2-04a wyrównanie do D-027
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F2-04 jest przyjęte i zacommitowane. Pytanie o granicę 150/200 ms jest zamknięte: D-025, a Twój walidator robi dokładnie to, co trzeba.
+
+Zadanie F2-04a: wyrównanie tools/scenario_gen/scenario_format.py do D-027 (docs/decisions.md).
+
+Cel: Twój czytnik i scenario_reader w C++ mają zgłaszać ten sam kod i wiersz w przypadkach, których tabela błędów nie wymienia wprost.
+
+Do zrobienia:
+1. Ścieżka, która jest katalogiem → kFileReadFailed, wiersz 0 (dziś kFileOpenFailed).
+2. row_count ponad zakres uint64 → kInvalidHeader w wierszu row_count (dziś kRowCountMismatch).
+3. time_ms ponad zakres uint64 → kInvalidNumber w tym wierszu (dziś kInvalidFrameTime).
+4. Dwa nowe pliki w data/scenarios/invalid/ dla punktów 2 i 3, z wpisem w index.csv, tworzone przez generator. Przypadek katalogu tylko sprawdź, bez pliku.
+5. Przejrzyj pozostałe punkty D-027 i zgłoś, jeśli coś jeszcze się różni.
+
+Kryteria akceptacji: generator uruchomiony dwa razy daje identyczne pliki, a istniejące scenariusze i expected nie zmieniają się ani o bajt; walidator rc=0 na całości (21 poprawnych, 10 odrzuconych zgodnie z indeksem) i rc≠0 na każdym pliku z invalid/ osobno.
+Dozwolone katalogi: tools/scenario_gen/, data/scenarios/. Nie czytasz libs/ ani apps/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, pozostałe różnice wobec D-027, otwarte pytania.
+REQ: 13, 27.
+```

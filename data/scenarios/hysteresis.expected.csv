@@ -1,0 +1,11 @@
+time_ms,list,level,object_id,ttc_s
+0,ok,kNone,1,5.0
+50,ok,kPreliminary,1,4.0
+100,ok,kPreliminary,1,4.25
+150,ok,kPreliminary,1,4.5
+200,ok,kNone,1,4.51
+250,ok,kCollision,1,3.0
+300,ok,kCollision,1,3.4
+350,ok,kCollision,1,3.5
+400,ok,kPreliminary,1,3.6
+450,ok,kNone,1,4.51

@@ -1,0 +1,9 @@
+file,code,line
+invalid_text.csv,kInvalidText,6
+invalid_header.csv,kInvalidHeader,2
+invalid_columns.csv,kInvalidColumns,5
+invalid_row.csv,kInvalidRow,7
+invalid_number.csv,kInvalidNumber,6
+invalid_frame_time.csv,kInvalidFrameTime,6
+row_count_mismatch.csv,kRowCountMismatch,3
+no_frames.csv,kNoFrames,5

@@ -1,0 +1,6 @@
+# fcw_scenario_version: 1
+# cycle_period_ms: 50
+# row_count: 1
+# source: synthetic, test parsera
+time_ms,id,distance_m,rel_speed_mps,quality_pct
+0,1,1e999,-10.0,100

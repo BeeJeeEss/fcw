@@ -1,0 +1,12 @@
+time_ms,list,level,object_id,ttc_s
+0,ok,kNone,,no_ttc
+50,ok,kNone,,no_ttc
+100,ok,kNone,1,20.0
+150,ok,kNone,1,19.95
+200,ok,kNone,1,19.9
+250,ok,kNone,,no_ttc
+300,ok,kNone,,no_ttc
+350,ok,kNone,,no_ttc
+400,ok,kNone,,no_ttc
+450,ok,kNone,,no_ttc
+500,ok,kNone,,no_ttc

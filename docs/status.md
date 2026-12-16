@@ -14,7 +14,8 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zlecone |
 | F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zlecone |
 | F2-03 | Developer Consumer | `fcw_core`: wszystkie nagłówki publiczne, CMake, `ttc` (M-036) | zrobione, przyjęte: `ci` → exit 0, 6 z 6 nagłówków kompiluje się osobno, stałe zgodne z wymaganiami (sprawdzone przez Orkiestratora). Testów jednostkowych jeszcze nie ma (F2-07). Decyzja: D-026 |
-| F2-04 | Data engineer | Scenariusze, oczekiwane wyniki, pliki błędne, walidator (M-037) | zlecone |
+| F2-04 | Data engineer | Scenariusze, oczekiwane wyniki, pliki błędne, walidator (M-037) | zrobione, przyjęte: 21 scenariuszy, 8 plików błędnych; zestaw odtworzony dwa razy, identyczny z repo, walidator → exit 0. Orkiestrator porównał oczekiwane wyniki z `fcw_core`: 2643 ramki, 0 różnic (2 ramki `any` bez porównania poziomu) |
+| F2-04a | Data engineer | Wyrównanie czytnika w Pythonie do D-027, 2 nowe pliki błędne (M-041) | zlecone |
 | F2-05 | Developer Consumer | Reszta `fcw_core`: `object_validator`, `warning_logic`, komentarz D-025 (M-038) | zrobione, przyjęte: w czystej kopii repo `ci` i `sanitizers` → exit 0, clang-tidy i analyze 3 z 3 plików, własna próba Orkiestratora 44 z 44 sprawdzeń (progi, histereza, remisy, timeout, obie kolejności D-025). 11 nieblokujących ostrzeżeń analizatora przy `Expected`, prawdopodobnie fałszywych (D-018). Testy jednostkowe: F2-07 |
 | F2-06 | Developer Provider | `libs/scenario_reader` (M-039) | zlecone |
 | F2-07 | Tester | Testy jednostkowe `fcw_core`, `docs/test-traceability.md` (M-040) | zlecone |
@@ -89,7 +90,7 @@ Developerzy i Tester: bez zadań w F0.
 Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
 - Kandydat do następnej wersji kontraktu, tylko za zgodą ludzi (Architekt, 2026-12-16): w `model/scenario_format.md`, sekcja 6, dopuścić `any` także dla ramki przyjętej 150 albo 200 ms po ostatniej przyjętej, gdy histereza i powrót z degradacji dają różny poziom, oraz w następnych ramkach, aż oba warianty się zrównają. To zmiana reguły, więc nie wchodzi w Q-009 (tam tylko opis znacznika). Na razie wystarcza D-025; Architekt niezależnie doszedł do tego samego.
-- F2, odbiór F2-04 (D-027): walidator Data engineera inaczej klasyfikuje katalog, `row_count` i `time_ms` ponad `uint64`. Wyrównać do D-027. W `data/scenarios/invalid/` nie ma takich plików.
+- F2, zlecone jako F2-04a (D-027): walidator Data engineera inaczej klasyfikuje katalog, `row_count` i `time_ms` ponad `uint64`. Wyrównać do D-027. W `data/scenarios/invalid/` nie ma takich plików.
 - F2, zlecenie testów `scenario_reader` dla Testera: podać D-027.
 - F2, odbiór F2-05 i F2-07 (D-025, wpisane do zleceń): komentarz w `warning_logic.h` ma mówić, że do degradacji wprowadza tylko `CheckTimeout`; testy jednostkowe obu kolejności wywołań przy 150 ms, z `kCollision` i TTC 3,4 s.
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.

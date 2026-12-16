@@ -1,0 +1,10 @@
+time_ms,list,level,object_id,ttc_s
+0,ok,kCollision,1,2.5
+50,rejected,kCollision,,
+100,rejected,kCollision,,
+150,rejected,any,,
+200,rejected,any,,
+250,rejected,kUnavailable,,
+300,rejected,kUnavailable,,
+350,ok,kPreliminary,1,3.4
+400,ok,kNone,,no_ttc
