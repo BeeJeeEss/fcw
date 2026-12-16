@@ -1,14 +1,16 @@
 # Macierz weryfikacji wymagań FCW
 
-Kontrakt v1.1 (D-040), zadania F2-07, F2-08 i F2-20. Rodzaje
+Kontrakt v1.1 (D-040), zadania F2-07, F2-08, F2-20 i F3-06. Rodzaje
 weryfikacji pochodzą z sekcji 8 [architektury](architecture.md).
 Każdy wiersz ocenia wskazany sposób weryfikacji. Wymaganie z kilkoma
 wierszami jest w pełni zaliczone, gdy zaliczono je wszystkie.
 
-Ścieżki logów są względne wobec `~/OpenBot/Shared/fcw_logs/f2/`.
+Ścieżki logów F2 są względne wobec `~/OpenBot/Shared/fcw_logs/f2/`.
+Dowody w sekcji [F3-06](#wyniki-f3-06) są względne wobec
+`~/OpenBot/Shared/fcw_logs/f3/f3-06/`.
 Sekcje audytu oznaczają sekcje [Audytu F2](../reports/audit.md#audyt-f2).
-Logi aplikacji pokazują poziom zgłoszony przez Consumera. Odbiór tego
-poziomu i znacznika czasu przez niezależnego klienta wymaga próby w F3.
+Logi aplikacji pokazują poziom zgłoszony przez Consumera, a CSV sondy
+w F3 potwierdzają odebrany poziom i znacznik czasu.
 
 Liczby w kolumnie „Liczba testów” dotyczą nazwanych testów GoogleTest
 z etykietą CTest `unit`. Jeden test może pokrywać kilka wymagań
@@ -38,26 +40,26 @@ Test locale zaliczono w osobnym przebiegu F2-08 opisanym poniżej.
 | REQ-12 | `FirstTimestampMayBeZeroAndUsesNoneAsPreviousLevel`, `AcceptsExactlyThirtyTwoObjectsIncludingOutOfRange`, `RejectionsPreserveLevelTimestampAndTimeoutDeadline`, `ReportsFirstListErrorInDocumentedOrder`, `AcceptsOutOfRangeListsAndRefreshesTimeout`, `AcceptsMixedInvalidAndOutOfRangeList`, `StartsDegradedUntilFirstAcceptedList`, `TimeoutDoesNotResetTimestampOrdering` | unit | 8 | zaliczone w F2 |
 | REQ-12 | Ciąg niepoprawnych list. W `20261216T084717Z-Running/ara_loader.log` po zaakceptowaniu ramki 1 wystąpiło odrzucenie listy z samymi błędnymi obiektami i przejście z `kCollision` do `kUnavailable` po 150 ms, podczas gdy Provider nadal wysyłał ramki. Późniejsze poprawki dotyczyły wznawiania i zamykania, a ten przebieg dotyczy walidacji podczas pracy. | integration | | zaliczone w F2 |
 | REQ-13 | [Testy czytnika scenariuszy](#testy-czytnika-scenariuszy) | unit | 24 | zaliczone w F2 |
-| REQ-13 | W `20261216T111540Z-Running/ara_loader.log` Provider odrzucił `invalid_header.csv` z Error w wierszu 2 i kodem 1, bez wpisu cyklu lub `kRunning`. W F3 niezależny Proxy ma porównać obiekty i bity pól z poprawnym plikiem zawierającym wartości specjalne oraz potwierdzić brak eventów przy odrzuceniu pliku. | integration | | częściowo w F2, reszta w F3 |
+| REQ-13 | F3-06: cztery przebiegi `sequence` potwierdziły wszystkie obiekty i ich kolejność, bity pól skończonych i ±∞ oraz odebranie NaN. W F2 w `20261216T111540Z-Running/ara_loader.log` błędny nagłówek dał Error w wierszu 2 i kod 1 przed `kRunning`. Niezależny pomiar braku eventów dla odrzuconego pliku pozostaje otwarty. | integration | | częściowo, F3-06 PASS dla poprawnych plików |
 | REQ-14 | `UsesLocalReceiveTimeAndEntersDegradationOnlyOnce`, `RejectionsPreserveLevelTimestampAndTimeoutDeadline`, `AcceptsOutOfRangeListsAndRefreshesTimeout`, `ProcessingAtDeadlineBeforeTimeoutKeepsCollision`, `TimeoutAtDeadlineBeforeProcessingResetsHysteresis`, `EarlierLocalTimePreservesCollisionWarning` | unit | 6 | zaliczone w F2 |
-| REQ-14 | W `f2-16/20261216T111358Z-kill/` (`summary.txt`, `ara_loader.log`) Consumer przeszedł do `kUnavailable` po 150 ms od ostatniej listy przed utratą Providera oraz po 151 ms od ostatniej listy po końcu odtwarzania. Oba wyniki mieszczą się w 200 ms. | integration | | zaliczone w F2 |
+| REQ-14 | F3-06: od przyjęcia ostatniej poprawnej listy do `Update(kUnavailable)` 150,227–150,431 ms po końcu `ccrs` i 150,108–150,324 ms po przejściu w `ConsumerOnly`. Sonda odebrała degradację z czasem ostatniej listy w obu próbach (limit 200 ms). | integration | | zaliczone w F3 |
 | REQ-15 | `StartsDegradedUntilFirstAcceptedList`, `FirstTimestampMayBeZeroAndUsesNoneAsPreviousLevel`, `UsesLocalReceiveTimeAndEntersDegradationOnlyOnce`, `ProcessingAtDeadlineBeforeTimeoutKeepsCollision`, `TimeoutAtDeadlineBeforeProcessingResetsHysteresis`, `TimeoutDoesNotResetTimestampOrdering` | unit | 6 | zaliczone w F2 |
-| REQ-15 | W `f2-16/20261216T111443Z-consumer-first/` Consumer czekał bez Providera do 5116 ms (`summary.txt`). W pierwszym cyklu wpis `kUnavailable → kPreliminary` jest 1 ms po logu pierwszej ramki (`ara_loader.log`). Audyt F2 §2 potwierdza ustawienie początkowej wartości przed ofertą. W F3 sprawdzić u odbiorcy wartość początkową, poziom pierwszej decyzji i jej opóźnienie względem `timestamp_ns`. | integration | | częściowo w F2, reszta w F3 |
+| REQ-15 | F3-06, `startup` i `recovery`: przed pierwszą przyjętą listą sonda odebrała tylko `kUnavailable/0`. Pierwsza przyjęta lista dała poziom ze wzorca w tym samym cyklu, do powrotu z `Update()` najwyżej 1,089 ms po starcie oraz 1,321 i 0,847 ms w próbie wyjścia z degradacji (limit 20 ms). Audyt F2 §2 potwierdza ustawienie wartości początkowej przed ofertą. | integration | | zaliczone w F3 |
 | REQ-16 | Audyt F2 §3 potwierdza sprawdzanie `HasValue()`. `f2-10b_repo_ci.log` wykazał 0 nieudanych jednostek clang-tidy przy 21 analizowanych, w tym 12 z CAPI. Konfiguracja i ograniczenia kontroli są w [raporcie analizy](../reports/static-analysis.md#2-konfiguracja). Próba błędu dała Error w wierszu 2 i kod 1 w `20261216T111540Z-Running/ara_loader.log`. | review, integration | | zaliczone w F2 |
 | REQ-17 | `HoldsValue`, `HoldsError`, `MovesAndExtractsMoveOnlyValue`, `MovesAndExtractsMoveOnlyError`, `AbortsOnUncheckedValueRead`, `AbortsOnUncheckedErrorRead`, `AbortsOnValueReadFromError`, `AbortsOnErrorReadFromValue`, `MustCheckAgainAfterMove`. Uzupełniają weryfikację zachowania `Expected` zgodnie z D-026. | unit | 9 | zaliczone w F2 |
 | REQ-17 | Zwracanie kodu i wiersza w `Expected` przy błędzie odczytu lub formatu. Przypadki błędów w [testach czytnika scenariuszy](#testy-czytnika-scenariuszy). | unit | 17 | zaliczone w F2 |
 | REQ-17 | Cel `lint` w przebiegu `ci` uruchomił `no-exceptions`. `f2-10b_repo_ci.log` podaje 49 plików, OK. Przegląd uzupełniający w audycie F2 §3 i zakres reguły w [raporcie analizy](../reports/static-analysis.md#2-konfiguracja). | review | | zaliczone w F2 |
 | REQ-18 | Audyt F2 §3 potwierdza brak nagłówków `ara/` w `fcw_core`. `f2-10b_repo_ci.log` potwierdza `FCW_WITH_CAPI=OFF`, 65 zaliczonych testów i pominięty test locale. | review | | zaliczone w F2 |
-| REQ-19 | W `f2-16/b-b-v5b-20261216T105808Z/ara_loader.log` wpisy cykli Providera obejmują 59 900 ms. 1186 z 1198 odstępów wpisów mieści się w 40–60 ms, skrajne to 35 i 65 ms. To około 98,998% dla rozdzielczości logu 1 ms. W F3 zmierzyć odchyłkę na kolejnych `timestamp_ns` w pełnych 60 s i sprawdzić próg 99%. | analysis | | częściowo w F2, reszta w F3 |
-| REQ-20 | Przez 60 s na Machine1 mierzyć czas od znacznika `timestamp_ns` rzeczywistej ObjectList do powrotu z pierwszego `Update()` dla tej listy. Sprawdzić limit `kMaxLatencyMs` w co najmniej 99% cykli. Wpis zmiany poziomu nie daje pomiaru dla wszystkich list. | analysis, integration | | F3 |
-| REQ-21 | Potrzebny licznik u subskrybenta DriverWarning również przy niezmienionym poziomie. Minimum to 190 publikacji w 10 s pracy normalnej oraz 190 w 10 s degradacji. | integration | | F3 |
-| REQ-22 | W `f2-16/20261216T111443Z-consumer-first/` rzeczywisty Consumer zasubskrybował ObjectList i ocena scenariusza `ccrs.csv` przeszła w 3/3 cyklach (`summary.txt`, `ara_loader.log`). `f2-16/20261216T111358Z-kill/build.log` pokazuje cele generowania obu aplikacji, a `git ls-files -- ':(glob)**/gen/**'` nie zwraca wersjonowanych artefaktów. W F3 potwierdzić odbiór eventów i pól przez testowy Proxy. | integration, review | | częściowo w F2, reszta w F3 |
+| REQ-19 | F3-06, różnice kolejnych `timestamp_ns` w oknie 60 s, trzy przebiegi: 1201/1201, 1201/1201 i 1200/1200 okresów w 40–60 ms (100%, próg 99%). Skrajne wartości: 47,976 i 52,015 ms. | analysis | | zaliczone w F3 |
+| REQ-20 | F3-06, listy po 32 obiekty, od `timestamp_ns` do powrotu z pierwszego `Update()`, trzy przebiegi: 1201/1201, 1201/1201 i 1200/1200 cykli w 20 ms (100%, próg 99%). Maksima 1,683, 2,644 i 1,910 ms, niepewność pojedynczego cyklu najwyżej 0,568 ms. | analysis, integration | | zaliczone w F3 |
+| REQ-21 | F3-06, powiadomienia odebrane przez sondę przy stałym poziomie. Najmniej w dowolnym oknie 10 s: 199 w każdym z trzech przebiegów normalnych i 199 w każdym z trzech w degradacji (próg 190). `sequence --updates` potwierdza publikację po każdej liście, także odrzuconej. | integration | | zaliczone w F3 |
+| REQ-22 | F3-06: niezależny Proxy odebrał 12/12 list z czterech scenariuszy, z polami zgodnymi z plikami. `f2-16/20261216T111358Z-kill/build.log` pokazuje cele generowania obu aplikacji, a `git ls-files -- ':(glob)**/gen/**'` nie zwraca wersjonowanych artefaktów. | integration, review | | zaliczone w F3 |
 | REQ-23 | 3/3 ocen dla każdej kolejności startu w `f2-16/20261216T110734Z-provider-first/summary.txt` i `f2-16/20261216T111443Z-consumer-first/summary.txt`. Ocena dotyczy odebranych ramek. `ara_loader.log` w drugim katalogu pokazuje `StartFindService` i `Subscribe`. Zatrzymanie Consumera oczekującego bez Providera po D-038 dało kod 0 w 109 ms (`20261216T102434Z-ConsumerOnly/stop.txt`). Odczyt stanu w oczekiwaniu u niezależnego odbiorcy pozostaje w REQ-15 i REQ-24. | integration | | zaliczone w F2 |
-| REQ-24 | Audyt F2 §2 potwierdza pierwsze `Update(kUnavailable)` przed `OfferService`. Log Consumera w `f2-16/20261216T111443Z-consumer-first/ara_loader.log` potwierdza zmianę z `kUnavailable` na `kPreliminary` przy TTC 4,0 s. W F3 porównać powiadomienia z wzorcem, dołączyć późnego subskrybenta i odczytać bieżący poziom przez `Get()`. | integration | | częściowo w F2, reszta w F3 |
-| REQ-25 | W `20261216T093805Z-Running/ara_loader.log` są wpisy Info o zmianach poziomu i Warn o błędach oraz degradacji po 150 ms. `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2. Audyt F2 §3 obejmuje limit ostrzeżeń i błąd `Initialize()`. Wyszukanie `std::cout` i wywołań `printf` w obu aplikacjach nie dało trafień. W F3 uzupełnić próbę ograniczenia częstości z powtórzeniami, brak Warn dla obiektu poza zasięgiem i przegląd ścieżki błędu `Deinitialize()` według D-031. | integration, review | | częściowo w F2, reszta w F3 |
+| REQ-24 | F3-06: pierwsza notyfikacja i `Get()` dały `kUnavailable/0` w `startup` i trzech przebiegach w degradacji. Poziomy odebrane przez sondę są zgodne ze wzorcem w każdej próbie `sequence`. Audyt F2 §2 potwierdza pierwsze `Update(kUnavailable)` przed `OfferService`. Odbiorca dołączający przy innym poziomie niż początkowy pozostaje otwarty. | integration | | częściowo, F3-06 PASS bez późnego odbiorcy |
+| REQ-25 | F3-06: jedna eskalacja, jeden timeout i zero wpisów Info, Error lub Fatal od ramki 2 do końca odtwarzania (80 ramek). Częstość Warn: PASS przy błędzie co trzecią ramkę (odstępy co najmniej 1048,340 ms), INCONCLUSIVE przy błędzie w każdej ramce (dolne granice 999,818 i 999,866 ms, rozdzielczość logu nie rozstrzyga progu 1 s). Z F2: `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2, audyt F2 §3 obejmuje błąd `Initialize()`, a w aplikacjach nie ma `std::cout` ani `printf`. Pozostaje sprawdzenie braku Warn dla obiektu poza zasięgiem i przegląd błędu `Deinitialize()` według D-031. | integration, review | | częściowo, F3-06 INCONCLUSIVE dla częstości przy błędzie w każdej ramce |
 | REQ-26 | Na konfiguracji z F2-16 obie aplikacje zgłosiły `kRunning`, a po SIGTERM zakończyły się kodem 0 w 83 ms (Provider) i 223 ms (Consumer), bez SIGKILL (`ara_loader.log` i `stop.txt` w `f2-16/20261216T111443Z-consumer-first/`). Próby po D-038 w `f2-18/20261216T102252Z-term/summary.txt`: 40/40, maks. 267 ms dla Consumera. | integration | | zaliczone w F2 |
 | REQ-27 | [Testy czytnika scenariuszy](#testy-czytnika-scenariuszy) | unit | 24 | zaliczone w F2 |
-| REQ-27 | Po 80 cyklach Providera log pokazał koniec scenariusza, `kUnavailable` po 150–151 ms i działającego Providera do SIGTERM (`f2-16/20261216T111443Z-consumer-first/`: `ara_loader.log`, `summary.txt`, `stop.txt`). Błędny plik dał Error w wierszu 2 i kod 1 (`20261216T111540Z-Running/ara_loader.log`). W F3 niezależny subskrybent ma potwierdzić dokładnie N list we właściwej kolejności, brak nadawania po końcu i odbiór `kUnavailable`. | integration | | częściowo w F2, reszta w F3 |
+| REQ-27 | F3-06: `ccrs.csv` dał 80/80 list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info i zachowaną ofertę ObjectList. Sonda odebrała `kUnavailable` z czasem ostatniej listy. Błędny plik w F2 dał Error w wierszu 2 i kod 1 (`20261216T111540Z-Running/ara_loader.log`). Niezależna próba odrzuconego i nieistniejącego pliku pozostaje otwarta. | integration | | częściowo, F3-06 PASS dla odtwarzania i EOF |
 | REQ-28 | [Próby wznawiania na Machine1](#próby-wznawiania-na-machine1) z rozpisaniem punktów 1–7 kontraktu | integration | | częściowo w F2, reszta w F3 |
 | REQ-28 | Audyt F2 §2 i §5 potwierdza wznawianie przez konfigurację platformy. Wyszukanie `ara/sm/` oraz wywołań tworzenia i uruchamiania procesów w obu aplikacjach nie dało trafień. `f2-16/b-a-v5b-20261216T104831Z/steps.txt` pokazuje wdrożenie przerwy 1 s w automacie platformy. | review | | zaliczone w F2 |
 
@@ -82,21 +84,15 @@ porównaniu przed poprawkami.
 ## Do zrobienia w F3
 
 Plan prób Machine1, kod niezależnego odbiorcy i ocena CSV są w
-[tests/integration/README.md](../tests/integration/README.md). Zaliczenie
-przypadków integracyjnych wymaga uruchomienia sondy na platformie i
-zachowania wskazanego śladu pomiarowego. Do REQ-20 potrzebne są znaczniki
-przed i po pierwszym udanym `Update()` dla każdej mierzonej listy.
+[tests/integration/README.md](../tests/integration/README.md).
 
-- Uruchomić niezależne Proxy ObjectList i odbiorcę DriverWarning. Porównać
-  pola i liczbę ramek, sprawdzić scenariusz i stan początkowy, późną
-  subskrypcję oraz `Get()` (REQ-13, REQ-15, REQ-22, REQ-24, REQ-27).
-  Zliczyć powiadomienia w pracy normalnej i w degradacji. Obowiązuje
-  tylko minimum 190 w każdym oknie 10 s (REQ-21).
-- Zmierzyć okres z `timestamp_ns` i opóźnienie do powrotu z pierwszego
-  `Update()` w 60-sekundowych przebiegach na Machine1. Sprawdzić
-  kryterium 99% cykli (REQ-19, REQ-20).
+- Odrzucony i nieistniejący plik u Providera z kontrolą zera list przez
+  sondę (REQ-13, REQ-27) oraz późny odbiorca z `Get()` (REQ-24), po
+  rozszerzeniu skryptu uruchamiającego (F3-07).
 - Powtórzyć pomiary i wspólne zamykanie pod obciążeniem, w tym sprawdzić
-  obejście D-038. Domknąć przegląd ścieżek logowania REQ-25.
+  obejście D-038. Domknąć REQ-25: brak Warn dla obiektu poza zasięgiem,
+  przegląd ścieżki `Deinitialize()` i częstość Warn przy błędzie w każdej
+  ramce, której log o rozdzielczości 1 ms nie rozstrzyga.
 - Domknąć punkty REQ-28 z tabeli, zwłaszcza próbę pętli dłuższej niż 15 s
   z kontrolą przez 5 s po zatrzymaniu oraz `Off`, `ProviderOnly`
   i `ConsumerOnly` w pierwszej sekundzie po awarii. Próba wznawiania pod
@@ -149,3 +145,38 @@ sprawdzono 21 poprawnych plików i 12 pozycji indeksu.
   porażkę odpowiedniego testu i kod 8 w CTest. Przed zmianami wszystkie
   trzy testy przeszły.
 - F2-08a dodało siedem przypadków do istniejących testów czytnika: trzy niepoprawne sekwencje UTF-8, dwa powtórzone klucze nagłówka, komentarz z pięcioma polami i pustą jakość. Przebiegi `ci` i `sanitizers` zaliczyły po 66/66 testów z kodem 0.
+
+## Wyniki F3-06
+
+Wszystkie przebiegi użyły tego samego buildu (`analysis/build.sha256`,
+wersja w `analysis/revision.txt`). Polecenia uruchomienia są w
+`analysis/PRÓBA.log`, a wyniki z poleceniami oceny w `analysis/results.txt`.
+Ocenę odtwarza, uruchomione z katalogu repo,
+`python3 -B ../fcw_logs/f3/f3-06/analysis/measure.py PRÓBA ../fcw_logs/f3/f3-06/KATALOG`.
+
+| Próba | Katalog | Wymagania | Wynik |
+|---|---|---|---|
+| `invalid_objects` | `20261216T133256Z-Running` | REQ-13, REQ-22 | PASS, 1/1 lista |
+| `empty_list` | `20261216T133309Z-Running` | REQ-13, REQ-22 | PASS, 3/3 listy |
+| `multi_object` | `20261216T133322Z-Running` | REQ-13, REQ-22 | PASS, 4/4 listy |
+| `object_limit` | `20261216T133335Z-Running` | REQ-13, REQ-22 | PASS, 4/4 listy |
+| `ccrs` | `20261216T133538Z-Running` | REQ-14, REQ-24, REQ-27 | PASS, 80/80 list, degradacja po 150,227–150,431 ms |
+| `loss` | `20261216T133555Z-Running` | REQ-14 | PASS, degradacja po 150,108–150,324 ms, 84 zgodne listy przed zatrzymaniem |
+| `startup` | `20261216T133612Z-ConsumerOnly` | REQ-15, REQ-24 | PASS, najwyżej 1,089 ms |
+| `recovery` | `20261216T133625Z-Running` | REQ-15, REQ-24 | PASS, najwyżej 1,321 ms |
+| `hysteresis` | `20261216T133638Z-Running` | REQ-24 | PASS, 10/10 list |
+| `repeated_invalid` | `20261216T134411Z-Running` | REQ-25 | wpisy PASS, częstość INCONCLUSIVE |
+| `every_third_invalid` | `20261216T134821Z-Running` | REQ-25 | PASS |
+| `normal1` | `20261216T133805Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 49,730–50,227 ms; maks. 1,683 ms; 199 |
+| `normal2` | `20261216T133916Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 47,976–52,015 ms; maks. 2,644 ms; 199 |
+| `normal3` | `20261216T134113Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 49,723–50,276 ms; maks. 1,910 ms; 199 |
+| `degraded1` | `20261216T134503Z-ConsumerOnly` | REQ-21, REQ-24 | PASS, 199 |
+| `degraded2` | `20261216T134556Z-ConsumerOnly` | REQ-21, REQ-24 | PASS, 199 |
+| `degraded3` | `20261216T134654Z-ConsumerOnly` | REQ-21, REQ-24 | PASS, 199 |
+| `disk` (informacyjnie, log na dysku) | `20261216T134310Z-Running-disk` | REQ-19, REQ-20, REQ-21 | PASS, 49,194–50,749 ms; maks. 1,883 ms; 199 |
+
+- Automatyczna ocena po `loss` i `degraded1–3` kończy się kodem 1, bo
+  `sequence` oczekuje pełnego scenariusza. Te próby celowo go nie odtwarzają.
+- `20261216T133653Z-Running` nie jest dowodem dla REQ-25: w pliku próby
+  brakowało metadanej `source` i Provider odrzucił go w wierszu 4.
+  Poprawiony plik ma osobny przebieg `repeated_invalid`.

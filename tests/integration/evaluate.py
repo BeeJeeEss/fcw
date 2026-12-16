@@ -468,7 +468,7 @@ class Event:
     value: str
 
 
-EVENT_KINDS = {"signal", "start", "running", "exit", "error", "eof",
+EVENT_KINDS = {"signal", "start", "running", "exit", "error", "eof", "frame_sent",
                "request", "group", "observe", "degraded", "recovered"}
 
 
@@ -525,14 +525,32 @@ def evaluate_eof(args):
     capture = Capture(args.capture)
     frame_sequence(capture, args.scenario)
     last = capture.frames[-1]
-    matches = select(lifecycle(args.events), "eof", "radar_provider")
+    events = lifecycle(args.events)
+    matches = select(events, "eof", "radar_provider")
     check(len(matches) == 1, "REQ-27: brak pojedynczego Info o końcu")
-    eof = EventClock(args).interval(matches[0])
-    inside([eof], last.ns, capture.end,
+    end = matches[0]
+    clock = EventClock(args)
+    eof = clock.interval(end)
+    lower_bound = last.ns
+    order_note = ""
+    if eof[0] < last.ns <= eof[1] and end.pid and end.value == str(len(capture.frames)):
+        # The converter preserves file order for equal timestamps. A per-PID
+        # cycle record is emitted after Send; it can order EOF within that tick.
+        same_tick = [event for event in events if event.app == end.app
+                     and event.pid == end.pid and event.ns == end.ns
+                     and event.kind in ("frame_sent", "eof")]
+        final_frames = [event for event in same_tick
+                        if event.kind == "frame_sent" and event.value == end.value]
+        if len(final_frames) == 1:
+            check(same_tick.index(final_frames[0]) < same_tick.index(end),
+                  "REQ-27: Info o końcu przed wpisem ostatniego Send w logu RADP")
+            lower_bound = eof[0]
+            order_note = "; kolejność z logu RADP"
+    inside([eof], lower_bound, capture.end,
            "REQ-27: Info o końcu poza zakresem od ostatniego wysłania")
     availability = capture.marks.get("object_available", [])
     check(availability, "REQ-27: brak oferty ObjectList przy zamknięciu odbiorcy")
-    inside([eof], last.ns, max(availability),
+    inside([eof], lower_bound, max(availability),
            "REQ-27: sprawdzenie usługi nastąpiło przed Info o końcu")
     warnings_after_eof = [warning for warning in capture.warnings
                           if warning.ns > last.received]
@@ -544,7 +562,7 @@ def evaluate_eof(args):
     check(all(warning.level == UNAVAILABLE and warning.source == last.ns
               for warning in warnings_after_eof[first_degraded:]),
           "REQ-27: poziom lub źródło zmieniły się bez kolejnej listy")
-    return f"REQ-27: dokładnie {len(capture.frames)} list, koniec, oferta i degradacja"
+    return f"REQ-27: dokładnie {len(capture.frames)} list, koniec, oferta i degradacja{order_note}"
 
 
 def check_error_exits(events, line):
@@ -619,6 +637,10 @@ def verify_restarts(events, signals, limit=RESTART_LIMIT):
 
 def evaluate_restart(args):
     events = lifecycle(args.events)
+    observations = select(events, "observe")
+    if observations:
+        evidence(len(observations) == 1, "REQ-28: niejednoznaczny koniec obserwacji")
+        events = [event for event in events if event.ns < observations[0].ns]
     signals = select(events, "signal")
     case = args.case
     want_count = {"single": 1, "same": 5, "alternating": 5, "both": 2,
@@ -628,10 +650,10 @@ def evaluate_restart(args):
              f"REQ-28 {case}: potrzeba {want_count} poprawnych zapisów sygnału")
     first = signals[0]
     group_after = select(events, "group")
-    prior_states = [event.value for event in group_after if event.ns < first.ns]
+    prior_states = [event for event in group_after if event.ns < first.ns]
     state = {"radar_provider": "ProviderOnly", "fcw_consumer": "ConsumerOnly"}
     evidence(prior_states and
-             prior_states[-1] == (state[first.app] if case == "solo" else "Running"),
+             prior_states[-1].value == (state[first.app] if case == "solo" else "Running"),
              f"REQ-28 {case}: brak wymaganego stanu początkowego")
     initial = {event.app for event in select(events, "running")
                if event.ns < first.ns}
@@ -674,9 +696,10 @@ def evaluate_restart(args):
               and any(event.value == "Running" and event.ns >= first.ns
                       for event in group_after),
               "REQ-28: po awarii w trybie pojedynczym nie wróciła para w Running")
-    # Record all process exits and starts in the observed fault window.
+    # Include failures between the initial state and the first injected fault.
+    initial_state_ns = prior_states[-1].ns
     for event in events:
-        if event.kind == "exit" and event.ns >= first.ns and event.app in APPS:
+        if event.kind == "exit" and event.ns >= initial_state_ns and event.app in APPS:
             check(any(signal.app == event.app and signal.pid == event.pid and
                       signal.ns <= event.ns for signal in signals),
                   f"REQ-28: nieplanowany koniec procesu {event.app}/{event.pid}")

@@ -28,6 +28,8 @@ EXIT = re.compile(PROCESS + r"\s+Terminated (with exit code|by signal)\s+\{\s*(\
 GROUP = re.compile(r"FunctionGroup\s+\{\s*/FunctionGroups/Fcw/FunctionGroupsSet/"
                    r"FcwGroup\s*\}\s+(?:change to|fell into)\s+(\w+)\s+state")
 SCENARIO_ERROR = re.compile(r"Blad scenariusza:.*\bwiersz:\s*(\d+)\b.*")
+SENT_FRAME = re.compile(r"Cykl, ramka:\s*(\d+)\s+obiektow:\s*\d+")
+SCENARIO_END = re.compile(r"Koniec scenariusza, ramek:\s*(\d+)")
 LEVELS = {"RADP": "radar_provider", "FCWC": "fcw_consumer"}
 SIGNALS = {"6": "SIGABRT", "9": "SIGKILL", "11": "SIGSEGV", "15": "SIGTERM"}
 
@@ -70,7 +72,12 @@ def app_event(origin, level, body, ns, active):
     app = LEVELS[origin]
     pid = active.get(app, 0)
     if origin == "RADP" and level == "Info" and body.startswith("Koniec scenariusza,"):
-        return "eof", ns, app, pid or "", ""
+        end = SCENARIO_END.fullmatch(body)
+        return "eof", ns, app, pid or "", end[1] if end else ""
+    if origin == "RADP" and level == "Debug" and pid:
+        sent = SENT_FRAME.fullmatch(body)
+        if sent:
+            return "frame_sent", ns, app, pid, sent[1]
     if origin == "RADP" and level == "Error":
         error = SCENARIO_ERROR.fullmatch(body)
         if error:

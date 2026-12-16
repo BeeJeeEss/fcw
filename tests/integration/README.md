@@ -21,7 +21,9 @@ Consumera były gotowe przed pierwszym wysłaniem.
 | REQ-20 | `Running`, długi scenariusz do 32 obiektów na listę | Wszystkie listy wysłane w tym samym oknie 60 s mają być przyjęte. Od pola `timestamp_ns` do powrotu z pierwszego udanego `Update()` dla tego `source_timestamp_ns`. ≥99% cykli w ≤20 ms. `latency`. |
 | REQ-21 | `Running`, długi scenariusz ze stałym poziomem; `ConsumerOnly`, bez danych przez co najmniej 10 s po ustaleniu subskrypcji | W każdym pełnym oknie 10 s wyciętego, ciągłego trybu co najmniej 190 notyfikacji, także przy powtarzającym się poziomie. Bez górnego limitu. Okno zaczyna się po pierwszej notyfikacji, poza odczytem stanu początkowego. `rate ... normal` i `rate ... degraded`. Osobne `sequence` sprawdza publikację z identyfikatorem każdej przyjętej ramki i szuka powiadomienia z poprzednim identyfikatorem w cyklu ramki odrzuconej. |
 | REQ-24 | `ConsumerOnly`, a potem `Running`, scenariusze i wzorce repo (m.in. `startup.csv`, `hysteresis.csv`, `ccrs.csv`); osobno późny start w `Running` w długim odcinku stałego `kCollision` | Wartość początkowa: pierwszy notifier i `Get()` dają `kUnavailable/0`. Zgodność bieżących poziomów z wzorcem: `sequence`. Późny odbiorca po zadanym opóźnieniu dostaje tę samą bieżącą wartość z notyfikacji i `Get()` w przedziale stałego poziomu, przed następną zmianą. `late` na rekordach po `warning_subscribe`. Gdy notyfikacja i `Get` trafią w dwa kolejne cykle o tym samym poziomie, każdy może mieć inny poprawny czas źródłowy. Ustaw `--source-ns 0` dla próby stanu przed danymi. |
-| REQ-27, REQ-14 | `Running`, np. `ccrs.csv` zakończony przyjętą listą; osobno utrata Providera, kiedy Consumer ma poprawne dane | Dokładnie N list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info o końcu i usługa dostępna przy kontroli po końcu. Consumer emituje `kUnavailable` z czasem ostatniej przyjętej listy. Przejście do degradacji w 150–200 ms od **przyjęcia** tej listy przez Consumera, nie od jej odbioru przez sondę. `eof` plus `timeout`. |
+| REQ-25 | `Running`, 80 kolejnych ramek z jednym poprawnym obiektem dającym `kCollision` i jednym obiektem z ujemną odległością; osobno ten sam układ z błędnym obiektem co trzecią ramkę | W logu aplikacji ostrzeżenia tego samego rodzaju co najmniej 1 s od siebie. Log ma rozdzielczość 1 ms, a przy błędzie w każdej ramce poprawny odstęp wypada tuż przy 1000 ms, więc gdy przedział niepewności przecina próg, wynik to `INCONCLUSIVE`. Przy błędzie co trzecią ramkę poprawny odstęp to ok. 1050 ms i log go rozstrzyga. Od drugiej ramki, przy stałym poziomie, sprawdzić brak wpisów Info lub wyższych w każdym cyklu (poza Warn o błędnym obiekcie). Sprawdzić również wpisy eskalacji i timeoutu. |
+| REQ-27, REQ-14 | `Running`, np. `ccrs.csv` zakończony przyjętą listą | Dokładnie N list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info o końcu i usługa dostępna przy kontroli po końcu. `eof` plus `timeout`. |
+| REQ-14 | `Running`, długi scenariusz, przejście do `ConsumerOnly` podczas publikacji; osobny pomiar po naturalnym końcu | Consumer emituje `kUnavailable` z czasem ostatniej przyjętej listy. Przejście do degradacji w 150–200 ms od **przyjęcia** tej listy przez Consumera. `timeout --source-ns` z ostatnim `timestamp_ns`. |
 
 **Scenariusz do pomiarów i awarii.** Wygeneruj poza repo 1260 ramek od
 0 do 62950 ms, krok 50 ms, po 32 obiekty w każdej. Obiekt `id=1` ma
@@ -89,8 +91,7 @@ rozstrzygnięty, gdy nawet zaliczenie wszystkich niepewnych cykli nie daje
 99%, a pozostały wynik jest nierozstrzygnięty. Brak zapisu cyklu nie
 powiększa licznika zaliczeń.
 
-Consumer F3-03 ma zapisywać po każdym `Update()` jeden wpis Debug
-`Publikacja`. W sprawdzonych archiwalnych logach nie ma tych wpisów.
+Consumer zapisuje po każdym `Update()` jeden wpis Debug `Publikacja`.
 Do REQ-14 potrzebny jest również czas przyjęcia ostatniej poprawnej
 listy po stronie Consumera. Wpływ zapisu śladu można określić przez porównanie
 z przebiegiem bez śladu. Weryfikacja `Update()` przed `OfferService()`
@@ -112,23 +113,22 @@ interpretować z tą rozdzielczością. Progi dotyczące `Update()`, ramki i
 degradacji korzystają z zegara monotonicznego.
 
 Próby `eof`, `recovery` i `invalid` także porównują kolejność zdarzeń
-z obu zegarów. Enkoder tekstowy CAPI dzieli mikrosekundy całkowitoliczbowo przez 1000
-(`log/src/log_lib/src/DltProtocol/dlt_plain_encoder.cpp`). Dla pary `W`
-(czas wpisu Debug obcięty do ms) i `S` (`po_ns`) rzeczywiste przesunięcie zegarów leży od
-`W − S − L` do `W + 999999 − S` w ns, gdzie `L` jest zweryfikowaną
-górną granicą zwłoki od pobrania `po_ns` do nadania znacznika ściennego.
-Konwerter przecina te przedziały z całego przebiegu. Dla wpisu ściennego
-`T` i otrzymanego przesunięcia `[lo, hi]` czas monotoniczny mieści się
-w `[T − hi, T + 999999 − lo]`. Szerokość przedziału jest granicą
-niepewności i obejmuje rozdzielczość czasu logu. Jeśli przedział przecina
-granicę porównania, wynik to `INCONCLUSIVE`.
+z obu zegarów. `scripts/lib/fcw_clock.py` mierzy podczas przebiegu kolejno
+MONOTONIC (`m1`), REALTIME (`r`) i MONOTONIC (`m2`). `clock.csv` podaje
+najmniejsze `r − m2` i największe `r − m1` z próbek. Zakładamy ciągłą
+pracę zegarów bez skoków pomiędzy próbkami. Dla czasu logu `T` i
+przesunięcia `[lo, hi]` używamy przedziału `[T − hi, T + 999999 − lo]` w ns.
+Szerokość uwzględnia pomiar przesunięcia i obcięcie znacznika logu do ms
+(enkoder tekstowy CAPI). Jeśli zakres nie rozstrzyga kolejności, wynik to
+`INCONCLUSIVE`.
 
-Integrator musi potwierdzić przyjętą granicę `L` na Machine1 oraz brak
-zmiany przesunięcia zegarów podczas danego przebiegu. Rozrzut wpisów
-`Publikacja` sam nie wyznacza górnej granicy opóźnienia. Bez tych danych
-pozostawiamy plik mapowania pusty i nie oceniamy kolejności między zegarami.
-`--event-clock steady` wybieramy tylko wtedy, gdy wejściowe `events.csv`
-powstało wprost z tego samego zegara monotonicznego co CSV sondy.
+Gdy koniec scenariusza wypada w tej samej milisekundzie co ostatnie
+wysłanie, `eof` może potwierdzić tę kolejność przez wpis „Cykl, ramka”
+po `Send` i późniejszy wpis „Koniec scenariusza” tego samego PID Providera.
+Oba wpisy muszą mieć ten sam czas ścienny i numer ostatniej ramki.
+Kontrola oferty przez sondę nadal musi przypadać po całym przedziale
+czasu wpisu końca. `--event-clock steady` wybieramy tylko wtedy, gdy
+`events.csv` powstał wprost z tego samego zegara co CSV sondy.
 
 ## Pliki i komendy dla Integratora
 
@@ -143,7 +143,7 @@ powstało wprost z tego samego zegara monotonicznego co CSV sondy.
   `RequiredDriverWarning` z `/Fcw/SomeipInstances/`. Dodać oba
   uprawnienia do odczytu i oddzielny identyfikator logów w konfiguracji.
 - Przekazać dokładne argumenty
-  `--output /tmp/fcw_test/capture.csv --start-delay-ms 0`. Katalog nadrzędny
+  `--output /dev/shm/fcw_test/capture.csv --start-delay-ms 0`. Katalog nadrzędny
   ma istnieć i być zapisywalny przez proces odbiorcy; plik jest tworzony
   od nowa, więc każda próba i drugi odbiorca potrzebują osobnej ścieżki.
   Dla późnego startu argument opóźnia rozpoczęcie szukania usług od startu
@@ -177,6 +177,16 @@ Włączenie celu i modelu testowego do wdrożenia Machine1, uruchomienie
 procesu, eksport śladu i zachowanie dowodów należą do Integratora. Build
 samodzielny nie wymaga zmian w `config/` ani `scripts/`.
 
+Gotową konfigurację Machine1 uruchamia `fcw_probe_run.sh`. CSV sondy
+jest kopiowany z `/dev/shm/fcw_test` po jej zatrzymaniu. Długi scenariusz
+1260 ramek wymaga `--observe 66` dla pełnego zapisu. Użyj `--no-deploy`
+w kolejnych przebiegach na tym samym buildzie.
+
+```bash
+flock build/container.lock scripts/fcw_probe_run.sh --scenario PLIK \
+  --observe 66 --log-task f3-06 --evaluate
+```
+
 ## Format danych i uruchomienie oceny
 
 `capture.csv` ma kolumny
@@ -199,8 +209,7 @@ Przekaż rzeczywisty offset strefy logu i ciągły log od startu pary. Nie
 
 ```bash
 python3 -B tests/integration/extract_logs.py ara_loader.log KATALOG_WYNIKU \
-  --utc-offset +0000 --operator-events operator.csv \
-  --max-log-lag-ns ZWERYFIKOWANA_GRANICA
+  --utc-offset +0000 --operator-events operator.csv
 ```
 
 - `updates.csv` zawiera kolumny
@@ -213,8 +222,9 @@ python3 -B tests/integration/extract_logs.py ara_loader.log KATALOG_WYNIKU \
   Przy wielu przejściach wskaż oceniane wejście przez `timeout --source-ns`.
 - `events.csv` ma kolumny `kind,ns,app,pid,value`. Konwerter wydobywa z EMD
   `start`, `running`, `exit` (kod albo nazwa sygnału) i `group` (osiągnięty
-  stan). Z RADP wydobywa `eof` i `error` scenariusza z numerem wiersza,
-  z FCWC zaś `degraded` i `recovered`. Do numeru PID w wpisach aplikacji
+  stan). Z RADP wydobywa `frame_sent` i `eof` z numerem ramki oraz `error`
+  scenariusza z numerem wiersza. Zachowuje kolejność wpisów o tym samym czasie.
+  Z FCWC wydobywa `degraded` i `recovered`. Do numeru PID w wpisach aplikacji
   używa zarejestrowanego w EMD startu z tej samej sesji.
 - `operator.csv` ma taką samą strukturę jak `events.csv`. Dostarcza go
   Integrator. `signal` to **czas wysłania** sygnału, nazwa aplikacji, PID i
@@ -224,9 +234,12 @@ python3 -B tests/integration/extract_logs.py ara_loader.log KATALOG_WYNIKU \
   `observe` to czas końca potwierdzonej obserwacji po kontroli braku
   wznowień w ciągłym logu. W `request` i `observe` pola `app` i `pid`
   pozostają puste. Podaj czasy ścienne w ns od epoki UTC z tej samej Machine1.
-- `clock.csv` zawiera `offset_min_ns,offset_max_ns` w jednym wierszu po
-  podaniu zweryfikowanej granicy. Jeśli konwersja zostanie wykonana bez
-  tej opcji, plik zawiera sam nagłówek.
+  `restart` rozlicza zdarzenia sprzed `observe` i pomija późniejsze
+  wyłączenie po próbie.
+- `clock.csv` zawiera `offset_min_ns,offset_max_ns` w jednym wierszu
+  z pomiaru na Machine1. `fcw_probe_eval.sh` przenosi go z katalogu
+  przebiegu do `extract/` po konwersji logów. Ręczna konwersja bez
+  pomiaru daje sam nagłówek, dlatego do oceny wskaż zmierzony plik.
 
 ```bash
 python3 -B tests/integration/extract_logs_test.py -v

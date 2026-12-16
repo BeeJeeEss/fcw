@@ -229,6 +229,14 @@ class EvaluatorTest(unittest.TestCase):
                                   [("eof", offset + final + difference, PROVIDER, 1)])
             self.run_case(code, "REQ-27", "eof", capture, scenario, path,
                           "--clock-map", clock)
+        stamp = offset + final
+        end = ("eof", stamp, PROVIDER, 1, 2)
+        sent = ("frame_sent", stamp, PROVIDER, 1, 2)
+        for records, code in (([sent, end], 0), ([end, sent], 1),
+                              ([("frame_sent", stamp, PROVIDER, 2, 2), end], 2)):
+            path = self.write_csv("events.csv", EVENT_FIELDS, records)
+            self.run_case(code, "REQ-27", "eof", capture, scenario, path,
+                          "--clock-map", clock)
 
     def test_invalid_and_retry(self):
         capture = self.capture([*BASE, ("capture_end", 23 * SECOND)])
@@ -261,6 +269,15 @@ class EvaluatorTest(unittest.TestCase):
                       "--app", PROVIDER, "--signal", "SIGKILL")
         self.run_case(1, "brak kRunning", "restart",
                       self.write_csv("bad.csv", EVENT_FIELDS, events[:-1]), "single")
+        observed = ns + 2 * SECOND
+        for exit_ns, code, message in (
+                (observed + MS, 0, "1001"),
+                (observed - MS, 1, "nieplanowany koniec procesu"),
+                (ns + 1, 1, "nieplanowany koniec procesu")):
+            path = self.write_csv("observed.csv", EVENT_FIELDS, sorted(
+                [*events, ("observe", observed), ("exit", exit_ns, CONSUMER, 55, 0)],
+                key=lambda row: row[1]))
+            self.run_case(code, message, "restart", path, "single")
         events.insert(5, ("request", ns + 3 * MS, "", "", "ProviderOnly"))
         events.extend((("group", ns + SECOND + 3 * MS, "", "", "Running"),
                        ("request", ns + 2 * SECOND, "", "", "ProviderOnly"),

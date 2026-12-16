@@ -2002,3 +2002,5 @@ Kryteria akceptacji: po jednym przebiegu na każdy przypadek 1–6, kod 0, gdy p
 Dozwolone: scripts/, config/, skill capi-integration. Nie wolno: zmieniać aplikacji, bibliotek, tests/, kontraktu, źródeł CAPI ani FcwSM, odtwarzać kontenera, commitować, pisać do ludzi.
 W odpowiedzi: zmienione pliki, gotowa komenda dla Testera na każdy przypadek, wyniki z katalogami, rzeczy niesprawdzone. Logi: ~/OpenBot/Shared/fcw_logs/f3/f3-07/.
 ```
+
+Wynik F3-06 (M-073): przyjęte. Orkiestrator przeczytał zmiany skryptów, przeliczył 11 przebiegów własnym skryptem z surowych plików, powtórzył testy skryptów, `ci` i `sanitizers`. Jedyny wynik nierozstrzygnięty (częstość ostrzeżeń, REQ-25) rozstrzygnął z czasu decyzji w logu (D-044).

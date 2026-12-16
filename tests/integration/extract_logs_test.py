@@ -71,14 +71,16 @@ class ExtractLogsTest(unittest.TestCase):
             "2026/12/16 12:00:01.100 2 FCWC FCWC Warn [ Wejscie w degradacje, "
             "brak poprawnej ObjectList od ms: 150 ]\n"
             "2026/12/16 12:00:01.200 3 FCWC FCWC Warn [ Koniec degradacji ]\n"
-            "2026/12/16 12:00:02.500 2 RADP RADP Info [ Koniec scenariusza, ramek: 80 ]\n"
+            "2026/12/16 12:00:02.500 2 RADP RADP Debug [ Cykl, ramka: 80 obiektow: 1 ]\n"
+            "2026/12/16 12:00:02.500 3 RADP RADP Info [ Koniec scenariusza, ramek: 80 ]\n"
             "2026/12/16 12:00:03.005 6 EMD #EMD Info [ radar_provider_process "
             "{ 43 } Terminated by signal { 9 }. ]\n", encoding="utf-8")
         _, events = extract(self.log, "+0100")
         self.assertEqual([(k, v) for k, _, _, _, v in events],
                          [("start", ""), ("error", "2"), ("exit", "1"), ("start", ""),
                           ("running", ""), ("group", "Running"), ("degraded", ""),
-                          ("recovered", ""), ("eof", ""), ("exit", "SIGKILL")])
+                          ("recovered", ""), ("frame_sent", "80"), ("eof", "80"),
+                          ("exit", "SIGKILL")])
         self.assertEqual(events[1][3], 42)
         self.assertEqual(events[-1][3], 43)
         operator = self.directory / "operator.csv"
@@ -88,6 +90,7 @@ class ExtractLogsTest(unittest.TestCase):
                             encoding="utf-8")
         self.assertEqual(self.run_extract("--operator-events", operator), 0)
         records = rows(self.directory / "events.csv", EVENT_FIELDS)
+        self.assertEqual([row["kind"] for row in records[-4:-2]], ["frame_sent", "eof"])
         self.assertEqual([row["kind"] for row in records[-2:]], ["signal", "exit"])
 
     def test_malformed_trace_and_inconsistent_clock_are_inconclusive(self):
