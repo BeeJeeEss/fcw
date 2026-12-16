@@ -3,11 +3,11 @@
 | Pole | Wartość |
 |---|---|
 | Status | **ZAMROŻONE 2026-12-16 (D-023), wersja 1.1 zatwierdzona przez ludzi (D-040).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.1 |
+| Wersja | 1.1.1 (tylko opisy; kontrakt bez zmian, nadal v1.1) |
 | Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja 1.0.1, tylko opisy: wyjątki z D-031 i D-032 w sekcjach 2.3, 5 i 7 (D-033); wersja 1.1: wznawianie po awarii, REQ-28, DEC-18, DEC-19 (D-040) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11, F2-14, F2-17 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11, F2-14, F2-17, F3-11 |
 | Wymagania | `docs/requirements.md` v1.1 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
@@ -169,8 +169,9 @@ D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
 
 | Katalog | Plik | Zawartość |
 |---|---|---|
-| `apps/radar_provider/` | `main.cc` | `Initialize`/`Deinitialize`, logger, handler SIGTERM, argumenty, kod wyjścia |
-| | `provider_app.{h,cc}` | Skeleton, `kRunning`, pętla odtwarzania, zatrzymanie |
+| `apps/radar_provider/` | `main.cc` | `Initialize`/`Deinitialize`, logger, handler SIGTERM, kod wyjścia |
+| | `provider_app.{h,cc}` | argumenty, wczytanie scenariusza, pętla odtwarzania, zatrzymanie; bez `ara::com` |
+| | `object_list_host.{h,cc}` | Skeleton ObjectList, `kRunning`, `Send`, `StopOfferService` (plik dodany według D-030 i D-032) |
 | | `frame_conversion.{h,cc}` | ramka scenariusza → typ z `ara-gen` |
 | | `error_conversion.{h,cc}` | `ScenarioError` → `FcwErrorDomain` |
 | `apps/fcw_consumer/` | `main.cc` | jak wyżej |
@@ -181,11 +182,19 @@ D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
 | | `rate_limited_log.{h,cc}` | najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS` (DEC-16) |
 | `libs/fcw_core/` | `expected.h`, `types.h`, `constants.h`, `ttc.{h,cc}`, `object_validator.{h,cc}`, `warning_logic.{h,cc}` | sekcja 2.1 |
 | `libs/scenario_reader/` (D-021) | `scenario_reader.{h,cc}`, `scenario_error.h` | parser formatu z `model/scenario_format.md`; używa `expected.h` z `fcw_core` |
-| `libs/fcw_error_domain/` (D-021) | `fcw_error_domain.h` | `FcwErrorDomain` wspólna dla obu aplikacji |
+| `libs/fcw_error_domain/` (D-021, D-029) | `fcw_error_domain.{h,cc}` | `FcwErrorDomain` wspólna dla obu aplikacji |
 
 Właściciele (AGENTS.md): `libs/scenario_reader/` – Developer Provider; `libs/fcw_core/` i `libs/fcw_error_domain/` – Developer Consumer.
 
 W katalogu aplikacji wolno dodać plik spoza tej listy, gdy wymaga tego D-030: logika aplikacji leży wtedy w osobnym pliku `.cc` bez nagłówków `ara::com` i `initialization.h` (D-032).
+
+### 2.4 Odbiorca testowy na Machine1
+
+`fcw_test_receiver` (`tests/integration/receiver.cc`) to sonda do prób F3, nie część produktu. Subskrybuje ObjectList i DriverWarning i zapisuje odebrane dane z czasem do CSV w `/dev/shm/fcw_test/`.
+
+- **Tylko we wdrożeniu testowym:** trafia na Machine1 wyłącznie przez `scripts/fcw_deploy.sh fcw --test-receiver`. Zwykłe wdrożenie (`scripts/fcw_deploy.sh fcw`, także w `scripts/fcw_run.sh`) jej nie zawiera.
+- **Osobno od pary:** ma własny software cluster `FcwTest` i własne grupy `FcwTestGroup` i `FcwTestGroup2` (druga sonda) ze stanami `Off` i `Capture`. `FcwSM` jej nie obsługuje, więc awaria sondy nie uruchamia wznawiania (4.6) i nie zmienia pracy pary.
+- **Szczegóły:** konfiguracja w `config/README.md`, sekcja „Odbiorca testowy na Machine1”; próby w `tests/integration/README.md`.
 
 ## 3. Interfejsy
 
@@ -378,7 +387,9 @@ sequenceDiagram
         opt usługi nie znaleziono (4.1)
             M->>A: StopFindService
         end
-        M->>A: UnsetReceiveHandler, Unsubscribe
+        M->>A: UnsetReceiveHandler
+        M->>M: czeka 150 ms (D-038)
+        M->>A: Unsubscribe
         M->>A: StopOfferService(DriverWarning)
     else radar_provider
         M->>A: StopOfferService(ObjectList)
@@ -390,6 +401,7 @@ sequenceDiagram
 
 - Handler sygnału nie woła `ara::` ani nie budzi pętli, bo w handlerze sygnału wolno niewiele. Pętla i tak budzi się najpóźniej co `kCyclePeriodMs`.
 - Opóźnienie startu i czekanie po końcu scenariusza też są dzielone na odcinki po najwyżej `kCyclePeriodMs`.
+- **Przerwa 150 ms w Consumerze (D-038):** gdy obie aplikacje kończą się naraz, spóźniona odpowiedź Providera na subskrypcję trafia w błąd CAPI (`nsi_service_subscribe_ack`) i kończy Consumera sygnałem 11. Dlatego Consumer czeka między `UnsetReceiveHandler` a `Unsubscribe`, żeby ta odpowiedź zdążyła przyjść. To obejście w aplikacji, CAPI bez zmian. Po nim 40 z 40 zamknięć skończyło się kodem 0, najdłuższe w 267 ms (F2-18). Serii zamknięć pod obciążeniem CPU nie sprawdzono (D-045).
 - `EXIT-TIMEOUT-VALUE` w manifeście musi być większe niż `kShutdownTimeoutMs` (1000 ms, DEC-15), bo potem `emd` wysyła SIGKILL.
 - SIGTERM spoza `emd` aplikacja obsługuje tak samo, ale dla platformy to nieoczekiwany koniec: proces startuje ponownie (4.6, REQ-28).
 
@@ -412,7 +424,7 @@ sequenceDiagram
     SM->>EM: SetFunctionGroupState FcwGroup Running
     SM->>SM: FcwSM wraca do Initial, potem Sync
     EM->>P: start tylko brakującego procesu
-    P->>EM: kRunning, 1018–1027 ms po awarii
+    P->>EM: kRunning, ok. 1,1 s po awarii
     P->>C: OfferService, po 3 s pierwsza ramka scenariusza
     C->>C: ten sam proxy, wyjście z degradacji (REQ-15)
 ```
@@ -420,18 +432,19 @@ sequenceDiagram
 - **Kto wykrywa:** `emd`. Proces, który kończy się bez żądania (dowolny sygnał, dowolny kod wyjścia, także 0, także przed `kRunning`), przełącza FcwGroup w Undefined, a `emd` zgłasza błąd wykonania do `smd`. Inne grupy i procesy platformy się nie zmieniają. Aplikacje nic nie wykrywają, nie wołają `ara::sm` i nie mają kodu wznawiania.
 - **Kto uruchamia:** maszyna stanów `FcwSM` w `smd`. Każdy błąd z FcwGroup przełącza ją do Recover, a lista Recover to: Sleep 1 s (`kRestartDelayMs`), `FcwGroup.Running`, powrót `FcwSM` do Initial, `Sync`. `emd` uruchamia tylko brakujący proces. Powrót do Initial przed `Sync` sprawia, że nieudane wznowienie nie blokuje następnych. Konfiguracja: `config/fcw/model/machine1/fcw_state_machine.arxml`; Sleep i powrót do Initial dopisuje `scripts/fcw_deploy.sh` (`scripts/lib/fcw_sm_patch.py`), bo `ara-gen` nie przenosi ich z ARXML. Właściciel: Integrator CAPI. Szczegóły: `.claude/skills/capi-integration/SKILL.md`, „Wznawianie FcwGroup po awarii procesu”.
 - **Co widzi druga aplikacja po awarii Providera:** Consumer pracuje dalej w tym samym procesie. Proxy zostaje (sekcja 5, D-032), a `kUnavailable` daje zwykły timeout (4.3). Nowy Provider oferuje usługę i po `kStartDelayMs` (D-021) nadaje scenariusz od pierwszej ramki. Ten sam proxy dostaje listy, a Consumer wychodzi z degradacji przy pierwszej z nich (F2-16). `timestamp_ns` rośnie dalej, bo zegar jest wspólny dla maszyny (DEC-09), więc REQ-12 przyjmuje listy nowego Providera.
-- **Co widzi druga aplikacja po awarii Consumera:** Provider nadaje dalej; próbki bez odbiorcy przepadają. Nowy Consumer startuje jak w 4.1: `kUnavailable`, wyszukanie usługi, subskrypcja. Pierwszą listę dostaje 57–98 ms po `kRunning`, gdy Provider nadaje. Odbiorcy DriverWarning przez ok. 1 s nie dostają publikacji. Czy istniejący proxy odbiorcy dostaje potem wartości od nowego Consumera, F2-16 nie sprawdzało [NIEPEWNE]; test REQ-28 opiera się na logach.
-- **Awaria obu naraz i awaria w czasie wznawiania:** wracają obie aplikacje (F2-16).
+- **Co widzi druga aplikacja po awarii Consumera:** Provider nadaje dalej; próbki bez odbiorcy przepadają. Nowy Consumer startuje jak w 4.1: `kUnavailable`, wyszukanie usługi, subskrypcja. Pierwszą listę dostaje 57–98 ms po `kRunning`, gdy Provider nadaje. Odbiorcy DriverWarning przez ok. 1 s nie dostają publikacji. Potem istniejący proxy odbiorcy znów dostaje wartości, już od nowego Consumera, a `Get()` daje najpierw `kUnavailable` (sprawdzone sondą w F3-09).
+- **Awaria obu naraz i awaria w czasie wznawiania:** wracają obie aplikacje (F2-16, F3-09).
+- **Zmierzone czasy:** w F3 33 wznowienia trwały 688–1248 ms od sygnału do `kRunning` (limit `kRestartTimeoutMs` = 2000 ms). W F2-16 było to 1018–1027 ms. Najkrótsze czasy w F3 daje awaria drugiej aplikacji w trakcie trwającej już przerwy 1 s. Wyniki: `docs/test-traceability.md`, „Wyniki F3-09”.
 
 **Ograniczenia:**
 
-- Żądanie zatrzymania wysłane w ciągu 1 s po awarii zostaje nadpisane przez `Running` z listy Recover, bo lista wysyła `Running` bez względu na wcześniej żądany stan: oba procesy startują ponownie. To samo żądanie wysłane po wznowieniu działa (REQ-28, wyjątek przy zatrzymaniu). Dla `FcwGroup.Off` sprawdzone w F2-16. Dla `ProviderOnly` i `ConsumerOnly` to wniosek z mechanizmu, bez osobnej próby [NIEPEWNE]; sprawdzi to test REQ-28 w F3 (punkt 7 weryfikacji).
+- Żądanie zatrzymania wysłane w ciągu 1 s po awarii zostaje nadpisane przez `Running` z listy Recover, bo lista wysyła `Running` bez względu na wcześniej żądany stan: oba procesy startują ponownie. To samo żądanie wysłane po wznowieniu działa (REQ-28, wyjątek przy zatrzymaniu). Sprawdzone dla `Off`, `ProviderOnly` i `ConsumerOnly`: żądanie 300 ms po awarii zostało nadpisane, drugie zadziałało (F3, punkt 7 weryfikacji REQ-28).
 - Awaria w `ProviderOnly` albo `ConsumerOnly` kończy się stanem `Running`: startuje też druga aplikacja, bo lista Recover zna tylko `Running`.
 - Brak limitu prób (DEC-19): przy złym pliku scenariusza Provider co ok. 1,07 s zapisuje Error i kończy się `EXIT_FAILURE` (REQ-27), aż do `FcwGroup.Off`.
 - Awarii `emd` i `smd` nic nie wznawia. Zawieszenia aplikacji, której proces działa dalej, platforma nie wykrywa (bez `ara::phm`).
 - Wznowiony Provider zaczyna scenariusz od początku, więc oczekiwane wyniki scenariusza (`model/scenario_format.md`) nie obowiązują w przebiegu z awarią Providera.
-- Awaria procesu w trakcie zatrzymania na żądanie mogłaby wywołać zbędne wznowienie (D-038) [NIEPEWNE: w F2-16 niesprawdzone].
-- Nie sprawdzono pracy pod obciążeniem ani pętli wznowień dłuższej niż 15 s.
+- Awaria procesu w trakcie zatrzymania na żądanie mogłaby wywołać zbędne wznowienie (D-038) [NIEPEWNE: niesprawdzone].
+- Serii zamknięć i wznowień przy pełnym obciążeniu CPU nie sprawdzono (D-045). Jest tylko jeden krótki przebieg informacyjny pod obciążeniem, bez awarii (F3-09). Najdłuższa sprawdzona pętla wznowień to 31 startów w 32,4 s (F2).
 
 ## 5. Wątki i dane wspólne
 
@@ -461,7 +474,7 @@ Szczegóły sprawdzone w CAPI:
 - **Find handler:** bywa wołany od razu w wątku wywołującym albo w wątku CAPI pod blokadą CAPI (`com/com/src/nsomeip/src/nsomeip_runtime.cpp:2229,2492-2575`). Dlatego tylko przekazuje uchwyt. Proxy tworzy pętla główna.
 - **Zniknięcie usługi (D-032):** po znalezieniu usługi pętla woła `StopFindService` (4.1), więc find handler nie zgłasza już zniknięcia nadawcy. Proxy zostaje i Consumer nie szuka usługi od nowa. Gdy nadawca znika, listy przestają przychodzić, a poziom `kUnavailable` ustawia zwykły timeout (4.3), bez osobnej ścieżki. Powrót nadawcy do tego samego proxy widziano w F1-09 tylko w jednym przebiegu: po restarcie nadawca znów wysyłał do tego proxy. Na prawdziwej parze `radar_provider` i `fcw_consumer` potwierdziły to próby wznawiania F2-16: po wznowieniu Providera Consumer wraca przy pierwszej liście, bez własnego restartu (4.6). Szukanie od nowa jest tylko po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` (sekcja 7). `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
 
-**Odrzucona możliwość:** liczenie w samym handlerze pod wspólnym mutexem. Oszczędza jedno przełączenie wątku, ale blokuje wątek CAPI na czas obliczeń i publikacji, a logika i timeout wymagają wtedy wspólnej blokady. Koszt przełączenia nie był mierzony; sprawdzi go pomiar REQ-20 w F3. Budżet na obliczenia i przełączenie to co najmniej 16 ms w ponad 99 % cykli (`docs/requirements.md`, „Budżet opóźnienia”).
+**Odrzucona możliwość:** liczenie w samym handlerze pod wspólnym mutexem. Oszczędza jedno przełączenie wątku, ale blokuje wątek CAPI na czas obliczeń i publikacji, a logika i timeout wymagają wtedy wspólnej blokady. Samego kosztu przełączenia nie mierzono osobno. Cała droga od `timestamp_ns` do powrotu z `Update()` trwała w F3 najwyżej 2,644 ms przy limicie 20 ms (REQ-20, F3-06). Budżet na obliczenia i przełączenie to co najmniej 16 ms w ponad 99 % cykli (`docs/requirements.md`, „Budżet opóźnienia”).
 
 **Znane ograniczenie [NIEPEWNE]:** w bibliotece standardowej GCC 9 czekanie na `std::condition_variable` z zegarem monotonicznym może wewnętrznie używać zegara systemowego. Cofnięcie zegara systemowego w trakcie czekania mogłoby je wydłużyć. Nie sprawdziliśmy tego w kontenerze; testy nie zmieniają zegara.
 
@@ -473,6 +486,11 @@ Szczegóły sprawdzone w CAPI:
 | `fcw_consumer` | `FCWC` | start, `kRunning`, znalezienie usługi, zmiana poziomu (stary, nowy, TTC, `id`), stop | wejście w degradację i wyjście, niepoprawny obiekt, odrzucona lista; nie: obiekt poza zasięgiem | błąd `ara::` |
 
 Ograniczenie częstości nie dotyczy wejścia w degradację i wyjścia z niej: każde takie przejście ma swój wpis.
+
+- **Od czego liczymy 1 s (D-044):** od czasu decyzji o wpisie, nie od znacznika w logu. Dla przyjętej listy decyzja ma czas `przyjeto_ns` z wpisu „Publikacja” tego samego cyklu. Sam zapis następuje chwilę później, więc dwa wpisy w logu może dzielić o ułamki milisekundy mniej niż 1 s.
+- **Wpisy Debug (D-041):** służą tylko do pomiarów, a REQ-25 ogranicza wpisy co cykl dopiero od poziomu Info. `fcw_consumer` po każdej publikacji z pętli głównej zapisuje „Publikacja”: przyczynę (`lista`, `odrzucona`, `timeout`, `okresowa`), `lista_ns`, `source_ns`, `przyjeto_ns`, `SteadyClock` przed `Update()` i po nim (`przed_ns`, `po_ns`), poziom i wynik. Wartość początkowa, ustawiana przed `OfferService` (4.1), nie ma takiego wpisu. `radar_provider` zapisuje w każdym cyklu „Cykl” z numerem ramki i liczbą obiektów.
+- **Logi w pamięci (D-042):** w czasie przebiegu log konsoli powstaje w `/dev/shm/fcw_run/` w kontenerze, a przy zatrzymaniu, także po błędzie, skrypt kopiuje go do `config/fcw/.run/`. Pliki DLT są wyłączone. Powód: zapis na dysk w WSL2 wstrzymywał procesy na 4–15 ms, czyli zabierał do trzech czwartych limitu REQ-20. Wyniki F3 dotyczą więc logów w pamięci. Szczegóły i limit miejsca: `config/README.md`.
+- **Język (D-035):** teksty wpisów są po polsku, bez znaków diakrytycznych.
 
 ## 7. Reakcja na błędy `ara::`
 
@@ -581,3 +599,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Reguła szukania usługi z F1-09 (4.1, diagramy 4.1 i 4.5): handler `StartFindService` tylko zapisuje uchwyt, `StopFindService` zaraz po znalezieniu, przy zamykaniu tylko bez znalezionej usługi. REQ-23 bez zmian. Poza tym treść bez zmian względem 0.4 |
 | 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji (1), w nagłówku, w 3.2, 5 i 6; w sekcji 10 punkty 3–5 i 7–9 przeniesione do „Ustalone” z D-023. Sekcja 7: nieudane `Initialize` i `Deinitialize` to `EXIT_FAILURE` bez wpisu w logu (D-031), po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` ponowne `StartFindService` z tą samą regułą `StopFindService` (D-032). Sekcja 5, „Zniknięcie usługi”: proxy zostaje, `kUnavailable` daje zwykły timeout (D-032). Sekcja 2.3: plik spoza listy, gdy wymaga go D-030. Wymagania v1.0.1. Progi, liczby, interfejsy, diagramy i ARXML bez zmian |
 | 1.1 | 2026-12-16 | **Zatwierdzone przez ludzi (D-040)**, F2-17, na podstawie D-037 i D-039. Nowa sekcja 4.6: sekwencja wznowienia po awarii (kto wykrywa, kto uruchamia, co widzi druga aplikacja) i ograniczenia. 4.1: wyjście przed `kRunning` wznawiane co ok. 1 s, z listy „Do sprawdzenia w CAPI” (10) usunięte. 4.5: SIGTERM spoza `emd` to nieoczekiwany koniec. Sekcja 5: powrót do tego samego proxy potwierdzony w F2-16. Sekcja 7: `EXIT_FAILURE` prowadzi do wznowienia. Macierz (8): REQ-28. Sekcja 9: bez nowego API. Sekcja 10: wznawianie (REQ-28, DEC-18, DEC-19) w „Ustalone” jako punkt 10. Poprawka przy zatwierdzeniu: ograniczenie w 4.6 obejmuje nadpisanie zatrzymania całego systemu i jednej aplikacji, przypadek jednej aplikacji jako [NIEPEWNE] do testu REQ-28 w F3. Status ZAMROŻONE z zatwierdzeniem wersji 1.1, wymagania v1.1. Interfejsy, ARXML interfejsów, format scenariusza i reakcje z sekcji 7 bez zmian |
+| 1.1.1 | 2026-12-16 | Tylko opisy (F3-11), stan po F2 i F3. Nowa sekcja 2.4: odbiorca testowy. 2.3: `object_list_host.{h,cc}` i `fcw_error_domain.cc`, zgodnie z kodem (D-029, D-030, D-032). 4.5: przerwa 150 ms przy zamykaniu Consumera (D-038). 4.6: wyniki F3 (czasy, proxy odbiorcy, żądania w oknie wznawiania) zamiast dwóch znaczników [NIEPEWNE], ograniczenie D-045. 5: wynik REQ-20. 6: wpisy Debug (D-041), logi w pamięci (D-042), liczenie odstępu ostrzeżeń (D-044), język (D-035). Wymagania, DEC, progi, interfejsy i ARXML bez zmian |

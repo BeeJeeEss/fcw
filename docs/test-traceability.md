@@ -17,9 +17,14 @@ z etykietą CTest `unit`. Jeden test może pokrywać kilka wymagań
 i zawierać tabelę przypadków. Nazwy w tabeli pomijają nazwę zestawu.
 Zestawy to `TtcTest`, `ObjectValidatorTest`, `WarningLogicTest`,
 `ExpectedTest`, `ExpectedDeathTest`, `ScenarioReaderFileTest`
-i `ScenarioReaderRepositoryTest`. Dowód zbiorczy dla wierszy `unit`
-to `f2-10b_repo_ci.log` i `f2-10b_repo_sanitizers.log` w katalogu
-głównym logów F2. Oba przebiegi miały 66 zarejestrowanych testów,
+i `ScenarioReaderRepositoryTest`.
+
+W aktualnym wyniku [F3-12](../reports/static-analysis.md#aktualny-f3-12-2026-12-16)
+CTest zaliczył po 68 z 68 testów w `ci` i `sanitizers`, bez pominiętych testów.
+
+Historyczny dowód zbiorczy dla wierszy `unit` z F2 to `f2-10b_repo_ci.log`
+i `f2-10b_repo_sanitizers.log` w katalogu głównym logów F2.
+Oba przebiegi miały 66 zarejestrowanych testów,
 65 zaliczonych i jeden pominięty z powodu braku odpowiedniego locale.
 Test locale zaliczono w osobnym przebiegu F2-08 opisanym poniżej.
 `f2-10b_repo_rc.log` podaje kod 0 dla obu przebiegów F2-10b.

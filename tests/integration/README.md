@@ -91,11 +91,15 @@ rozstrzygnięty, gdy nawet zaliczenie wszystkich niepewnych cykli nie daje
 99%, a pozostały wynik jest nierozstrzygnięty. Brak zapisu cyklu nie
 powiększa licznika zaliczeń.
 
-Consumer zapisuje po każdym `Update()` jeden wpis Debug `Publikacja`.
+Po każdym `Update()` w pętli Consumer zapisuje jeden wpis Debug
+`Publikacja` (D-041). Początkowe `Update()` ustawia `kUnavailable` z
+`source_timestamp_ns = 0` przed `OfferService()` (REQ-24) i nie ma wpisu
+`Publikacja` ani odpowiadającego wiersza w `updates.csv`. Wartość początkową
+sprawdzamy przez `Get()` i pierwszą notyfikację w próbie bez danych, a
+kolejność `Update()` i `OfferService()` przez przegląd kodu.
 Do REQ-14 potrzebny jest również czas przyjęcia ostatniej poprawnej
 listy po stronie Consumera. Wpływ zapisu śladu można określić przez porównanie
-z przebiegiem bez śladu. Weryfikacja `Update()` przed `OfferService()`
-i ścieżek wewnętrznych pozostaje przeglądem lub osobnym odczytem śladu.
+z przebiegiem bez śladu.
 
 W ramce odrzuconej `source_timestamp_ns` się nie zmienia, a w degradacji
 równolegle przychodzą notyfikacje okresowe. Po podaniu śladu
