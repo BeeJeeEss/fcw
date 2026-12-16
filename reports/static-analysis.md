@@ -1,15 +1,16 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F3-05a (2026-12-16), HEAD `5567bc0` + zmiany F3-05a.
+Stan końcowy F3: F3-12 (2026-12-16), HEAD `660c396`.
 
 | Pytanie | Odpowiedź |
 |---|---|
-| Czy `ci` przechodzi? | Tak, exit 0 w czystej kopii repo, 0 zgłoszeń blokujących |
-| Co sprawdza clang-tidy? | 22 jednostki: 9 hosta (`libs/fcw_core`, `libs/scenario_reader`, `tests/`) i 13 z CAPI (`apps/radar_provider`, `apps/fcw_consumer`, `libs/fcw_error_domain`, `tests/integration/receiver.cc`) |
-| Co sprawdza `-fanalyzer`? | 16 jednostek, do końca tylko **10**; 6 jest nieskutecznych (D-030, sekcja 4) |
-| Czy „skuteczna” znaczy pełna? | Nie. Część podłożonych błędów nadal umyka (sekcja 4, F2-10b) |
-| Co jest poza clang-tidy? | Próby F0 i F1 oraz skrypty Pythona i powłoki (sekcja 4) |
+| Czy `ci` i `sanitizers` przechodzą? | Oba exit 0. Każdy preset uruchomił 68 testów, 0 pominiętych |
+| Co sprawdza clang-tidy? | 22 jednostki (9 hosta i 13 z CAPI), w tym `tests/integration/receiver.cc` po F3-09. 0 zgłoszeń w kodzie objętym bramką |
+| Co sprawdza `-fanalyzer`? | 16 jednostek (10 skutecznych według kanarka, 6 nieskutecznych według D-030). 76 ostrzeżeń nieblokujących |
+| Jaki jest zakres wyniku „skuteczna”? | GCC wykrył błąd kontrolny w jednostce. W próbach F2-10b nadal przeoczył część podłożonych błędów |
+| Czy formatowanie i styl przechodzą? | `format-check` i `cpplint` przeszły, każdy sprawdził 55 plików |
+| Co jest poza clang-tidy? | Próby F0 i F1, kod generowany i nagłówki SDK oraz skrypty Pythona i powłoki, w tym `scripts/fcw_probe_run.sh` (sekcja 4) |
 
 Bramka pilnuje też braku wyjątków (REQ-17), pominiętych wyników
 `Result`/`Expected` (REQ-16) i pominiętych testów.
@@ -178,7 +179,7 @@ build i tak jest bramką `-Werror` dla GCC 9.4.
 | cpplint | `build/include_alpha` (domyślny filtr cpplint) | Google Style nie wymaga kolejności alfabetycznej; grupy include porządkuje clang-format. | – |
 | cpplint | `readability/fn_size` (domyślny filtr cpplint) | Heurystyka; Google Style zaleca krótkie funkcje, ale nie wymusza limitu. | F3 |
 | cpplint | `runtime/references` (domyślny filtr cpplint) | Reguła usunięta z Google Style (2020). | – |
-| GCC `-fanalyzer` | `analyzer-use-of-uninitialized-value`: **nie wyłączona**, tylko nie blokuje (`-Wno-error=` w `analyze`) | GCC 13 zgłasza ją fałszywie w poprawnym kodzie, który zwraca przez wartość `std::string`, `std::unique_ptr`, `Expected` lub `Result` albo używa `std::ostringstream`, na `-O0`, `-Og` i `-O2`. Dziś 76 zgłoszeń (sekcja 4). Zgłoszenia zostają w logu. Zmienne lokalne blokują nadal `-Wuninitialized` i clang-tidy (`clang-diagnostic-sometimes-uninitialized`, sprawdzone). Niezainicjowana pamięć na stercie już nie blokuje. | F3 lub po zmianie GCC |
+| GCC `-fanalyzer` | `analyzer-use-of-uninitialized-value` pozostaje ostrzeżeniem (`-Wno-error=` w `analyze`) | GCC 13 zgłasza ją fałszywie w poprawnym kodzie, który zwraca przez wartość `std::string`, `std::unique_ptr`, `Expected` lub `Result` albo używa `std::ostringstream`, na `-O0`, `-Og` i `-O2`. W F3-12 w logu jest 76 zgłoszeń (sekcja 4). Zmienne lokalne blokują nadal `-Wuninitialized` i clang-tidy (`clang-diagnostic-sometimes-uninitialized`, sprawdzone). Niezainicjowana pamięć na stercie już nie blokuje. | Po zmianie GCC |
 
 Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
@@ -208,7 +209,77 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F3-05a (2026-12-16)
+### Aktualny: F3-12 (2026-12-16)
+
+Oba przebiegi na hoście w repo na czystym HEAD `660c396`, po zmianach
+`tests/integration/receiver.cc` (F3-09) i `scripts/fcw_probe_run.sh`
+(F3-10). Użyto narzędzi z venv i istniejących baz kompilacji CAPI.
+Oba buildy były przyrostowe (`ninja: no work to do.`).
+Logi są w `~/OpenBot/Shared/fcw_logs/f3/f3-12/`.
+
+| Komenda | Wynik | Czas łącznie z oczekiwaniem na blokadę | Log |
+|---|---|---:|---|
+| `flock build/container.lock cmake --workflow --preset ci` | exit 0 | 98 s | `ci.log` |
+| `flock build/container.lock cmake --workflow --preset sanitizers` | exit 0 | 3 s | `sanitizers.log` |
+
+| Kontrola | Sprawdzone | Wynik |
+|---|---|---|
+| CTest w `ci` | 68 testów | 68 zaliczonych, 0 pominiętych |
+| CTest w `sanitizers` | 68 testów | 68 zaliczonych, 0 pominiętych |
+| `format-check` | 55 plików `.h` i `.cc` | OK |
+| `cpplint` | 55 plików `.h` i `.cc` | OK |
+| `no-exceptions` | 49 plików z `libs/` i `apps/` | OK |
+| clang-tidy | 22 jednostki (9 hosta, 13 z CAPI), w tym `tests/integration/receiver.cc` | 0 zgłoszeń z położeniem w kodzie objętym bramką, 0 nieudanych jednostek |
+| `-fanalyzer` | 16 jednostek (4 hosta, 12 z CAPI) | 10 skutecznych według kanarka, 6 nieskutecznych, 0 nieudanych, 76 ostrzeżeń nieblokujących |
+
+`no-skipped-tests` potwierdza w obu logach 0 pominiętych. Test
+`ScenarioReaderFileTest.ReadsDecimalDotWithDecimalCommaLocale` ma wynik
+`Passed` w obu przebiegach. `sanitizers` uruchamia testy z ASan i UBSan.
+Kontrole formatowania, stylu i analizy są krokami `ci`.
+
+Log `ci` potwierdza objęcie odbiorcy po poprawkach F3-09 wierszem
+`clang-tidy: kod testowy z CAPI: tests/integration/receiver.cc` (D-043).
+Między początkiem kroku clang-tidy i jego podsumowaniem w logu są 22 wiersze
+`warnings generated.` z sumą 438 649. Są to surowe liczniki Clanga
+sprzed filtrowania diagnostyki. W tym kroku log nie zawiera żadnego
+zgłoszenia z plikiem i wierszem ani nieudanej jednostki.
+
+**Jednostki sprawdzane przez `-fanalyzer` (D-030).** Lista z baz
+`compile_commands.json` w `build/ci/` i `build/ci/capi/`. Log wymienia sześć
+nieskutecznych jednostek. Dla każdej z pozostałych dziesięciu GCC zgłosił
+błąd kontrolny (kanarka).
+
+| Katalog | Skuteczne według kanarka | Nieskuteczne i powód |
+|---|---|---|
+| `apps/radar_provider/` | `error_conversion.cc`, `frame_conversion.cc`, `provider_app.cc` | `main.cc`, `object_list_host.cc` (limit pamięci) |
+| `apps/fcw_consumer/` | `consumer_app.cc`, `rate_limited_log.cc`, `type_conversion.cc` | `object_list_receiver.cc`, `warning_publisher.cc` (limit pamięci), `main.cc` (brak kanarka bez zgłoszenia limitu) |
+| `libs/fcw_core/src/` | `object_validator.cc`, `ttc.cc`, `warning_logic.cc` | — |
+| `libs/fcw_error_domain/src/` | `fcw_error_domain.cc` | — |
+| `libs/scenario_reader/src/` | — | `scenario_reader.cc` (brak kanarka bez zgłoszenia limitu; w F2-10b wykazano wyczerpanie budżetu grafu) |
+
+Bramka wypisuje wspólną etykietę „limit pamięci/czasu”. W tym przebiegu
+trzy procesy GCC zgłosiły `out of memory`, a jeden `std::bad_alloc`.
+Log nie zgłasza przekroczenia limitu czasu. Zgodnie z D-030 wynik pozostaje
+nieblokujący, a wykrycie kanarka daje tylko częściowy obraz pokrycia
+(próby F2-10b).
+
+**Ostrzeżenia nieblokujące.** Wszystkie 76 to
+`-Wanalyzer-use-of-uninitialized-value` dla wartości `<unknown>`.
+Rozkład to 28 w `expected.h`, 12 w `provider_app.cc`, 9 w
+`frame_conversion.cc`, 8 w `scenario_reader.cc`, 6 w `type_conversion.cc`,
+5 w `object_validator.cc`, 4 w `warning_logic.cc` i 4 bez pliku
+(`cc1plus`). W `ci.log` można je policzyć poleceniem
+`rg -c 'warning:.*\[-Wanalyzer-use-of-uninitialized-value\]$' ci.log`.
+Uzasadnienie statusu tych ostrzeżeń jest w sekcji 3 (D-018).
+
+W F3-12 wykonano tylko te dwa przebiegi. Wykrywalność podłożonych błędów
+opisują wcześniejsze próby. Świeżego buildu z CAPI, uruchomienia na
+Machine1 i serii zamknięć pod obciążeniem (D-045) nie sprawdzano.
+Po pomiarze HEAD przesunął się do `58836e0` (D-046 i zlecenie F3-13).
+Ten commit zmienia wyłącznie dokumentację, więc wynik zachowano z
+faktycznie sprawdzonego `660c396`.
+
+### Historyczny: F3-05a (2026-12-16)
 
 Czysta kopia: `git clone` z HEAD `5567bc0` + zmiany F3-05a + gotowe buildy z
 kontenera (`build/capi`, `build/capi-test-receiver`). Komendy uruchomione przez
@@ -523,7 +594,14 @@ host z `FCW_CAPI_DIRS` = katalogi atrap):
 baza złożona z prawdziwych flag kontenera dla `apps/f1_contract_probe`;
 `FCW_CAPI_DIRS` = `common`, `provider`, `consumer` sondy;
 `f2-02_trial_summary.log`). W kopii najpierw usunięto 9 uwag clang-tidy w
-kodzie sondy (lista w sekcji 5).
+kodzie sondy:
+
+| Plik w `apps/f1_contract_probe/` | Wiersze | Reguła |
+|---|---|---|
+| `common/probe_common.cc` | 136, 158, 164, 168 | `performance-avoid-endl` |
+| `consumer/src/main.cc` | 99:24, 99:60, 193:59 | `performance-unnecessary-value-param` |
+| `provider/src/main.cc` | 125:72 | `performance-unnecessary-value-param` |
+| `provider/src/main.cc` | 96:41 | `bugprone-implicit-widening-of-multiplication-result` |
 
 | Przypadek | clang-tidy | `-fanalyzer` |
 |---|---|---|
@@ -558,19 +636,29 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F3-05a)
+### Czego clang-tidy i `-fanalyzer` nie sprawdzają (stan F3-12)
 
 - **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
-- **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
-  `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
-  `FCW_CAPI_DIRS` jednorazowo.
-- **Skryptów Pythona i powłoki** (D-043).
-- **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela w F2-10b).
-  Log je wymienia; kod wyjścia 0.
-- **Części ścieżek w jednostkach skutecznych** (F2-10b).
-- **`tests/` w `-fanalyzer`**, razem z `receiver.cc` (celowo, sekcja 3).
-- Analiza kodu z CAPI używa GCC 13 i clang 19, a produkt buduje GCC 9.4.
-  Nie zastępuje buildu z `-Werror` w kontenerze.
+- **Prób F0 i F1** (`apps/f0_smoke`, `apps/f1_contract_probe`), kodu
+  generowanego w `gen/` i diagnostyki z systemowych nagłówków SDK. Pliki
+  prób są poza ustawionymi katalogami analizy, a nagłówki SDK i generowane
+  służą do odczytu typów i składni.
+- **Skryptów Pythona i powłoki** (D-043), w tym zmienionego w F3-10
+  `scripts/fcw_probe_run.sh`. W `ci` są testy skryptów oceny
+  `evaluate.py` i `extract_logs.py`.
+- **Pełnej zawartości 6 jednostek nieskutecznych w `-fanalyzer`**. Bieżąca
+  lista i przyczyny są w F3-12. Jednostki sprawdza clang-tidy, a D-030
+  pozostawia ograniczenie GCC widoczne w logu bez blokowania `ci`.
+- **Części ścieżek w jednostkach skutecznych według kanarka**. W próbach
+  F2-10b GCC przeoczył m.in. 3 z 46 wycieków w `provider_app.cc` i 10 z 62
+  w `warning_logic.cc`. D-017 i D-030 wymagają, by logika aplikacji była
+  w plikach bez `ara/core/initialization.h` i nagłówków `ara::com`.
+- **`tests/` w `-fanalyzer`**. Dotyczy też odbiorcy
+  `tests/integration/receiver.cc`, którego clang-tidy sprawdza zgodnie
+  z D-043.
+- **Zachowania na Machine1**. Host analizuje kod z CAPI przy użyciu GCC 13
+  i clang 19. Build produktu z `-Werror` korzysta z GCC 9.4 w kontenerze,
+  a zachowanie w uruchomionym systemie sprawdzają osobne przebiegi.
 
 ### Próba: poziom optymalizacji a `-fanalyzer` (F1-03)
 
@@ -672,28 +760,14 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
-- **Wdrożone w F2-02** (propozycja z F1-03): `-isystem` dla sysrootu i
-  `gen/` (`cmake/FcwCapi.cmake`, także w CMake 3.16, gdzie sysroot jest
-  katalogiem niejawnym; `flags.make`: `fcw_logs/f2/f2-02_capi_flags_make.txt`),
-  baza z kontenera przepisywana na hoście, clang-tidy z
-  `-fdelayed-template-parsing`, `-fanalyzer -O0` z kanarkiem, błąd przy
-  plikach `.cc` z CAPI bez bazy, próba z podłożonym błędem. Punkt 6 („baza
-  starsza niż źródła”) zastąpiony sprawdzaniem pokrycia (sekcja 2).
-- **Uwagi clang-tidy w kodzie Integratora** (dziś poza `FCW_CAPI_DIRS`, więc
-  nie blokują `ci`):
-  - `apps/f1_contract_probe/common/probe_common.cc` 136, 158, 164, 168:
-    `performance-avoid-endl`;
-  - `apps/f1_contract_probe/consumer/src/main.cc` 99:24, 99:60, 193:59 i
-    `provider/src/main.cc` 125:72: `performance-unnecessary-value-param`;
-  - `apps/f1_contract_probe/provider/src/main.cc` 96:41:
-    `bugprone-implicit-widening-of-multiplication-result`;
-  - `apps/f1_contract_probe/fcw_stubs/fcw_consumer/main.cc` 77:24, 77:60,
-    150:59: `performance-unnecessary-value-param`. Jeśli atrapy staną się
-    wzorem dla Developerów, te uwagi przejdą do `apps/fcw_consumer`.
-- **`-fanalyzer` nieskuteczny** w `scenario_reader.cc` (host), w `.cc` z
-  ara::com i w obu `main.cc` (F2-10b). Rozstrzygnięte w D-030: nie blokuje, log
-  wymienia takie pliki, logika zostaje poza plikami z ara::com.
-- **Kolejność kroków przed `ci`** po dodaniu `.cc` w `apps/` albo w
-  `tests/integration`: najpierw buildy w kontenerze (`reports/build.md`,
-  „Świeża kopia”), potem `ci` na hoście. Odwrotnie `ci` kończy
-  się błędem, celowo.
+- **Ograniczenia GCC 13** pozostają jawne zgodnie z D-030. Bieżący wykaz
+  nieskutecznych jednostek i ostrzeżeń nieblokujących jest w F3-12.
+- **Seria zamknięć i wznowień pod pełnym obciążeniem CPU** pozostaje
+  znanym ograniczeniem eksploatacyjnym. D-045 zamyka dalsze próby. Hostowe
+  `ci` i `sanitizers` nie uruchamiają tego scenariusza.
+
+Zamknięte punkty bramki: build i analiza CAPI od F2-02 (sekcje 2 i 4),
+wykrywanie pominiętych testów od F3-05 oraz clang-tidy dla odbiorcy od
+F3-05a. Wymagane buildy przed `ci` opisuje `reports/build.md`, sekcja
+„Świeża kopia”. Uwagi z prób i atrap F1 są wynikiem historycznym F2-02,
+poza bieżącą bramką.
