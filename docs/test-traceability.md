@@ -1,7 +1,7 @@
 # Macierz weryfikacji wymagań FCW
 
-Kontrakt v1.1 (D-040), zadania F2-07, F2-08, F2-20, F3-06 i F3-08. Rodzaje
-weryfikacji pochodzą z sekcji 8 [architektury](architecture.md).
+Kontrakt v1.1 (D-040), zadania F2-07, F2-08, F2-20, F3-06, F3-08, F3-09
+i F3-14. Rodzaje weryfikacji pochodzą z sekcji 8 [architektury](architecture.md).
 Każdy wiersz ocenia wskazany sposób weryfikacji. Wymaganie z kilkoma
 wierszami jest w pełni zaliczone, gdy zaliczono je wszystkie.
 

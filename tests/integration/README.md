@@ -134,6 +134,25 @@ Kontrola oferty przez sondę nadal musi przypadać po całym przedziale
 czasu wpisu końca. `--event-clock steady` wybieramy tylko wtedy, gdy
 `events.csv` powstał wprost z tego samego zegara co CSV sondy.
 
+### Zawieszenie odbiorcy przy wykrywaniu usług (AUD-20)
+
+Gdy `DriverWarning` i `ObjectList` zgłoszą się w odstępie kilku milisekund,
+odbiorca może zawiesić się przy `StopFindService()`. W opisanym przebiegu log
+pokazuje odstęp 4 ms. Odbiorca czeka jedno okrążenie pętli (2 ms,
+`receiver.cc:39` i `:150–158`), a Consumer odczekuje 50 ms po zgłoszeniu
+usługi (`apps/fcw_consumer/object_list_receiver.cc:34–37` i `:96–99`).
+
+`capture.csv` zawiera wtedy tylko nagłówek i `capture_start`. Po `Exit Timeout`
+platforma kończy odbiorcę sygnałem `SIGKILL`, a przebieg kończy się kodem 1.
+Audyt F3 odnotował jeden przypadek na 91 przebiegów, poza przebiegami
+dowodowymi. Dowód jest w katalogu `fcw_logs/f3/f3-13/proby/20261216T150940Z-Running-live-odbiorca-zawieszony/`.
+**Jeśli przebieg zwróci kod 1, a `capture.csv` nie zawiera próbek, powtórz przebieg.**
+
+Proponowana poprawka na później to odczekanie co najmniej 50 ms od ostatniej
+zmiany listy uchwytów przed `StopFindService()`, tak jak w Consumerze.
+Poprawkę odłożono, żeby nie obciążać Machine1 próbami potrzebnymi do jej
+sprawdzenia (D-053).
+
 ## Pliki i komendy dla Integratora
 
 - Cel i wykonywalny plik `fcw_test_receiver`, proponowany proces
