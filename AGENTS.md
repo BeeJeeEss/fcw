@@ -96,7 +96,7 @@ Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej kata
 | Generowanie kodu `ara-gen` | TODO (Integrator) |
 | Para testowa F0: build, konfiguracja, uruchomienie z oceną, zatrzymanie (Integrator) | `scripts/f0_build.sh`, `scripts/f0_config.sh`, `scripts/f0_run.sh`, `scripts/f0_stop.sh` |
 | Próba kontraktu jedną komendą; build i wdrożenie jednego projektu z `apps/` (Integrator) | `scripts/f1_contract_run.sh`, `scripts/fcw_deploy.sh PROJEKT` |
-| Uruchomienie / zatrzymanie aplikacji FCW | TODO (`scripts/`, Integrator) |
+| Build z CAPI, wdrożenie i uruchomienie aplikacji FCW / zatrzymanie (Integrator; opis: `config/README.md`) | `scripts/fcw_run.sh --scenario data/scenarios/PLIK.csv`, `scripts/fcw_stop.sh` |
 
 ## Komunikacja
 
