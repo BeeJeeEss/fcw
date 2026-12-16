@@ -34,4 +34,16 @@ CheckOptions:
   # Google Style: TODO(nazwa lub zgłoszenie): opis.
   - key: google-readability-todo.User
     value: fcw
+  # REQ-16: pominięty wynik funkcji zwracającej Result albo Expected to błąd.
+  # Żaden z tych typów nie ma [[nodiscard]]. Pierwsze 5 pozycji to wartości
+  # domyślne clang-tidy 19 (opcja zastępuje listę, nie dopisuje do niej).
+  - key: bugprone-unused-return-value.CheckedReturnTypes
+    value: '^::std::error_code$;^::std::error_condition$;^::std::errc$;^::std::expected$;^::boost::system::error_code$;^::ara::core::Result$;^::fcw::core::Expected$'
+  # Jawne pominięcie przez static_cast<void>(...) jest dozwolone.
+  - key: bugprone-unused-return-value.AllowCastToVoid
+    value: true
+  # REQ-16: zmienna z wynikiem, której nikt nie czyta, to też pominięty
+  # wynik. Pierwsze 8 pozycji to wartości domyślne clang-tidy 19.
+  - key: bugprone-unused-local-non-trivial-variable.IncludeTypes
+    value: '::std::.*mutex;::std::future;::std::basic_string;::std::basic_regex;::std::basic_istringstream;::std::basic_stringstream;::std::bitset;::std::filesystem::path;::ara::core::Result;::fcw::core::Expected'
 ...

@@ -1,11 +1,12 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F2-02 (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
+Stan: F2-10 (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
 `libs/scenario_reader`, `tests/`) oraz kod z CAPI (`apps/radar_provider`,
 `apps/fcw_consumer`, `libs/fcw_error_domain`) na bazie z buildu w
 kontenerze. Aplikacji FCW jeszcze nie ma; bramkę sprawdzono na kodzie próbnym
-(sekcja 4).
+(sekcja 4). Od F2-10 bramka pilnuje też braku wyjątków (REQ-17) i pominiętych
+wyników `Result`/`Expected` (REQ-16).
 
 ## 1. Narzędzia i wersje
 
@@ -38,6 +39,8 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 | clang-format | `.clang-format` | `BasedOnStyle: Google`, `Standard: c++14`, jawnie `PointerAlignment: Left` (bez zgadywania z pliku) |
 | cpplint | `CPPLINT.cfg` | `set noparent`, `linelength=80`, `extensions=h,cc`, `headers=h`, bez własnych filtrów |
 | clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/`; `ExcludeHeaderFilterRegex: '.*/gen/.*'` (wymaga clang-tidy >= 19) |
+| Pominięty wynik (REQ-16) | `.clang-tidy` | `bugprone-unused-return-value`: do domyślnych typów dodane `ara::core::Result` i `fcw::core::Expected`, `AllowCastToVoid: true`; `bugprone-unused-local-non-trivial-variable`: te same 2 typy |
+| Wyjątki (REQ-17) | `cmake/fcw_quality.py` (`no-exceptions`) | zabronione słowa `throw`, `try`, `catch`, `ValueOrThrow` w `libs/` i `apps/`, poza komentarzami i literałami |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
 | GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/`; kanarek w każdej jednostce (sekcja 4) |
 | Kod z CAPI na hoście | `cmake/fcw_quality.py`, opcje `FCW_CAPI_*` (`cmake/FcwOptions.cmake`) | baza z kontenera przepisana do `build/<preset>/capi/compile_commands.json`: ścieżki kontenera na hosta, `-I` sysrootu na `-isystem`, `g++` na GCC 13 hosta (sekcja „Bramka kodu z CAPI”) |
@@ -55,7 +58,41 @@ dopiero od LLVM 19, a regex POSIX w `HeaderFilterRegex` nie potrafi wykluczyć
 wykluczenia pasowałby do filtra nagłówków.
 
 Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
-`lint` (= cpplint + clang-tidy), `analyze`.
+`no-exceptions`, `lint` (= cpplint + no-exceptions + clang-tidy), `analyze`.
+
+### Wyjątki i pominięte wyniki (F2-10)
+
+**REQ-17, cel `no-exceptions`.** Kod z CAPI nie może mieć `-fno-exceptions`
+(nagłówki SDK używają `try`), więc kompilator nie zatrzyma tam `throw`. Skrypt
+czyta tekst plików `.h` i `.cc` z `libs/` i `apps/` i podaje plik i wiersz. Nie
+potrzebuje bazy kompilacji, więc działa też przed buildem w kontenerze.
+Porównuje całe identyfikatory: `ThrowAsException` przechodzi. Pomija
+komentarze, napisy (także surowe `R"(...)"`), literały znakowe, `/gen/`,
+katalogi ukryte i drzewa buildu. `tests/` są poza zakresem wymagania.
+
+**REQ-16, clang-tidy.** `Result` i `Expected` nie mają `[[nodiscard]]`, więc
+kompilator milczy. Opcja `CheckedReturnTypes` działa dla obu typów. Druga
+reguła łapie wynik zapisany do zmiennej, której nikt nie czyta. Jawne
+pominięcie `static_cast<void>(...)` jest dozwolone; to samo dotyczy `(void)`.
+`AllowCastToVoid` działa dla całej reguły, więc rzutowanie na `void` ucisza
+ją też dla funkcji z listy domyślnej (np. `std::async`).
+
+Czego te kontrole nie łapią (ocenia przegląd kodu):
+
+- **`Value()` bez wcześniejszego `HasValue()`** oraz `f().HasValue();` z
+  pominiętą odpowiedzią. Bramka sprawdza, czy wynik został użyty, a nie czy
+  został użyty poprawnie.
+- Wynik pominięty w operatorze przecinka (`f(), g();`), w `b ? f() : g();`,
+  przez `std::function<void()>`, przez nadpisanie zmiennej oraz w szablonie,
+  gdy wywołanie zależy od parametru szablonu (`t.M();`).
+- Pominięty `ara::core::Future` (np. `s.Fu();`); REQ-16 mówi o `Result`.
+- Funkcje biblioteki standardowej, które same rzucają (`std::stoi`,
+  `vector::at`, `std::rethrow_exception`), choć REQ-17 ich zabrania. Lista
+  słów to dokładnie zakres zlecenia F2-10.
+- Słowo złożone przez preprocesor (`##`). Słowo w treści makra i w `#if 0`
+  jest zgłaszane.
+- `// NOLINT` ucisza clang-tidy, jak każdą regułę; nie działa na
+  `no-exceptions`.
 
 ### Bramka kodu z CAPI (F2-02)
 
@@ -126,7 +163,42 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F2-02 (2026-12-16, HEAD `6efe752` + zmiany F2-02)
+### Aktualny: F2-10 (2026-12-16, HEAD `021258f` + zmiany F2-10)
+
+Logi w `~/OpenBot/Shared/fcw_logs/f2/`, pliki `f2-10_*`.
+
+| Przebieg | `ci` | `sanitizers` |
+|---|---|---|
+| repo, z `libs/fcw_error_domain` w pracy (F2-09) i bazą `build/orch_capi` | exit 0 | exit 0 |
+| kopia repo bez `libs/fcw_error_domain` | exit 0 | exit 0 |
+
+Repo, `ci`: 66/66 testów; format-check i cpplint 34 pliki; `no-exceptions`
+29 plików; clang-tidy 10 jednostek (9 hosta, 1 z CAPI), 0 nieudanych;
+`-fanalyzer` 5 jednostek, 0 nieudanych, 2 nieskuteczne (te same co w F2-02).
+
+**Próba z podłożonymi błędami** (kopia w `/tmp/f210/repo`, nie repo; baza
+syntetyczna: prawdziwe flagi kontenera dla atrapy `radar_provider`
+przepisane na `apps/radar_provider/main.cc`; `f2-10_trial.log`). `ci`
+zatrzymuje się dopiero na podanej kontroli: build, testy, format-check i
+cpplint przechodzą.
+
+| Przypadek | `ci` | Zgłasza |
+|---|---|---|
+| 1. czysty kod, 4 słowa w komentarzu i napisie, `static_cast<void>(Check(1))` | exit 0 | – |
+| 2. `throw` w `apps/radar_provider/main.cc` | exit 1 | `no-exceptions`; także `bugprone-exception-escape`, bo to `main()` |
+| 3. `ValueOrThrow()` w kodzie z CAPI | exit 1 | `no-exceptions` (clang-tidy go nie widzi) |
+| 4. pominięty `ara::core::Result` w kodzie z CAPI | exit 1 | `bugprone-unused-return-value` |
+| 5. `Result` w zmiennej, której nikt nie czyta | exit 1 | `bugprone-unused-local-non-trivial-variable` |
+| 6. pominięty `Expected` w `libs/fcw_core` | exit 1 | `bugprone-unused-return-value` |
+| 7. 4 słowa w komentarzu w `libs/fcw_core` | exit 0 | – |
+
+Dodatkowo: 30 krótkich przypadków dla rozpoznawania komentarzy i napisów (14
+poprawnych, 16 błędnych), wszystkie ocenione dobrze; składnie pominięcia
+wyniku w `f2-10_forms.log`. Atrapy Integratora na prawdziwej bazie z kontenera
+nie mają pominiętych wyników; zostają 3 znane uwagi z F2-02
+(`f2-10_stubs_clang-tidy.log`).
+
+### Historyczny: F2-02 (2026-12-16, HEAD `6efe752` + zmiany F2-02)
 
 Logi w `~/OpenBot/Shared/fcw_logs/f2/`.
 
@@ -211,8 +283,9 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-02)
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10)
 
+- **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
 - **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
   `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
   `FCW_CAPI_DIRS` jednorazowo.
@@ -341,9 +414,8 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
     150:59: `performance-unnecessary-value-param`. Jeśli atrapy staną się
     wzorem dla Developerów, te uwagi przejdą do `apps/fcw_consumer`.
 - **`-fanalyzer` nieskuteczny** w `warning_logic.cc` i `scenario_reader.cc`
-  (host) oraz w `.cc` z ara::com. Do decyzji: zostawić jako jawne ostrzeżenie
-  (dziś) czy blokować. Propozycja: nie blokować, bo to granica GCC 13, nie
-  błąd w kodzie; logikę trzymać poza `main.cc` (D-017).
+  (host) oraz w `.cc` z ara::com. Rozstrzygnięte w D-030: nie blokuje, log
+  wymienia takie pliki, logika zostaje poza plikami z ara::com.
 - **Kolejność kroków przed `ci`**, gdy Developerzy dodadzą `.cc` w `apps/`:
   najpierw build w kontenerze (`scripts/fcw_deploy.sh fcw` albo główny
   projekt z `FCW_WITH_CAPI=ON`), potem `ci` na hoście. Odwrotnie `ci` kończy

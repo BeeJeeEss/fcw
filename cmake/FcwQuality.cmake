@@ -6,7 +6,8 @@
 #   cpplint       cpplint z CPPLINT.cfg
 #   clang-tidy    clang-tidy z .clang-tidy na compile_commands.json
 #                 (host + kod z CAPI z buildu w kontenerze)
-#   lint          cpplint + clang-tidy
+#   no-exceptions throw, try, catch, ValueOrThrow w libs/ i apps/ (REQ-17)
+#   lint          cpplint + no-exceptions + clang-tidy
 #   analyze       GCC -fanalyzer na jednostkach z libs/ i apps/
 #                 (host + kod z CAPI z buildu w kontenerze)
 #
@@ -45,6 +46,9 @@ _fcw_quality_target(format "clang-format: formatowanie na miejscu"
   ARGS format --tool "${FCW_CLANG_FORMAT_EXE}")
 _fcw_quality_target(cpplint "cpplint"
   ARGS cpplint --tool "${FCW_CPPLINT_EXE}")
+# REQ-17. Testy są poza zakresem (wymaganie dotyczy apps/ i libs/).
+_fcw_quality_target(no-exceptions "REQ-17: bez wyjątków w libs/ i apps/"
+  ARGS no-exceptions --exception-dirs libs apps)
 # Kod z ara:: (FCW_CAPI_DIRS) budujemy w kontenerze, a analizujemy na hoście:
 # skrypt bierze compile_commands.json z buildu w kontenerze (reports/build.md,
 # „Tryb z CAPI”) i przepisuje ścieżki. Plik .cc w FCW_CAPI_DIRS bez takiej
@@ -64,5 +68,5 @@ _fcw_quality_target(clang-tidy "clang-tidy"
 _fcw_quality_target(analyze "GCC -fanalyzer"
   ARGS analyze --analyze-dirs libs apps ${_fcw_capi_args})
 
-add_custom_target(lint COMMENT "lint = cpplint + clang-tidy")
-add_dependencies(lint cpplint clang-tidy)
+add_custom_target(lint COMMENT "lint = cpplint + no-exceptions + clang-tidy")
+add_dependencies(lint cpplint no-exceptions clang-tidy)

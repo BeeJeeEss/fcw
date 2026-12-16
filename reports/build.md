@@ -1,6 +1,6 @@
 # Build FCW
 
-Właściciel: Build & Quality. Stan: F2-02 (2026-12-16).
+Właściciel: Build & Quality. Stan: F2-10 (2026-12-16).
 
 ## Przygotowanie hosta (jednorazowo)
 
@@ -25,7 +25,8 @@ Odtworzenie venv od zera: komentarz na górze
 | CI: build + ctest + format-check + lint + analyze | `cmake --workflow --preset ci` |
 | Krokami | `cmake --preset debug` → `cmake --build --preset debug` → `ctest --preset debug` |
 | Formatowanie: sprawdzenie / poprawa | `cmake --build --preset debug --target format-check` / `format` |
-| Lint (cpplint + clang-tidy) | `cmake --build --preset debug --target lint` |
+| Lint (cpplint + no-exceptions + clang-tidy) | `cmake --build --preset debug --target lint` |
+| Sam zakaz wyjątków (REQ-17; bez buildu w kontenerze) | `cmake --build --preset debug --target no-exceptions` |
 | Analiza GCC `-fanalyzer` | `cmake --build --preset debug --target analyze` |
 
 Katalogi budowania: `build/<preset>/` (w `.gitignore`).

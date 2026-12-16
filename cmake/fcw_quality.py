@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Borys Strzeboński, Konrad Sawina
-"""Cele jakości FCW: format-check, format, cpplint, clang-tidy, analyze.
+"""Cele jakości FCW: format-check, format, cpplint, no-exceptions,
+clang-tidy, analyze.
 
 Właściciel: Build & Quality. Wywoływany przez cele CMake z
 cmake/FcwQuality.cmake; można też uruchomić ręcznie.
@@ -21,7 +22,9 @@ Zasady:
   z buildu w kontenerze (ścieżki z --capi-repo-prefix), przepisują ścieżki
   repo i sysrootu SDK na hosta i dokładają te jednostki do analizy. Plik
   .cc z --capi-dirs, którego nie ma w takiej bazie, to błąd (nie
-  POMINIĘTE): bramka nie może przejść, gdy nic nie sprawdziła.
+  POMINIĘTE): bramka nie może przejść, gdy nic nie sprawdziła,
+- no-exceptions (REQ-17) czyta tekst plików, nie bazę kompilacji: działa
+  tak samo dla kodu z ara:: i bez, także przed buildem w kontenerze.
 """
 
 import argparse
@@ -87,6 +90,24 @@ void CanaryLeak() { void* leaked = CanaryAlloc(); (void)leaked; }
 }  // namespace fcw_analyzer_canary
 #pragma GCC diagnostic pop
 """
+# REQ-17: słowa zabronione w naszym kodzie (całe identyfikatory, więc np.
+# ThrowAsException przechodzi). Kompilator tego nie pilnuje w kodzie z
+# CAPI: nagłówki SDK używają wyjątków, więc nie ma tam -fno-exceptions.
+FORBIDDEN_EXCEPTION_WORDS = ("throw", "try", "catch", "ValueOrThrow")
+# Kolejność ma znaczenie: literał surowy i komentarze przed zwykłymi
+# napisami. Liczba jest osobno, żeby separator cyfr (1'000) nie otworzył
+# literału znakowego. Niedomknięty napis kończy się z końcem wiersza.
+CPP_TOKEN_RE = re.compile(
+    r"""
+      (?P<raw>\b(?:u8|[uUL])?R"(?P<delim>[^()\\\s]{0,16})\(
+          .*?(?:\)(?P=delim)"|\Z))
+    | (?P<line_comment>//(?:\\\r?\n|[^\n])*)
+    | (?P<block_comment>/\*.*?(?:\*/|\Z))
+    | (?P<string>"(?:\\\r?\n|\\.|[^"\\\n])*(?:"|(?=\n)|\Z))
+    | (?P<number>\.?[0-9](?:[eEpP][+-]|'[0-9A-Za-z_]|[0-9A-Za-z_.])*)
+    | (?P<char>'(?:\\\r?\n|\\.|[^'\\\n])*(?:'|(?=\n)|\Z))
+    | (?P<word>[A-Za-z_][A-Za-z0-9_]*)
+    """, re.VERBOSE | re.DOTALL)
 CAPI_BUILD_HINT = (
     "Zbuduj kod z CAPI w kontenerze z eksportem compile_commands.json "
     "(cmake/FcwCapi.cmake; komenda w reports/build.md, „Tryb z CAPI”) "
@@ -415,6 +436,35 @@ def cmd_cpplint(args):
     return res.returncode
 
 
+def find_exception_words(text):
+    """Zwraca [(wiersz, słowo)] poza komentarzami i literałami."""
+    return [(text.count("\n", 0, m.start()) + 1, m.group())
+            for m in CPP_TOKEN_RE.finditer(text)
+            if m.lastgroup == "word"
+            and m.group() in FORBIDDEN_EXCEPTION_WORDS]
+
+
+def cmd_no_exceptions(args):
+    files = collect_files(args, SOURCE_EXTS + HEADER_EXTS,
+                          dirs=args.exception_dirs)
+    if not files:
+        log("no-exceptions: brak plików C++ w "
+            + ", ".join(args.exception_dirs) + " – OK")
+        return 0
+    hits = 0
+    for path in files:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for line, word in find_exception_words(text):
+            hits += 1
+            print(f"{path}:{line}: error: '{word}' jest zabronione w "
+                  "apps/ i libs/ (REQ-17); zwróć ara::core::Result albo "
+                  "fcw::core::Expected [fcw-no-exceptions]", flush=True)
+    log(f"no-exceptions: {len(files)} plików, "
+        f"{'OK' if not hits else f'BŁĘDY: {hits}'}")
+    return 1 if hits else 0
+
+
 def cmd_clang_tidy(args):
     require_tool(args.tool, "clang-tidy")
     units = compdb_units(args, args.dirs)
@@ -563,6 +613,8 @@ def main():
     for name in ("format-check", "format", "cpplint"):
         sp = sub.add_parser(name)
         sp.add_argument("--tool", default="")
+    sn = sub.add_parser("no-exceptions")
+    sn.add_argument("--exception-dirs", nargs="+", default=["libs", "apps"])
     st = sub.add_parser("clang-tidy")
     st.add_argument("--tool", default="")
     sa = sub.add_parser("analyze")
@@ -587,6 +639,8 @@ def main():
         return cmd_format(args, check=False)
     if args.cmd == "cpplint":
         return cmd_cpplint(args)
+    if args.cmd == "no-exceptions":
+        return cmd_no_exceptions(args)
     if args.cmd == "clang-tidy":
         return cmd_clang_tidy(args)
     return cmd_analyze(args)
