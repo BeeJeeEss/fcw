@@ -35,8 +35,10 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-16 | Integrator CAPI | Automatyczne wznawianie po awarii: próba i wdrożenie w konfiguracji platformy (D-037, D-039, M-056, M-060) | zrobione, przyjęte: platforma wznawia kolejne awarie w ok. 1 s, druga aplikacja pracuje bez restartu. Próby Integratora: 10 z 10 pojedynczych awarii, awaria obu naraz i w trakcie wznawiania, pętla 13 awarii, zły plik scenariusza; 6 przypadków pary PASS (provider-first i consumer-first dopiero po poprawce `fcw_set_state`: zatrzymanie grupy już będącej w `Off` zgłaszało błąd). Orkiestrator przeczytał cały diff i powtórzył: 6 z 6 awarii (sygnały 6, 9, 11, 15) na `ccrs.csv`, zatrzymanie zaraz po awarii (procesy i platforma zatrzymane), start ze złym plikiem, `kill` i `consumer-first` PASS, `ci` i `sanitizers` → exit 0, 66 z 66. Nie sprawdzono: pracy pod obciążeniem, pętli dłuższej niż 15 s, awarii `emd` i `smd` |
 | F2-17 | Architekt | Wymaganie o wznawianiu po awarii i projekt kontraktu v1.1, do zgody ludzi (D-037, D-039, D-040, M-061, M-062) | zrobione, przyjęte: ludzie zatwierdzili REQ-28, DEC-18 i DEC-19 (D-040). Orkiestrator porównał wpisany tekst z zatwierdzonym projektem: jedyna zmiana treści to wyjątek przy zatrzymaniu, który obejmuje też zatrzymanie jednej aplikacji. 28 REQ, 19 DEC, REQ-01–27 i `model/` bez zmian. Tag `contract-v1.1` |
 | F2-18 | Developer Consumer | Zamykanie `fcw_consumer` bez sygnału 11, gdy Provider kończy w tej samej chwili (D-038, M-059) | zrobione, przyjęte: Consumer czeka 150 ms między `UnsetReceiveHandler` a `Unsubscribe`, żeby odpowiedź Providera przyszła, gdy subskrypcja jeszcze istnieje. 60 wspólnych zamknięć (55 consumer-first, 5 restart): oba kody 0, bez sygnału 11 (było 6 z 23), odpowiedź zawsze przed `Unsubscribe`, najdłużej 274 ms. `term` 40 z 40, najdłużej 267 ms. Build z CAPI, `ci` i `sanitizers` → exit 0, 66 z 66. Orkiestrator policzył sygnały w surowych logach i sam uruchomił Consumera bez Providera (3 ×, kod 0, najdłużej 109 ms). Próby na konfiguracji bez F2-16. Ryzyko: to obejście zależne od czasu, odpowiedź późniejsza niż 150 ms może znów wywołać awarię; pod obciążeniem nie sprawdzono |
-| F2-19 | Audytor | Przegląd po F2 (reports/audit.md, M-063) | w toku |
-| dalej | Orkiestrator | `docs/learning.md` dla F2 | napisane, sprawdza je Audytor w F2-19 |
+| F2-19 | Audytor | Przegląd po F2 (reports/audit.md, M-063) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 1 ważne, 2 drobne; `ci` i `sanitizers` → exit 0, 66 z 66. AUD-15 → F2-20, AUD-16 → F2-21, AUD-17 poprawione przez Orkiestratora |
+| F2-20 | Tester | `docs/test-traceability.md` po F2: kontrakt v1.1, REQ-28, podział na dowody z F2 i pracę na F3 (AUD-15, M-064) | w toku |
+| F2-21 | Integrator CAPI | Linia copyright w `config/fcw/cmake/FcwCapiApp.cmake` (AUD-16, M-065) | w toku |
+| – | Orkiestrator | `docs/learning.md` dla F2 | zrobione, zgodne z kodem według audytu F2-19 |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 
@@ -96,11 +98,11 @@ Przekazania na F2: bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI wg prop
 
 Developerzy i Tester: bez zadań w F0.
 
-## Zadania zaplanowane (po sygnale ludzi o końcu buildu CAPI)
+## Zadania zaplanowane po F0: wykonane
 
-| ID | Agent | Zadanie |
-|---|---|---|
-| F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) |
+| ID | Agent | Zadanie | Status |
+|---|---|---|---|
+| F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) | zrobione w F2-01: 2.0 s w manifestach obu aplikacji, `kTerminating` nie występuje w kodzie aplikacji (audyt F2-19) |
 
 ## Notatki z F1 (historia) i przekazania na F3
 

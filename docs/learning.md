@@ -202,7 +202,7 @@ awaria -> emd zgłasza błąd -> smd czeka 1 s -> żądanie Running -> emd uruch
 
 ### Sprawdź się
 
-1. Dlaczego handler odbioru nie liczy TTC sam?
+1. Dlaczego handler odbioru nie liczy TTC sam? (działa w wątku CAPI, więc tylko budzi pętlę w `main`; jeden wątek liczy wszystko i timeout działa także wtedy, gdy żadna lista nie przychodzi)
 2. Poprzedni poziom to `kCollision`, a TTC rośnie do 3,6 s. Co zgłosi system? (`kPreliminary`: 3,6 s jest powyżej progu wyjścia 3,5 s, ale poniżej 4,5 s)
 3. Provider spóźnił się z jedną ramką o 10 ms. Kiedy wyśle następną? (w jej zwykłym terminie, bo terminy liczone są od początku)
 4. Provider pada podczas ostrzeżenia. Co widzi kierowca i kiedy ostrzeżenia wracają? (po 150–200 ms od ostatniej poprawnej listy `kUnavailable`; Provider wraca po ok. 1 s i zaczyna nadawać po kolejnych 3 s, czyli ok. 4 s po awarii)

@@ -1733,3 +1733,43 @@ Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. W kontenerze CAPI
 W odpowiedzi: werdykt, liczba ustaleń według wagi, po jednym zdaniu na ustalenia blokujące i ważne, wyniki ci i sanitizers.
 REQ: wszystkie.
 ```
+
+Wynik F2-19: przyjęte, „zamknąć z uwagami”, 0 blokujących, 1 ważne, 2 drobne. AUD-15 → M-064, AUD-16 → M-065, AUD-17 poprawił Orkiestrator.
+
+## M-064 · 2026-12-16 · Orkiestrator → Tester · F2-20 macierz weryfikacji po F2 (AUD-15)
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F2-20 (AUD-15 z audytu F2, waga: ważne): doprowadź docs/test-traceability.md do stanu po F2. To ostatnia ważna uwaga przed zamknięciem F2.
+
+Cel: z macierzy ma wynikać dla każdego REQ, co jest już sprawdzone i jakim dowodem, a co zostaje na F3.
+
+Wejście (tylko czytanie): docs/requirements.md i docs/architecture.md v1.1 (tag contract-v1.1; weryfikacja REQ-28 i sekcja 8 architektury), reports/audit.md (sekcja „Audyt F2”, punkty 1, 4, 5 i „Czego nie sprawdzono”), docs/status.md (wiersze F2-11…F2-18), docs/decisions.md (D-032, D-038, D-039, D-040), logi ~/OpenBot/Shared/fcw_logs/f2/ (katalogi f2-13*, f2-16, f2-18 i przebiegi *-Running; summary.txt, steps.txt, ana.txt, surowe logi).
+
+Zrób:
+1. Nagłówek: kontrakt v1.1 zamiast 1.0, zadania F2-07, F2-08, F2-20.
+2. Dopisz REQ-28 (integration, review) zgodnie z punktami weryfikacji w wymaganiu: co pokazały logi F2, a co zostaje na F3 (m.in. obciążenie, pętla awarii dłuższa niż 15 s, zatrzymanie jednej aplikacji w 1. sekundzie po awarii, oznaczone w kontrakcie jako [NIEPEWNE]).
+3. Każdy wiersz ze stanem „planowane” oceń na nowo: „zaliczone w F2”, „częściowo w F2, reszta w F3” albo „F3”. Przy dowodzie z F2 podaj katalog logu (ścieżka względem fcw_logs/f2/) i zmierzoną wartość, przy reszcie jedno zdanie, czego brakuje. Wiersze review i analysis też: zalicz tylko to, co da się wskazać (komenda, sekcja raportu).
+4. Dopisz krótką listę „Do zrobienia w F3”: odbiorca DriverWarning (REQ-20, REQ-21, REQ-24), 60 s i 99 % cykli (REQ-19, REQ-20), obciążenie, REQ-28. W REQ-21 tylko dolny próg 190 publikacji.
+
+Zasady: progów nie zmieniasz i nie dopisujesz nowych. Każdą liczbę bierzesz z logu, który sam otworzyłeś, nie z audytu ani statusu. Przebiegu ze starszej wersji nie zaliczaj, jeśli późniejsza poprawka zmieniła sprawdzane zachowanie (np. zamykanie sprzed F2-18, start po awarii sprzed F2-16). Gdy dowód jest niepełny, stan to „częściowo”. Rozbieżność między logiem a wymaganiem zgłoś mi, nie dopasowuj opisu.
+
+Kryteria akceptacji: 28 z 28 REQ w macierzy; 0 wierszy ze stanem „planowane”; każda wskazana ścieżka logu istnieje; `git diff --check` czysto; `git status --short` pokazuje z Twoich zmian tylko docs/test-traceability.md.
+Ograniczenia: zmieniasz tylko docs/test-traceability.md. Bez testów i kodu, bez kontenera, bez commitów. Logów nie kopiujesz do repo. Repo jest publiczne: bez danych osobowych. Do ludzi nie piszesz.
+W odpowiedzi: liczba wierszy zaliczonych w F2, częściowych i na F3, lista REQ w każdej grupie oraz rozbieżności, jeśli są.
+```
+
+## M-065 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-21 linia copyright (AUD-16)
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F2-21 (AUD-16 z audytu F2, waga: drobne): w config/fcw/cmake/FcwCapiApp.cmake brakuje linii copyright (D-012).
+
+Zrób: dodaj jako pierwszy wiersz dokładnie to, co ma cmake/FcwCapi.cmake: `# Copyright 2026 Borys Strzeboński, Konrad Sawina`. Nic więcej nie zmieniaj.
+
+Kryteria akceptacji: `git diff --stat` dla tego pliku pokazuje 1 dodany wiersz; `git ls-files | grep -E '\.(h|cc|py|sh|cmake)$|CMakeLists.txt$' | xargs grep -L 'Copyright 2026'` nic nie wypisuje; `export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH; flock build/container.lock cmake --workflow --preset ci` → kod 0.
+Ograniczenia: tylko ten plik. Bez kontenera, bez commitów. Do ludzi nie piszesz.
+W odpowiedzi: wyniki tych trzech sprawdzeń.
+```

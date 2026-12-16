@@ -331,3 +331,210 @@ Krótkie odpowiedzi z kontraktu v1.0 i z próby F1. To jest materiał na rozmow�
 10. **Jaki znak ma `rel_speed_mps`, gdy lider jedzie wolniej?** Ujemny. To prędkość lidera minus nasza (DEC-01). TTC jest odległość podzielona przez wartość przeciwną do tej prędkości (REQ-01).
 11. **Skąd 20 ms, skoro całej ścieżki FCW jeszcze nie zmierzono?** Ludzie zatwierdzili 20 ms po pomiarze samego transportu z handlerem (p99 ok. 1,2 ms, REQ-20). Koniec pomiaru produktu to powrót z `Update()` ostrzeżenia. Ten pomiar jest w F3. F1-01 go nie zastępuje (`docs/requirements.md:220-221`).
 12. **Dlaczego `fcw_core` nie czyta zegara i nie include’uje `ara/`?** Czas przychodzi argumentem, więc test jednostkowy na hoście podstawia własny (`docs/architecture.md:49`). `ara::core::Result` jest tylko w aplikacjach. Biblioteka zwraca `Expected` (DEC-14, REQ-18). `std::optional` odpada, bo to C++17.
+
+# Audyt F2
+
+Data przeglądu: 2026-12-16. Gałąź `master`, commit `658ea30`. Tag `contract-v1.1` jest na `bd0b884`. Po tagu doszły tylko `docs/ai/prompts.md`, `docs/learning.md` i `docs/status.md` (zlecenie tego przeglądu i sekcja F2 w nauce). Logi: `~/OpenBot/Shared/fcw_logs/f2/`. Kontenera CAPI nie uruchamiano i niczego w nim nie zmieniano. Na hoście, z blokadą `build/container.lock`: `cmake --workflow --preset ci` oraz `--preset sanitizers`.
+
+## Podsumowanie
+
+Fazę F2 można **zamknąć z uwagami**. Obie aplikacje są w repo, biblioteki bez `ara::` przechodzą 66 testów, para na Machine1 kończy się kodem 0 po SIGTERM, a platforma wznawia proces po awarii w około 1 s. Do zaliczenia nie brakuje kodu ani przebiegu bramki.
+
+Żadne ustalenie nie jest blokujące. Jedno jest ważne przed obroną: macierz w `docs/test-traceability.md` nadal opisuje kontrakt 1.0 i nie ma w niej REQ-28, a wiersze integracyjne zostały przy słowie „planowane”, choć część tych przebiegów jest już w logach F2. Dwa ustalenia są drobne: brak linii copyright w jednym pliku CMake oraz tabela w `docs/status.md`, która nadal wygląda na otwarte zadanie.
+
+Żadna poprawka nie wymaga zmiany zamrożonego kontraktu.
+
+Trzy kroki przed F3:
+
+1. Tester dopisuje REQ-28 do macierzy i rozdziela przebiegi już zrobione w F2 od pomiarów zostawionych na F3.
+2. Integrator dodaje linię copyright w `config/fcw/cmake/FcwCapiApp.cmake`.
+3. Tester przygotowuje odbiorcę pola DriverWarning. Bez niego nie da się zaliczyć REQ-20, REQ-21 i wartości początkowej.
+
+## Werdykt
+
+**Zamknąć z uwagami.**
+
+## 1. Bramka F2
+
+Ocena: **spełniona**. Źródłem są logi i komendy z tego przeglądu. Zdania w `docs/status.md` nie były werdyktem.
+
+| Punkt | Ocena | Dowód |
+|---|---|---|
+| Biblioteki na hoście, `-Werror`, testy | 66/66, kod 0 | ten przegląd: preset `ci`, `FCW_WERROR=ON`, `FCW_WITH_CAPI=OFF`, „100% tests passed, 0 tests failed out of 66”, `CI_RC=0`. To samo dla `sanitizers`, `SAN_RC=0` |
+| Styl w zestawie projektu | spełniony dla 54 plików | ten sam przebieg `ci`: `format-check: 54 plików, OK`, `cpplint: 54 plików, OK` |
+| Aplikacje z CAPI i `-Werror` | zbudowane w kontenerze w F2 | flaga w `cmake/FcwCompilerSettings.cmake:66-67` i `cmake/FcwCapi.cmake:84`. Wczesny build wypisał `-Werror` przy obu exe (`f2-02_capi_main_project_apps.log:147` i `:150`). Późniejsze wdrożenia kończą się `[100%] Built target fcw_consumer` (`20261216T111540Z-Running/build.log:57`) i `Built target radar_provider` (`f2-16/20261216T111358Z-kill/build.log:56`) |
+| Scenariusze z oczekiwanym wynikiem | 21 par | `data/scenarios/`: 21 plików `.csv` i 21 `.expected.csv`. W `invalid/` jest 12 złych plików i `index.csv` |
+| Para startuje razem i po SIGTERM kończy kodem 0 | tak | `f2-18/20261216T102252Z-term/summary.txt`: 40 cykli PASS, kod 0, najdłuższe zamknięcie 267 ms, `WYNIK: PASS` w linii 45. To samo 40/40 w `f2-16/20261216T110532Z-term/summary.txt:45` |
+
+`-fanalyzer` w dzisiejszym `ci` jest nieskuteczny w 6 jednostkach (limit pamięci albo czasu): `apps/fcw_consumer/main.cc`, `object_list_receiver.cc`, `warning_publisher.cc`, `apps/radar_provider/main.cc`, `object_list_host.cc`, `libs/scenario_reader/src/scenario_reader.cc`. `ci` przez to nie pada. Taką regułę ludzie przyjęli w D-030.
+
+## 2. Zgodność kodu z kontraktem v1.1
+
+Ocena: **spełniona dla REQ-01–REQ-28 w kodzie, który da się czytać bez kontenera**. Stałe aplikacji w `libs/fcw_core/include/fcw_core/constants.h` są takie same jak tabela w `docs/requirements.md:30-44`: 4,0 s, 3,0 s, 0,5 s, 0,1 m/s, 200 m, 50 m/s, jakość 50, 32 obiekty, cykl 50 ms, timeout 150 ms, 20 ms, zamknięcie 1000 ms, limit logu 1 s. `kRestartTimeoutMs` 2000 i `kRestartDelayMs` 1000 są stałymi platformy (`docs/requirements.md:45-46`). W kodzie aplikacji ich nie ma, zgodnie z REQ-28.
+
+Sprawdzone reguły w kodzie:
+
+- TTC: odległość podzielona przez prędkość zbliżania, brak TTC przy prędkości od −0,1 m/s w górę, przy odległości 0 i prędkości ≤ 0 czas wynosi 0 (`libs/fcw_core/src/ttc.cc:10-17`).
+- Histereza wchodzi przy 3,0 i 4,0, schodzi przy 3,5 i 4,5, nie podnosi poziomu (`warning_logic.cc:35-47`). Brak TTC daje od razu `kNone` (`:40-41`), także z `kCollision`.
+- Wybór: najmniejszy TTC, potem odległość, potem `id` (`warning_logic.cc:102-108`).
+- Lista ponad 32 obiekty, stary znacznik czasu i lista z samymi złymi obiektami są odrzucane. Znacznik 0 jest legalny na pierwszej liście (`warning_logic.cc:76-81`, `:111-112`). Obiekt dalej niż 200 m jest poza zasięgiem i lista zostaje przyjęta (`object_validator.cc:15-32`).
+- Provider przepisuje pola z pliku bez filtrowania (`apps/radar_provider/frame_conversion.cc:13-20`). `timestamp_ns` wstawia tuż przed `Send` z `SteadyClock` (`object_list_host.cc:49-52`).
+- Termin ramki to początek plus numer razy 50 ms (`provider_app.cc:120-123`). Po ostatniej ramce usługa zostaje, nowych list nie ma (`:146-149`).
+- Consumer przed `OfferService` woła `Update` z `kUnavailable` (`consumer_app.cc:228-234`). Szuka usługi przez `StartFindService` (`object_list_receiver.cc:61-69`). `Subscribe` dostaje 4 próbki: 150/50 + 1 (`:159-160`, `:203`).
+- `kRunning` jest po `OfferService`: Provider w `provider_app.cc:158-163`, Consumer w `consumer_app.cc:234-240`. `kTerminating` nie występuje w `apps/radar_provider` ani `apps/fcw_consumer`.
+- Błąd pliku jest przed `kRunning` (`apps/radar_provider/main.cc:60-64`). `--start-delay-ms` przyjmuje 0–600000 (`provider_app.h:25`, `provider_app.cc:32-46`).
+- Przerwa 1 s i powrót automatu do `Initial` przed `Sync` są w `scripts/lib/fcw_sm_patch.py` (argumenty `--sleep 1 --early-start`). Skrypt dopisuje je do wdrożonego manifestu. Aplikacje nie dołączają `ara/sm/`.
+
+## 3. Poprawność kodu
+
+Ocena: **spełniona w przejrzanych ścieżkach**. Wątki, zamykanie i `Result` zgadzają się z decyzjami D-025, D-026, D-031, D-032 i D-038.
+
+- Handler w wątku CAPI tylko ustawia znacznik i budzi pętlę (`object_list_receiver.cc:195-201`). TTC liczy pętla w `main` (`consumer_app.cc:110-119`).
+- Listy są obsługiwane przed timeoutem (`consumer_app.cc:71-72`). To jest kolejność, która zostawia histerezę, gdy obie chwile padają na ten sam moment (D-025). Testy mają obie kolejności (`tests/warning_logic_test.cc`: `ProcessingAtDeadlineBeforeTimeoutKeepsCollision`, `TimeoutAtDeadlineBeforeProcessingResetsHysteresis`).
+- Start logiki jest w degradacji (`warning_logic.h:54-55`). Pierwsza przyjęta lista z niej wychodzi. Timeout ustawia poprzedni poziom na `kNone` (`warning_logic.cc:135-137`), więc powrót idzie progami wejścia (REQ-07).
+- `HasValue()` jest sprawdzane przed odczytem wartości w obu aplikacjach. `ThrowAsException` woła `ara::core::Abort`, a nie `throw` (`libs/fcw_error_domain/src/fcw_error_domain.cc:58-60`). W `apps/` i `libs/` nie ma `throw`, `try`, `catch`, `ValueOrThrow` ani `std::optional`.
+- Po nieudanym `Initialize` proces kończy się kodem 1 i nie tworzy loggera (`apps/radar_provider/main.cc:86-89`, `apps/fcw_consumer/main.cc:44-48`). To jest wyjątek D-031.
+- Po znalezieniu usługi szukanie jest zatrzymywane (`object_list_receiver.cc:99-102`). Przy zamykaniu, gdy usługa już była, `StopFindService` nie jest wołane (`:136-144`). Między `UnsetReceiveHandler` a `Unsubscribe` jest 150 ms (`:149-153`).
+- Pusta kolejka `GetNewSamples` zwraca `kMaxSamplesReached` i kod to przyjmuje (`:128-131`). API: `UnsetReceiveHandler` w `com/.../proxy/event.h:296`. Destruktor `FindServiceHandle` nic nie zatrzymuje (`com/com/src/com/src/types.cpp:147`).
+- SIGTERM tylko ustawia flagę. Pętla budzi się najpóźniej po 50 ms (`consumer_app.cc:18-19`, `provider_app.cc:101-110`). Zamknięcia w logu są krótsze niż 1000 ms (punkt 1).
+- Ostrzeżenie o złym obiekcie i o odrzuconej liście jest najwyżej raz na 1 s (`rate_limited_log.cc:13`, `:46-47`). Teksty `Message()` są po polsku, bez znaków diakrytycznych (`fcw_error_domain.cc:15-52`).
+- W `libs/fcw_core` i `libs/scenario_reader` nie ma `#include` z `ara/`.
+
+`cpplint` i `clang-format --dry-run` z presetu `ci` przeszły. Osobnego przeglądu każdego wiersza wobec całego Google C++ Style Guide nie robiłem.
+
+## 4. Testy i luki na F3
+
+Ocena: **testy jednostkowe są wystarczające na bramkę F2. Macierz weryfikacji jest w tyle za kodem i za logami.** To jest AUD-15.
+
+W `tests/` jest 66 testów: TTC, walidacja, histereza, timeout w obie strony D-025, `Expected` łącznie z przerwaniem przy złym odczycie, 24 testy czytnika scenariuszy. Preset `ci` i `sanitizers` zaliczyły 66/66 w tym przeglądzie.
+
+Czego test jednostkowy świadomie nie robi, a F3 ma zrobić z prawdziwą parą i odbiorcą pola:
+
+- REQ-20: 60 s, 99 % cykli, koniec pomiaru przy powrocie z `Update`.
+- REQ-21: co najmniej 190 publikacji w 10 s, w pracy i w degradacji.
+- REQ-24: spóźniony subskrybent i `Get` bieżącej wartości.
+- Praca pod obciążeniem, awaria `emd` albo `smd`, zawieszony proces, który nadal żyje.
+
+Przebiegi pary z F2 już pokrywają część wierszy, które macierz nadal nazywa „planowane”: czas do `kUnavailable` około 150–153 ms, obie kolejności startu, SIGTERM z kodem 0, zły plik z kodem 1. Szczegóły są w sekcji 5. Macierz tego nie rozdziela.
+
+## 5. REQ-28, D-039 i obejście D-038
+
+Ocena: **spełniona na logach z Machine1, bez obciążenia.**
+
+Wznawianie. Patch wdrożonego manifestu wstawia 1 s przerwy i powrót `FcwSM` do `Initial` przed `Sync` (`f2-16/b-a-v5b-20261216T104831Z/steps.txt:4`). Pięć kolejnych SIGKILL Providera: nowy proces, partner bez zmian pid, `kRunning` po 1021–1024 ms (`b-a-v5b-.../ana.txt:22-26`). Zły plik: kolejne próby co 1003–1008 ms, kod 1, bez `kRunning`, a po `Off` procesy znikają (`b-e2-v5b-20261216T105322Z/ana.txt:22-31`, `steps.txt:8-12`).
+
+Sześć awarii w jednym przebiegu, czasy od wpisu `emd` „Terminated” do „kRunning zgloszony” w `f2-16/odbior-20261216T111010Z/ara_loader.log`:
+
+| Koniec | Czas do `kRunning` | Linie |
+|---|---|---|
+| Provider, sygnał 11 | 1021 ms | `:3779` → `:4232` |
+| Consumer, sygnał 6 | 1022 ms | `:5781` → `:6137` |
+| Provider, kod wyjścia 0 po SIGTERM spoza platformy | 1023 ms | `:6873` → `:7276` |
+| Consumer, sygnał 9 | 1024 ms | `:8830` → `:9185` |
+| Consumer, sygnał 11 | 1021 ms | `:9833` → `:10189` |
+| Provider, sygnał 9 | 1023 ms | `:10836` → `:11270` |
+
+Wszystkie są poniżej 2000 ms. Partner w `steps.txt` tego przebiegu zachowuje pid, dopóki awaria nie dotyczy jego. Degradacja po zniknięciu list jest 150–153 ms, a pierwsza lista nowego Providera jest około 3000 ms po jego `kRunning` (`f2-16/20261216T111358Z-kill/summary.txt:4-6`). To jest opóźnienie startu z D-021, doliczone do około 1 s wznowienia.
+
+Sygnał 11 przy zamykaniu. Przed poprawką summary w `f2-13a/` mają FAIL, na przykład `20261216T095315Z-consumer-first/summary.txt:3` i `:8`. Po D-038: 55 zamknięć consumer-first (`f2-18/20261216T102057Z-consumer-first/summary.txt:59`), 5 katalogów restart po 2 oceny PASS i 40 cykli SIGTERM (`f2-18/20261216T102252Z-term/summary.txt:45`). W tych plikach nie ma „sygnal 11”. Kod czekania: `object_list_receiver.cc:38` i `:149-153`.
+
+`Off` wysłane w trakcie 1 s przerwy potrafi zostać nadpisane: po SIGKILL Providera i równoczesnym zatrzymaniu oba procesy znów zgłosiły `kRunning` o 11:11:27.102 (`ara_loader.log:13720` i `:13729`), a Execution Manager zakończył się o 11:11:28.338 (`:14279`). Skrypt widział potem puste procesy (`steps.txt:16-18`). Osobnego drugiego `fcw_stop` w tym pliku kroków nie ma. D-039 mówi, że drugie żądanie działa. Tego powtórzenia jako osobnej komendy tu nie widać.
+
+## 6. Repozytorium publiczne
+
+Ocena: **spełniona, z jedną luką copyright.** AUD-16.
+
+- Sekrety: `git log -S` dla `BEGIN PRIVATE KEY` i `AKIA` nic nie zwraca. `git grep` po wzorcu klucza PEM i `api_key` w bieżącym drzewie nic nie zwraca.
+- Dane osobowe: nazwiska w linii copyright są wymagane przez D-012. Adres w `AGENTS.md:30` to `git@github.com:BeeJeeEss/fcw.git`, czyli adres repozytorium.
+- Surowe Open ACC i logi uruchomień: w `git ls-files` nie ma `.log`, `.zip`, `.dmp` ani archiwów pomiarów. Pliki `data/scenarios/open_acc_*.csv` mają po kilka–kilkadziesiąt kilobajtów i nagłówek z DOI oraz licencją CC BY 4.0 (`open_acc_normal.csv:1-6`). To są wyprowadzone scenariusze, nie surowe archiwum.
+- Historia: jeden autor commitów od `contract-v1.0`, konto `BeeJeeEss`. Katalogi w commitach F2 trzymają się właścicieli: F2-11 to `apps/radar_provider/` plus księgowość w `docs/`, F2-12 to `apps/fcw_consumer/` plus profile i `docs/`, F2-16 to `config/`, `scripts/` i skill, F2-18 to `apps/fcw_consumer/object_list_receiver.cc` i `docs/status.md`, F2-17 to dokumenty kontraktu i `AGENTS.md`.
+- Copyright: skan `.h`, `.cc`, `.py`, `.sh`, `.cmake` i `CMakeLists.txt` znalazł jeden plik bez linii `Copyright 2026 Borys Strzeboński, Konrad Sawina`: `config/fcw/cmake/FcwCapiApp.cmake`.
+
+## 7. Ustalenia F0 i F1
+
+Ocena: **AUD-01–AUD-14 są zamknięte w plikach, których dotyczyły.** AUD-01–AUD-10 zostały zamknięte w przeglądzie F1 i ten kod ich nie otwiera. Niżej tylko cztery z F1.
+
+| ID | Stan | Dowód |
+|---|---|---|
+| AUD-11 | zamknięte | Definicja znacznika to „zatwierdzone przy zamrożeniu (D-023)”: `docs/requirements.md:18`, `docs/architecture.md:17`. Stara nazwa zostaje w historii zmian, tak jak prosiła poprawka. |
+| AUD-12 | zamknięte co do skutku | Tabela katalogów obejmuje `libs/scenario_reader/` i `libs/fcw_error_domain/` (`docs/ai/agents/README.md:12-13`). Zdanie w `:5` mówi, że przy rozbieżności obowiązuje `AGENTS.md` i nazwy `timestamp_ns`, `quality_pct`. Stary tekst profilu w `developer_provider.md:6` nadal wymienia tylko `apps/radar_provider/`. README mówi wprost, że ten tekst nie rozstrzyga. |
+| AUD-13 | zamknięte w punktach z F1 | F1-09 jest „zrobione, przyjęte” (`docs/status.md:119`). D-024 zamyka właściciela wdrożenia (`:122`). Została inna tabela, która nadal brzmi jak praca otwarta. To jest AUD-17, nie powrót AUD-13. |
+| AUD-14 | zamknięte | Pytanie 2 w `docs/learning.md:135` ma odpowiedź: jakość 30 % odrzuca listę i zostawia `kPreliminary`, a po 150 ms bez dobrej listy jest `kUnavailable`. |
+
+## 8. `docs/learning.md`, sekcja F2
+
+Ocena: **wyjaśnienia, numery linii i odpowiedzi się zgadzają z kodem.**
+
+| Cytat w nauce | Co jest w pliku |
+|---|---|
+| `apps/radar_provider/main.cc:60-64` | wczytanie całego pliku przed `kRunning` |
+| `provider_app.cc:119-129` | termin ramki od początku i `Send` |
+| `object_list_receiver.cc:109-134` | pobranie list, `kMaxSamplesReached` |
+| `warning_logic.cc:73-127` | `ProcessList` |
+| `consumer_app.cc:124-142` | publikacja przed wpisem do logu |
+| `consumer_app.cc:66-75` | pętla: czekanie, połączenie, listy, timeout |
+| `warning_logic.cc:35-48` | progi 3,0 / 4,0 i 3,5 / 4,5 |
+| `object_list_receiver.cc:149-153` | 150 ms między zdjęciem handlera a `Unsubscribe` |
+| `object_list_receiver.cc:195-201` | handler tylko budzi pętlę |
+
+Odpowiedzi w „Sprawdź się”: przy poprzednim `kCollision` i TTC 3,6 s wychodzi `kPreliminary` (powyżej 3,5 i poniżej 4,5). Spóźniona o 10 ms ramka nie przesuwa następnego terminu (`provider_app.cc:120-123`). Po awarii Providera kierowca dostaje `kUnavailable` po 150–200 ms, a nadawanie wraca po około 1 s wznowienia i 3 s opóźnienia startu. Czekanie 150 ms przy zamykaniu zależy od czasu. Zły wiersz daje wpis Error przy kolejnych próbach co około 1 s (`ana.txt` złego pliku, sekcja 5). Zielone testy jednostkowe nie zastępują pary na Machine1.
+
+Pytanie 1 nie ma odpowiedzi w nawiasie. Odpowiedź jest w punkcie 2 tej samej sekcji: handler nie liczy TTC, bo robi to `main`.
+
+Zdanie o 2643 ramkach i 0 różnicach jest opisem wcześniejszego porównania. Późniejsze porównanie czytników na dziesiątkach tysięcy plików jest w `docs/status.md`, nie w tej sekcji. Liczba 2643 nie jest zaprzeczeniem tamtego przebiegu.
+
+## 9. Dokumentacja użycia AI
+
+Ocena: **spełniona**.
+
+- Zlecenia F2 są w `docs/ai/prompts.md`: M-034 (F2-01) przez M-063 (ten przegląd). Wiersze M-034…M-063 są na liniach 977–1706.
+- Decyzje D-024…D-040 są w `docs/decisions.md`, z alternatywą i tym, kto zatwierdził. D-040 to zgoda ludzi na REQ-28, 2000 ms i 1000 ms.
+- Źródła i skill CAPI są tam, gdzie w F1: `docs/ai/sources.md` i `.claude/skills/capi-integration/SKILL.md`. F2-16 dopisało do skilla opis wznawiania (commit `4c1efed`).
+- `AGENTS.md` wskazuje kontrakt v1.1 i zostawia `model/` przy v1.0.1 oraz ARXML przy v1.0. To się zgadza z D-040: liczby usług i format pliku się nie zmieniły.
+
+## Ustalenia
+
+| ID | Waga | Dowód | Właściciel | Proponowana poprawka | Zamrożony kontrakt |
+|---|---|---|---|---|---|
+| AUD-15 | ważne | `docs/test-traceability.md:3` nadal mówi „Kontrakt 1.0”. Tabela kończy się na REQ-27 (`:47`). REQ-28 nie ma wiersza. REQ-14, REQ-15, REQ-23, REQ-26 i REQ-27 w kolumnie integracji są „planowane” (`:26-47`), a logi F2 mają już czas degradacji, obie kolejności startu, SIGTERM z kodem 0 i zły plik z kodem 1 (sekcja 5) | Tester | Zostawić progi bez zmian. Dopisać REQ-28 i przy każdym wierszu napisać, co zaliczyły logi F2, a co zostaje na F3: odbiorca DriverWarning, 60 s, obciążenie | nie |
+| AUD-16 | drobne | `config/fcw/cmake/FcwCapiApp.cmake` ma 72 linie i w nagłówku nie ma `Copyright 2026 Borys Strzeboński, Konrad Sawina`. Skan pozostałych `.h`, `.cc`, `.py`, `.sh`, `.cmake` i `CMakeLists.txt` tej luki nie znalazł | Integrator CAPI | Dopisać tę samą linię copyright co w `cmake/FcwCapi.cmake` | nie |
+| AUD-17 | drobne | `docs/status.md:99-103` to tabela „Zadania zaplanowane” z jednym wierszem: EXIT-TIMEOUT większy niż 1 s. Manifesty mają już `EXIT-TIMEOUT-VALUE` 2.0 (`config/fcw/model/machine1/radar_provider_deployment.arxml:76`, `fcw_consumer_deployment.arxml:58`) | Orkiestrator | Przenieść wiersz do historii albo oznaczyć go jako zrobione | nie |
+
+## Czego nie sprawdzono
+
+- Kontenera CAPI nie uruchamiano. Build aplikacji z `-Werror` jest wzięty z logów F2 i z plików CMake, nie z nowego przebiegu w kontenerze.
+- Nie mierzono 60 s pod obciążeniem ani awarii procesów `emd` i `smd`. REQ-28 sam te przypadki wyłącza.
+- Nie było odbiorcy pola DriverWarning, więc REQ-20, licznik REQ-21 i spóźniony `Get` nie mają nowego pomiaru. Zostają na F3.
+- Nie powtarzano porównania 2643 ramek ani późniejszego porównania czytników. W tym przeglądzie uruchomione zostały testy z presetów, nie skrypt porównawczy.
+- SIGTERM w pierwszych 50 ms po zgłoszeniu usługi, zanim `TryConnect` zdąży wołać `StopFindService` (`kFindSettleNs` w `object_list_receiver.cc:37`), nie ma osobnego przebiegu. Próby SIGTERM w `f2-18` są 54–148 ms po znalezieniu, a wpis „znaleziono” jest już po `StopFindService`.
+- W przebiegu `odbior-20261216T111010Z` nie ma drugiej, osobnej komendy `fcw_stop` po nadpisaniu pierwszego `Off`. Maszyna i tak się zakończyła.
+- Treści ISO 15623 i PDF Euro NCAP nie otwierano. Sprawdzona jest zgodność wzoru i progów z kontraktem v1.1 oraz z kodem.
+
+## Ryzyka na F3
+
+- Obejście D-038 jest czasowe. Odpowiedź CAPI później niż po 150 ms może znów skończyć Consumera sygnałem 11. Pod obciążeniem tego nie sprawdzono. `docs/learning.md` mówi o tym wprost.
+- Preset `sanitizers` buduje biblioteki bez CAPI. Sześć plików aplikacji i czytnik scenariuszy mają nieskuteczny `-fanalyzer` (sekcja 1). Błąd pamięci w tych plikach wyjdzie na parze, nie w `ci`.
+- Priorytet 12 przy `SCHED_OTHER` to niższy czas procesora niż przy nice 0. Przy pomiarze REQ-20 pod obciążeniem warto to mieć w protokole (`docs/status.md`, notatka o nice).
+- `Off` w ciągu 1 s po awarii może zostać nadpisane przez wznowienie (sekcja 5). Test F3, który zatrzymuje system tuż po sygnale, potrzebuje drugiego żądania.
+- Praca z jedną aplikacją po awarii uruchamia obie. REQ-28 tak stanowi. Scenariusz testowy z samym Providerem albo samym Consumerem nie może traktować powrotu drugiej aplikacji jako błędu wznawiania.
+
+## Pytania na obronę
+
+Krótkie odpowiedzi z kodu F2 i z logów Machine1. To jest materiał na rozmowę.
+
+1. **Gdzie jest `ReportExecutionState(kRunning)` i dlaczego dopiero po `OfferService`?** Provider: `provider_app.cc:158-170`, po udanym `Offer`. Consumer: `consumer_app.cc:228-244`, najpierw `Update(kUnavailable)`, potem `Offer`, potem `kRunning`. Bez `Update` field zwraca `kFieldValueIsNotValid` (REQ-24). API: `execution_client.h`, `ReportExecutionState`.
+2. **Jak Consumer znajduje usługę?** `ObjectListProxy::StartFindService` (`object_list_receiver.cc:61-69`). Po zgłoszeniu czeka jeden cykl i woła `StopFindService` (`:96-102`). Przy zamykaniu, gdy usługa już była, `StopFindService` nie jest wołane (`:136-144`), bo w F1-09 równoczesne zamknięcie potrafiło się zakleszczyć z wątkiem CAPI.
+3. **Co się dzieje, gdy Provider przestaje działać?** Consumer po 150 ms od ostatniej przyjętej listy publikuje `kUnavailable` (`warning_logic.cc:129-138`, logi 150–153 ms). Platforma uruchamia Providera ponownie. Nowy proces zgłasza `kRunning` po około 1021–1024 ms (tabela w sekcji 5). Nadawanie list zaczyna się dopiero po 3000 ms opóźnienia startu (`object_list_host` nie, opóźnienie jest w `PlayScenario`). Kierowca widzi przerwę rzędu 4 s.
+4. **Skąd biorą się manifesty wznawiania?** ARXML grupy jest w `config/fcw/model/machine1/`. Generator `ara-gen` nie przenosi powrotu automatu do `Initial`. `scripts/fcw_deploy.sh` dopisuje przerwę 1 s i ten powrót do wdrożonego JSON przez `scripts/lib/fcw_sm_patch.py`. Aplikacje tego kodu nie mają.
+5. **Dlaczego po zewnętrznym SIGTERM Provider kończy kodem 0, a platforma i tak go wznawia?** Handler SIGTERM ustawia flagę, a proces wychodzi kodem 0 (`apps/radar_provider/main.cc:27`, `:80`). Dla platformy to i tak koniec, o który ona nie prosiła (REQ-28). W logu: `Terminated with exit code { 0 }` o 11:10:45.658 i nowe `kRunning` o 11:10:46.681 (`odbior-.../ara_loader.log:6873` i `:7276`).
+6. **Po co jest 150 ms przy zamykaniu Consumera?** Między `UnsetReceiveHandler` a `Unsubscribe` (`object_list_receiver.cc:149-153`). Wcześniej odpowiedź Providera przychodziła po skasowaniu subskrypcji i proces dostawał sygnał 11 (`f2-13a/.../summary.txt:3`). Po zmianie 40 i 55 zamknięć ma kod 0. To czekanie, a nie poprawka CAPI. Przy odpowiedzi późniejszej niż 150 ms objaw może wrócić.
+7. **Provider spóźnił jedną ramkę o 10 ms. Kiedy wyśle następną?** W jej terminie liczonym od startu odtwarzania: początek + numer ramki × 50 ms (`provider_app.cc:120-123`). Opóźnienie nie dodaje się do kolejnych ramek.
+8. **Było `kCollision`, TTC urosło do 3,6 s. Jaki poziom?** `kPreliminary`. Próg zejścia z kolizji to 3,5 s, próg zejścia ze wstępnego to 4,5 s (`warning_logic.cc:37-47`). Przy 3,4 s zostałoby `kCollision`.
+9. **Dlaczego `fcw_core` nie include’uje `ara/` i nie rzuca wyjątków?** Testy na hoście mają działać bez kontenera (REQ-18). Błąd wraca jako `Expected`. Odczyt bez `HasValue()` przerywa program także przy `NDEBUG` (D-026, `tests/expected_test.cc`). W aplikacjach ten sam błąd staje się `ara::core::Result` i wpisem `ara::log`.
+10. **`GetNewSamples` na pustej kolejce zwraca błąd. Czy to awaria?** Nie. To `kMaxSamplesReached` i kod idzie dalej (`object_list_receiver.cc:128-131`). Inny błąd jest logowany, najwyżej raz na sekundę.
+11. **Gdzie jest limit 32 obiektów, skoro `ara::com` przyjmuje 33?** W `fcw_core`, nie w ARXML. Lista 33 jest odrzucana w całości (`warning_logic.cc:76-77`, REQ-12). Provider i tak ją wyśle, jeśli jest w pliku (REQ-13).
+12. **Pierwsza lista ma `timestamp_ns` równe 0. Czy zostanie odrzucona?** Nie. Porównanie ze znacznikiem poprzedniej listy włącza się dopiero po pierwszej przyjętej (`warning_logic.cc:79-80`). Kolejna lista z tym samym albo mniejszym znacznikiem jest odrzucana i nie rusza licznika timeoutu.
+13. **Dlaczego `Subscribe` dostaje 4, a nie 1?** Tyle list może przyjść, zanim timeout 150 ms uzna dane za nieaktualne: trzy okresy po 50 ms plus jedna (`object_list_receiver.cc:159-160`).
+14. **Co chroni przed pętlą restartów przy złym pliku?** Platforma czeka 1 s (`kRestartDelayMs`) i próbuje bez limitu, aż ktoś wyśle `Off` (D-039, D-040). W logu złego pliku kolejne starty są co około 1,0–1,1 s i każdy kończy się kodem 1, zanim aplikacja zgłosi `kRunning`.
+15. **Który wątek liczy TTC?** Wątek `main`. Handler CAPI tylko budzi pętlę (`object_list_receiver.cc:195-201`). Dzięki temu logika nie dzieli mutexa z poziomem ostrzeżenia, a timeout działa także wtedy, gdy Provider milczy i handler w ogóle nie przyjdzie.
+
