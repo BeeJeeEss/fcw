@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -34,6 +35,7 @@ constexpr char kObjectListPort[] = "fcw_consumer/consumer/object_list_RPort";
 // w tym czasie obsługę zgłoszenia. StopFindService w jej trakcie może się
 // z nim zakleszczyć.
 constexpr std::uint64_t kFindSettleNs = core::kCyclePeriodMs * 1000000U;
+constexpr int kUnsubscribeGraceMs = 150;
 
 // Wspólne z wątkiem CAPI. Handlery trzymają shared_ptr, bo CAPI może wołać
 // je jeszcze chwilę po wyłączeniu.
@@ -145,6 +147,9 @@ class ObjectListReceiver::Impl {
     }
     receiving_ = false;
     VoidResult unset = proxy_->object_list.UnsetReceiveHandler();
+    // D-038: daj CAPI czas na obsłużenie odpowiedzi z StopOffer Providera,
+    // zanim Unsubscribe usunie subskrypcję używaną przy tej odpowiedzi.
+    std::this_thread::sleep_for(std::chrono::milliseconds(kUnsubscribeGraceMs));
     proxy_->object_list.Unsubscribe();
     return unset;
   }
