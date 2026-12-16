@@ -30,7 +30,7 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-11b | Architekt | Sekcja „Podgląd na żywo” w README.md po F3-13 (M-080h) | zrobione, przyjęte: komendy zgodne z `--help`, 43 linki OK; opóźnienie podglądu jako znane ograniczenie (D-051), commit 0b15c55 |
 | F3-15a | Integrator CAPI | Nagłówki AUTOSAR w pozostałych przeróbkach ARXML; opis zawieszenia odbiorcy w config/README.md (AUD-21, AUD-20, M-082) | zlecone |
 | F3-17 | Tester | Nagłówek śledzenia wymagań, opis zawieszenia odbiorcy (AUD-18, AUD-20, M-083) | zrobione, przyjęte: nagłówek macierzy z F3-09 i F3-14; opis objawu, dowodu i zasady „kod 1 i pusty capture.csv → powtórz” w tests/integration/README.md; `git diff --check` czysto, bez zmian w kodzie |
-| F3-18 | Build & Quality | Liczby plików `.py`/`.sh` i test podglądu w raporcie analizy (AUD-19, M-084) | zlecone |
+| F3-18 | Build & Quality | Liczby plików `.py`/`.sh` i test podglądu w raporcie analizy (AUD-19, M-084) | zrobione, przyjęte: wykaz 22 `.py` i 22 `.sh` zgodny z `git ls-files` (Orkiestrator sprawdził każdą nazwę); test podglądu opisany jako ręczny, poza CTest, 21/21 OK przy sprawdzeniu |
 | dalej | Architekt, Orkiestrator | README i LICENSE po F3-15a (liczba plików AUTOSAR, AUD-20 w znanych ograniczeniach); docs/learning.md, sekcja F3; zamknięcie F3 | czeka na F3-15a, F3-17, F3-18 |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)

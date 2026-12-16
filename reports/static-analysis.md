@@ -279,6 +279,44 @@ Po pomiarze HEAD przesunął się do `58836e0` (D-046 i zlecenie F3-13).
 Ten commit zmienia wyłącznie dokumentację, więc wynik zachowano z
 faktycznie sprawdzonego `660c396`.
 
+### Skrypty Pythona i powłoki (F3-18, AUD-19)
+
+Git śledzi **22 pliki `.py` i 22 pliki `.sh`** według
+`git ls-files -- '*.py'` i `git ls-files -- '*.sh'`. Wykaz jest taki sam
+w rewizji audytu `87cdcb9` i w `21e7b15`.
+
+- `cmake/` (`py`, 1) `fcw_quality.py`.
+- `scripts/` (`sh`, 18) `capi_up.sh`, `f0_build.sh`, `f0_config.sh`,
+  `f0_probe_run.sh`, `f0_run.sh`, `f0_stop.sh`, `f1_contract_run.sh`,
+  `f1_find_service_run.sh`, `f1_latency_run.sh`, `fcw_deploy.sh`,
+  `fcw_live.sh`, `fcw_log_color.sh`, `fcw_pair_eval_check.sh`,
+  `fcw_pair_test.sh`, `fcw_probe_eval.sh`, `fcw_probe_run.sh`, `fcw_run.sh`,
+  `fcw_stop.sh`.
+- `scripts/lib/` (`py`, 12) `f1_contract_eval.py`, `f1_find_service_eval.py`,
+  `f1_latency_eval.py`, `fcw_clock.py`, `fcw_emd_log.py`, `fcw_emd_watch.py`,
+  `fcw_frame_lag.py`, `fcw_live_view.py`, `fcw_live_view_test.py`,
+  `fcw_operator_check.py`, `fcw_pair_eval.py`, `fcw_sm_patch.py`.
+- `scripts/lib/` (`sh`, 4) `capi_common.sh`, `f1_probe_common.sh`,
+  `fcw_live_common.sh`, `fcw_run_common.sh`.
+- `tests/integration/` (`py`, 4) `evaluate.py`, `evaluate_test.py`,
+  `extract_logs.py`, `extract_logs_test.py`.
+- `tools/scenario_gen/` (`py`, 5) `download_open_acc.py`,
+  `expected_results.py`, `generate_scenarios.py`, `scenario_format.py`,
+  `validate_scenarios.py`.
+
+Bramka `lint` nie obejmuje tych skryptów analizą statyczną (D-043).
+CTest w `ci` uruchamia `tests/integration/evaluate_test.py` i
+`tests/integration/extract_logs_test.py`. Zestaw 21 testów podglądu
+(D-046) w `scripts/lib/fcw_live_view_test.py` uruchamia się ręcznie.
+Pozostaje poza CTest i `ci` go nie uruchamia.
+
+```bash
+python3 scripts/lib/fcw_live_view_test.py
+```
+
+W zapisanym przebiegu F3-13 wszystkie 21 testów przeszło
+(`~/OpenBot/Shared/fcw_logs/f3/f3-13/checks/unit_tests.txt`).
+
 ### Historyczny: F3-05a (2026-12-16)
 
 Czysta kopia: `git clone` z HEAD `5567bc0` + zmiany F3-05a + gotowe buildy z
@@ -360,11 +398,6 @@ Próby w kopii (`proby.log`):
 Komenda z komunikatu, skopiowana bez zmian i uruchomiona w repo, kończy się
 kodem 0 (`komenda_odbiorcy.log`). Katalog buildu już istniał, więc był to
 build przyrostowy.
-
-**Skrypty Pythona i powłoki** nie mają analizy statycznej: 16 plików `.py` i 17
-`.sh` w repo (`f3/f3-05/skrypty.log`). Tak zostaje (D-043). W `ci` działają
-tylko testy dwóch z nich: `tests/integration/evaluate.py` i
-`extract_logs.py`.
 
 **Próby pominiętego testu** (F3-05, kopia, preset `debug`,
 `f3/f3-05/proby_negatywne.log`):
@@ -643,9 +676,8 @@ Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
   generowanego w `gen/` i diagnostyki z systemowych nagłówków SDK. Pliki
   prób są poza ustawionymi katalogami analizy, a nagłówki SDK i generowane
   służą do odczytu typów i składni.
-- **Skryptów Pythona i powłoki** (D-043), w tym zmienionego w F3-10
-  `scripts/fcw_probe_run.sh`. W `ci` są testy skryptów oceny
-  `evaluate.py` i `extract_logs.py`.
+- **Skryptów Pythona i powłoki** (D-043), w tym `scripts/fcw_probe_run.sh`
+  i podglądu na żywo z F3-13. Wykaz i zakres testów są w sekcji F3-18.
 - **Pełnej zawartości 6 jednostek nieskutecznych w `-fanalyzer`**. Bieżąca
   lista i przyczyny są w F3-12. Jednostki sprawdza clang-tidy, a D-030
   pozostawia ograniczenie GCC widoczne w logu bez blokowania `ci`.
