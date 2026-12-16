@@ -1700,3 +1700,36 @@ Kryteria: zmienione tylko te dwa pliki; `grep -n "PROJEKT v1.1\|czeka na zgodę"
 Dozwolone: edycja tych dwóch plików. Pozostałe dokumenty (docs/decisions.md, docs/status.md, docs/ai/prompts.md, AGENTS.md) zmieniam ja, nie ruszaj ich. Bez commitów i tagów, bez kontenera, do ludzi nie piszesz.
 W odpowiedzi: wyniki tych sprawdzeń i pełny nowy tekst „Zatrzymanie na żądanie” i punktu 7.
 ```
+
+Wynik F2-17 (M-061, M-062): przyjęte. Kontrakt v1.1, tag `contract-v1.1`.
+
+## M-063 · 2026-12-16 · Orkiestrator → Audytor · F2-19 przegląd po F2
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F2-19: niezależny przegląd na koniec fazy F2.
+
+Cel: ocenić, czy F2 można zamknąć i co zagraża zaliczeniu, zanim ruszą testy integracyjne F3.
+
+Wejście (tylko czytanie): repo na bieżącym master; kontrakt v1.1 (tag contract-v1.1: docs/requirements.md i docs/architecture.md v1.1, model/ v1.0.1); libs/, apps/radar_provider/, apps/fcw_consumer/, tests/, data/scenarios/, config/, scripts/, cmake/; docs/status.md, docs/decisions.md (D-024…D-040), docs/test-traceability.md, docs/learning.md (sekcja F2), docs/ai/, reports/audit.md (sekcje F0 i F1); logi ~/OpenBot/Shared/fcw_logs/f2/.
+
+Zakres:
+1. Bramka F2 (docs/status.md): obie aplikacje i biblioteki zbudowane z CAPI z -Werror; testy jednostkowe przechodzą (ci → exit 0); scenariusze z oczekiwanymi wynikami; para startuje razem i kończy się kodem 0 po SIGTERM. Oceń z logów i komend, nie z opisów.
+2. Zgodność kodu z kontraktem: każde REQ-01–REQ-28 → miejsce w kodzie albo konfiguracji; rozbieżności między kodem, REQ i architekturą; stałe i progi w kodzie równe wymaganiom.
+3. Poprawność kodu: wątki i blokady w Consumerze, kolejność zamykania, obsługa Result, przypadki brzegowe liczb i czasu, zasady AGENTS.md (C++14, bez wyjątków, styl, fcw_core i scenario_reader bez ara::), wywołania ara:: potwierdzone w nagłówkach CAPI.
+4. Testy: czy testy jednostkowe naprawdę sprawdzają wymagania (wartości graniczne, obie kolejności z D-025), czego brakuje i czy luka jest zapisana na F3.
+5. Wznawianie po awarii (REQ-28, D-039): konfiguracja i scripts/lib/fcw_sm_patch.py zgodne z wymaganiem; czy dowody w logach f2-16 potwierdzają liczby z dokumentów. To samo dla obejścia D-038 i logów f2-18.
+6. Repo publiczne (D-016): brak sekretów, danych osobowych, surowych danych i logów, także w historii git; copyright (D-012); właściciele katalogów w commitach F2.
+7. Uwagi z audytów F0 i F1: czy zamknięte.
+8. docs/learning.md, sekcja F2: poprawność wyjaśnień, numerów linii i odpowiedzi w „Sprawdź się”.
+9. Dokumentacja użycia AI: zlecenia F2 w docs/ai/prompts.md, decyzje, źródła.
+
+Wyjście: reports/audit.md, nowa sekcja F2 w układzie jak F1: werdykt (zamknąć / zamknąć z uwagami / nie zamykać), tabela ustaleń (kolejne ID AUD po ostatnim, waga: blokujące / ważne / drobne, dowód plik:linia lub komenda, właściciel, proponowana poprawka), lista rzeczy, których nie dało się sprawdzić, ryzyka na F3 i pytania na obronę. Osobno zaznacz poprawki wymagające zmiany zamrożonego kontraktu.
+
+Kryteria akceptacji: każde ustalenie ma dowód; każdy punkt 1–9 ma ocenę; `git status --short` pokazuje tylko reports/audit.md.
+
+Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. W kontenerze CAPI niczego nie uruchamiasz ani nie zmieniasz. Na hoście wolno: export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH, potem `flock build/container.lock cmake --workflow --preset ci` i to samo z `--preset sanitizers`. Eksperymenty w kodzie tylko w kopii poza repo. Do ludzi nie piszesz, wynik kierujesz do mnie.
+W odpowiedzi: werdykt, liczba ustaleń według wagi, po jednym zdaniu na ustalenia blokujące i ważne, wyniki ci i sanitizers.
+REQ: wszystkie.
+```

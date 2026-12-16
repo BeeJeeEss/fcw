@@ -137,3 +137,75 @@ Handler odbioru danych i handler `StartFindService` działają w wątku CAPI, a 
 4. Provider przestaje wysyłać dane. Najpóźniej po ilu ms od ostatniej poprawnej listy pojawi się `kUnavailable`? (150 ms + jeden cykl 50 ms = 200 ms, REQ-14)
 5. Dlaczego `fcw_core` nie może sam czytać zegara?
 6. Czemu nie wystarczy, że próba przeszła raz, gdy szukamy błędu przy zamykaniu?
+
+## F2 – implementacja
+
+Stan na 2026-12-16: obie aplikacje działają razem na Machine1, 66 testów jednostkowych przechodzi, fazę zamyka audyt. Kontrakt w wersji 1.1 (D-040). Pliki: `apps/radar_provider/`, `apps/fcw_consumer/`, `libs/`.
+
+### 1. Droga jednej ramki
+
+```text
+plik CSV -> scenario_reader -> radar_provider --ObjectList--> fcw_consumer -> fcw_core -> DriverWarning
+            (sprawdza plik)    (co 50 ms)      (event)        (odbiór)       (TTC, poziom)   (field)
+```
+
+| Krok | Gdzie w kodzie |
+|---|---|
+| Wczytanie i sprawdzenie całego pliku przed `kRunning` | `apps/radar_provider/main.cc:60-64` |
+| Wysłanie ramki w jej terminie | `apps/radar_provider/provider_app.cc:119-129` |
+| Pobranie list z kolejki CAPI | `apps/fcw_consumer/object_list_receiver.cc:109-134` |
+| Sprawdzenie listy, TTC i poziom | `libs/fcw_core/src/warning_logic.cc:73-127` |
+| Publikacja ostrzeżenia | `apps/fcw_consumer/consumer_app.cc:124-142` |
+
+Termin ramki k to `początek + k × 50 ms`, a nie „poprzednia ramka + 50 ms”. Dzięki temu małe opóźnienia się nie sumują (REQ-19).
+
+### 2. Pętla Consumera
+
+Pętla (`consumer_app.cc:66-75`) robi zawsze to samo: czeka, sprawdza połączenie, przetwarza listy, sprawdza timeout.
+
+- Handler w wątku CAPI tylko ustawia znacznik i budzi pętlę (`object_list_receiver.cc:195-201`). Obliczenia robi `main`, więc logika nie potrzebuje blokad.
+- Listy są przetwarzane **przed** timeoutem. Inaczej świeża lista mogłaby zostać przykryta przez `kUnavailable`.
+- Najpierw publikacja, potem wpis do logu, żeby log nie opóźniał ostrzeżenia (REQ-20).
+- `NextDeadlineNs` ogranicza czekanie do 50 ms, dlatego SIGTERM działa szybko.
+
+### 3. Histereza w kodzie
+
+`NextLevel` (`warning_logic.cc:35-48`) ma dwa zestawy progów: wejście (3,0 s i 4,0 s) i wyjście (3,5 s i 4,5 s). Wyższy poziom włącza się od razu po progu wejścia, a niższy dopiero po przekroczeniu progu wyjścia. Histereza może podtrzymać poziom, ale nie może go podnieść. Przebieg krok po kroku: `data/scenarios/hysteresis.expected.csv`.
+
+### 4. Niezależne sprawdzenie
+
+- Tester dostał wymagania, a nie kod. Gdyby pisał testy na podstawie kodu, powtórzyłby jego błędy.
+- Oczekiwane wyniki scenariuszy policzył Data engineer osobnym programem w Pythonie. Porównanie z `fcw_core`: 2643 ramki, 0 różnic.
+- Zestaw `sanitizers` uruchamia te same testy z wykrywaniem błędów pamięci i niezdefiniowanego zachowania.
+- Narzędzie też trzeba sprawdzić: skrypty oceniające logi dostają celowo zepsute kopie i muszą je odrzucić. Skrypt, który zawsze mówi PASS, niczego nie dowodzi.
+- Testy jednostkowe nie uruchamiają `ara::com`. Błąd przy zamykaniu (punkt 5) wyszedł dopiero na prawdziwej parze.
+
+### 5. Awaria, która zdarza się czasem
+
+Przy wspólnym zamykaniu Consumer w 6 z 23 prób kończył się sygnałem 11 (odwołanie do złego adresu pamięci). Przyczyna jest w CAPI: odpowiedź Providera przychodziła po usunięciu subskrypcji. Źródeł CAPI nie zmieniamy, więc Consumer czeka 150 ms między `UnsetReceiveHandler` a `Unsubscribe` (`object_list_receiver.cc:149-153`, D-038). Po zmianie: 60 z 60 zamknięć z kodem 0.
+
+To **obejście, a nie naprawa**: zależy od czasu. Pod dużym obciążeniem odpowiedź może przyjść później niż po 150 ms. Sprawdzimy to w F3.
+
+### 6. Wznawianie po awarii
+
+Na Waszą prośbę (P-013) platforma sama uruchamia aplikację, która padła (REQ-28, `docs/architecture.md`, 4.6).
+
+```text
+awaria -> emd zgłasza błąd -> smd czeka 1 s -> żądanie Running -> emd uruchamia brakujący proces
+```
+
+- **emd** uruchamia procesy i zauważa ich koniec. **smd** decyduje, w jakim stanie ma być grupa. Nasze aplikacje nie mają kodu wznawiania, robi to konfiguracja.
+- Druga aplikacja pracuje dalej. Consumer podaje w tym czasie `kUnavailable` i sam wraca przy pierwszej poprawnej liście.
+- Limit to 2 s, zmierzono ok. 1 s. Celowa przerwa 1 s chroni przed pętlą szybkich restartów.
+- Wyjście z kodem 0 bez żądania platformy też jest awarią: liczy się to, czy platforma o koniec prosiła.
+- Nie działa przy awarii samej platformy ani gdy aplikacja się zawiesi, ale jej proces nadal istnieje.
+
+### Sprawdź się
+
+1. Dlaczego handler odbioru nie liczy TTC sam?
+2. Poprzedni poziom to `kCollision`, a TTC rośnie do 3,6 s. Co zgłosi system? (`kPreliminary`: 3,6 s jest powyżej progu wyjścia 3,5 s, ale poniżej 4,5 s)
+3. Provider spóźnił się z jedną ramką o 10 ms. Kiedy wyśle następną? (w jej zwykłym terminie, bo terminy liczone są od początku)
+4. Provider pada podczas ostrzeżenia. Co widzi kierowca i kiedy ostrzeżenia wracają? (po 150–200 ms od ostatniej poprawnej listy `kUnavailable`; Provider wraca po ok. 1 s i zaczyna nadawać po kolejnych 3 s, czyli ok. 4 s po awarii)
+5. Dlaczego czekanie 150 ms przy zamykaniu nie jest pełną naprawą?
+6. Scenariusz ma błąd w wierszu 7. Co się stanie po uruchomieniu i jak to zatrzymać? (wpis Error z numerem wiersza i kod błędu przy każdej próbie co ok. 1 s; trzeba zatrzymać system)
+7. Wszystkie testy jednostkowe przechodzą. Dlaczego to nie wystarcza do zaliczenia F2?
