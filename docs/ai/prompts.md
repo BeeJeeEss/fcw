@@ -1642,3 +1642,37 @@ Streszczenie. Gdy EM zamyka obie aplikacje naraz, `fcw_consumer` czasem (6 z 23 
 ## M-060 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-16 wariant V5
 
 Streszczenie. Integrator pokazał, że najprostsza konfiguracja wznawia tylko raz, i zaproponował V1: zapasowe stany `FcwGroup` (5 z 5 wznowień, ale restart zdrowego partnera), V2: zmiana w CAPI, V3: osobny proces nadzorcy. V2 i V3 odrzucone (D-037), V1 wstrzymany. Najpierw próba V5, hipoteza Orkiestratora ze źródeł SM: lista akcji `Recover` kończy się akcją `StartStateMachine` na `FcwSM` ze stanem `Initial`, więc kolejna awaria znów jest zmianą stanu. Generator nie przepisuje tej akcji z ARXML, dlatego dopisuje ją `scripts/fcw_deploy.sh` do wdrożonego `state_machine.json`. Krok A: 5 awarii z rzędu, partner bez restartu. Krok B po sukcesie: wdrożenie i punkty a–i z M-056. Ustalenia: awaria w `ProviderOnly` i `ConsumerOnly` może wznowić do `Running`; gdy pętla restartów jest szybsza niż raz na sekundę, dodać `Sleep`. Gdy V5 nie działa, zakończyć i opisać.
+
+## M-061 · 2026-12-16 · Orkiestrator → Architekt · F2-17 wymaganie o wznawianiu
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Zadanie F2-17: projekt wymagania o automatycznym wznawianiu po awarii i projekt kontraktu v1.1.
+
+Skąd: ludzie poprosili 2026-12-16: „Niech platforma sama wznawia w przypadku awarii” (P-013, D-037). Mechanizm działa i jest przyjęty (F2-16, D-039). Ludzie zatwierdzają dopiero Twój tekst, więc kontrakt v1.0.1 jest nadal zamrożony: NIE zmieniaj plików w repo. Przygotuj łatkę w swoim katalogu roboczym.
+
+Wejście: D-037, D-038, D-039 (docs/decisions.md); .claude/skills/capi-integration/SKILL.md, sekcja „Wznawianie FcwGroup po awarii procesu”; config/fcw/model/machine1/fcw_state_machine.arxml (nagłówek); docs/requirements.md v1.0.1; docs/architecture.md v1.0.1.
+
+Fakty z prób (Machine1, WSL2, bez obciążenia):
+- awaria jednej aplikacji w FcwGroup.Running: nowy proces po ok. 1 s, kRunning 1018–1027 ms po awarii; druga aplikacja pracuje dalej z tym samym pid; 5 awarii z rzędu tej samej aplikacji i awarie na zmianę: wszystkie wznowione;
+- rodzaje awarii sprawdzone: SIGKILL, SIGSEGV, SIGABRT, SIGTERM spoza EM (kod 0 bez żądania też jest nieoczekiwanym końcem), wyjście z kodem 1 przed kRunning;
+- awaria obu naraz i awaria w trakcie wznawiania: wracają obie;
+- po wznowieniu Provider zaczyna scenariusz od ramki 1 (pierwsza lista 3 s po kRunning, D-021); wznowiony Consumer dostaje listę po 57–98 ms, gdy Provider nadaje;
+- w przerwie po awarii Providera Consumer podaje kUnavailable po 150 ms (REQ-14) i wraca przy pierwszej poprawnej liście (REQ-15);
+- ponawianie co ok. 1,1 s bez limitu prób, aż do FcwGroup.Off; zły plik scenariusza daje więc wpis Error i EXIT_FAILURE przy każdej próbie (REQ-27 nadal spełnione);
+- zatrzymanie na żądanie (Off, ProviderOnly, ConsumerOnly) nie wywołuje wznowienia.
+Ograniczenia do zapisania wprost: Off w ciągu 1 s po awarii może zostać nadpisane przez wznowienie, drugie Off działa; awaria w ProviderOnly i ConsumerOnly kończy się stanem Running; awarii samej platformy (emd, smd) to nie obejmuje; brak limitu prób.
+
+Wyjście:
+1. Łatka (git diff) do docs/requirements.md i docs/architecture.md, wersja 1.1, której `git apply --check` przechodzi na HEAD. W nagłówkach i przy nowym tekście znacznik, że czeka na zgodę ludzi.
+   - nowe wymaganie REQ-28 (kolejny numer, istniejących nie przenumerowuj) w układzie jak pozostałe: Treść, Uzasadnienie, Weryfikacja, Źródło. Treść: co ma się stać, kiedy, w jakim czasie, czego wymaganie nie obejmuje. Limit czasu zaproponuj jako stałą z zapasem względem pomiaru i uzasadnij. Bez nazw plików i szczegółów SM w treści wymagania;
+   - sekcja 3.10 i inne liczniki REQ, stałe, macierz REQ → komponent → test w architekturze;
+   - architektura: krótka sekwencja wznowienia (kto wykrywa, kto uruchamia, co widzi druga aplikacja) i ograniczenia;
+   - sprawdź REQ-14, 15, 26, 27 oraz sekcję „Poza zakresem”: używamy konfiguracji SM, ale nie API ara::sm w aplikacjach. Popraw tylko to, co przeczy nowemu zachowaniu;
+   - nie dokładaj innych zmian (D-027 i reguła `any` nie należą do tego zadania).
+2. Tekst dla ludzi po polsku, najwyżej 12 krótkich zdań, prostym językiem: co system będzie gwarantował, czego nie, i które decyzje należą do nich (co najmniej: limit czasu i brak limitu prób, każda z Twoją rekomendacją).
+
+Kryteria akceptacji: drzewo repo bez zmian; łatka dotyczy tylko tych dwóch plików; REQ-28 da się sprawdzić testem integracyjnym bez pytań do autora; żadne istniejące REQ, stała, ARXML ani format scenariusza nie zmienia znaczenia.
+Dozwolone: tylko Twój katalog roboczy. Repo tylko do odczytu. Kontenera nie używasz. Bez commitów, do ludzi nie piszesz.
+W odpowiedzi: ścieżka łatki, pełna treść REQ-28, tekst dla ludzi, lista pozostałych zmian (plik, sekcja, jedno zdanie), wynik `git apply --check`.
+REQ: nowe REQ-28; przegląd 14, 15, 26, 27.
+```

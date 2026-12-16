@@ -25,16 +25,17 @@ Przypadki (jeden start platformy, na koncu fcw_stop.sh i ocena):
   restart         Running, potem N x: ramka F, ConsumerOnly, przerwa G s,
                   Running; na koncu caly scenariusz (D-032, REQ-14, REQ-15;
                   Consumer ma jeden pid)
-  kill            Running, ramka F, SIGKILL radar_provider, obserwacja 5 s,
-                  znowu ${fcw_group}.Running (czy EMD wznawia sam, czy
-                  Consumer wraca)
+  kill            Running, ramka F, SIGKILL radar_provider; FcwSM ma sam
+                  wznowic Providera (F2-16), Consumer ten sam pid, potem
+                  caly scenariusz od ramki 1
   term            ProviderOnly, potem N x: Running, czekanie D ms, ProviderOnly
                   (SIGTERM od EMD do Consumera, D rosnie o krok; metoda F1-09;
                   najkrotsze osiagalne opoznienie ok. 70 ms po znalezieniu)
   term-direct     ProviderOnly, potem N x: Running w tle, wpis o znalezieniu
                   uslugi, czekanie D ms, kill -TERM fcw_consumer od roota,
                   ProviderOnly (pokrywa 0-70 ms; EMD widzi koniec
-                  nieoczekiwany, FcwGroup przechodzi w Undefined)
+                  nieoczekiwany, FcwGroup przechodzi w Undefined, FcwSM
+                  uruchamia Consumera ponownie, ProviderOnly go zamyka)
 
 Opcje:
   --case PRZYPADEK  wymagane
@@ -236,6 +237,16 @@ wait_gone() {
   done
 }
 
+# wait_pid_gone PID LIMIT_S
+wait_pid_gone() {
+  local waited=0
+  while fcw_process_alive "$1"; do
+    [[ "${waited}" -lt $(($2 * 20)) ]] || return 1
+    sleep 0.05
+    waited=$((waited + 1))
+  done
+}
+
 gap_of() {
   local -a list
   IFS=, read -r -a list <<<"${gaps}"
@@ -308,20 +319,19 @@ case "${case_name}" in
     step "cycle 1 sigkill ${pid}"
     log "SIGKILL radar_provider (pid ${pid})"
     run_sudo kill -KILL "${pid}"
-    sleep 5
+    # F2-16: FcwSM wznawia FcwGroup.Running sam (bez zadania ze skryptu).
+    again=""
+    for ((i = 0; i < 100; ++i)); do
+      sleep 0.05
+      again="$(pgrep -x radar_provider)" && [[ "${again}" != "${pid}" ]] \
+        && break
+      again=""
+    done
     {
-      echo "po 5 s: pgrep -x radar_provider:" \
-        "$(pgrep -x radar_provider || echo brak)"
-      echo "po 5 s: pgrep -x fcw_consumer: $(pgrep -x fcw_consumer || echo brak)"
+      echo "po SIGKILL: nowy radar_provider ${again:-brak}," \
+        "fcw_consumer $(pgrep -x fcw_consumer || echo brak)"
     } | tee -a "${steps_file}"
-    step "set Running again"
-    if fcw_set_state Running; then
-      step "set Running again done"
-    else
-      step "set Running again failed; ConsumerOnly, Running"
-      set_state ConsumerOnly
-      set_state Running
-    fi
+    [[ -n "${again}" ]] || die "radar_provider nie wznowiony w 5 s po SIGKILL"
     wait_end 1
     ;;
   term)
@@ -384,10 +394,22 @@ case "${case_name}" in
       echo "${line}" >>"${sigterm_file}"
       step "cycle ${cycle} sigterm ${line}"
       wait "${setter}" || step "cycle ${cycle} Running w tle: blad"
-      if ! wait_gone fcw_consumer 5; then
+      # Czeka na koniec tego pid; nowy Consumer od FcwSM (F2-16) zamyka
+      # ProviderOnly ponizej.
+      if ! wait_pid_gone "${pid}" 5; then
         step "cycle ${cycle} fcw_consumer still running after 5 s"
         die "cykl ${cycle}: fcw_consumer dziala 5 s po SIGTERM (zawieszenie?)"
       fi
+      # Zadanie ProviderOnly dopiero po wznowieniu przez FcwSM, inaczej
+      # pozniejsze Running od FcwSM nadpisaloby ProviderOnly.
+      # FcwSM czeka 1 s (Sleep) przed Running; limit 3 s.
+      again=""
+      for ((i = 0; i < 60; ++i)); do
+        again="$(pgrep -x fcw_consumer)" && break
+        again=""
+        sleep 0.05
+      done
+      step "cycle ${cycle} wznowiony Consumer ${again:-brak}"
       set_state ProviderOnly
     done
     exec {KILLER[1]}>&-

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 Borys Strzeboński, Konrad Sawina
+  FCW F2-16 (D-037, M-060): wznawianie FcwGroup po awarii procesu, wariant V5
+  z Sleep i wczesnym powrotem do Initial.
+  Maszyna stanow FcwSM w SM: kazdy blad wykonania z FcwGroup (RequestError ANY)
+  przelacza FcwSM do Recover. Lista akcji Recover po wdrozeniu:
+    1. Sleep 1 s (odstep miedzy probami wznowienia)
+    2. SetFunctionGroupState FcwGroup Running (EM uruchamia tylko brakujacy proces)
+    3. StartStateMachine FcwSM, stan Initial (powrot SM do Initial)
+    4. Sync
+  W ARXML sa tylko pozycje 2 i 4. Pozycje 1 i 3 dopisuje scripts/fcw_deploy.sh
+  do state_machine.json po config.sh (scripts/lib/fcw_sm_patch.py), bo ara-gen
+  przepisuje z ARXML tylko type i dane SetFunctionGroupState. Powrot do Initial
+  przed Sync: nieudane wznowienie nie zostawia FcwSM w Recover z bledem, wiec
+  kolejna awaria znow uruchamia wznawianie (z powrotem po Sync SM odrzucal je
+  do restartu platformy). Proces padajacy stale jest wznawiany co ok. 1 s bez
+  limitu, az do FcwGroup.Off. Final ustawia FcwGroup na Off.
+  Sterowanie operatora: run.sh -c FcwGroup.STAN.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>FcwStateMachines</SHORT-NAME>
+      <ELEMENTS>
+        <MODE-DECLARATION-GROUP>
+          <SHORT-NAME>FcwSM</SHORT-NAME>
+          <INITIAL-MODE-REF DEST="MODE-DECLARATION">/FcwStateMachines/FcwSM/Initial</INITIAL-MODE-REF>
+          <MODE-DECLARATIONS>
+            <MODE-DECLARATION>
+              <SHORT-NAME>Initial</SHORT-NAME>
+            </MODE-DECLARATION>
+            <MODE-DECLARATION>
+              <SHORT-NAME>Recover</SHORT-NAME>
+            </MODE-DECLARATION>
+            <MODE-DECLARATION>
+              <SHORT-NAME>Final</SHORT-NAME>
+            </MODE-DECLARATION>
+          </MODE-DECLARATIONS>
+        </MODE-DECLARATION-GROUP>
+      </ELEMENTS>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <ELEMENTS>
+            <MACHINE>
+              <SHORT-NAME>Machine1</SHORT-NAME>
+              <MODULE-INSTANTIATIONS>
+                <GENERIC-MODULE-INSTANTIATION>
+                  <SHORT-NAME>StateManagementModuleInstantiation</SHORT-NAME>
+                  <ADMIN-DATA>
+                    <SDGS>
+                      <SDG GID="iSOFT:sm:GenericModuleInstantiation">
+                        <SDG GID="iSOFT:sm:GenericModuleInstantiation:Notification">
+                          <SDG-CAPTION>
+                            <SHORT-NAME>FcwSMNotification</SHORT-NAME>
+                          </SDG-CAPTION>
+                          <SD GID="iSOFT:sm:StateManagementStateNotification:TriggerOutIdentifier">101</SD>
+                          <SDG GID="iSOFT:sm:StateManagementStateNotification:TriggerOutSomeipSdServerServiceInstanceConfig">
+                            <SDX-REF DEST="SOMEIP-SD-SERVER-SERVICE-INSTANCE-CONFIG">/ara/sm/StateMachineTiming1/SomeipServerServiceInstanceConfig</SDX-REF>
+                          </SDG>
+                          <SDG GID="iSOFT:sm:StateManagementStateNotification:TriggerOutConnector">
+                            <SDX-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</SDX-REF>
+                          </SDG>
+                          <SD GID="iSOFT:sm:StateManagementStateNotification:TriggerOutPort">32000</SD>
+                          <SDG GID="iSOFT:sm:StateManagementStateNotification:StateMachine">
+                            <SDG-CAPTION>
+                              <SHORT-NAME>FcwSM</SHORT-NAME>
+                            </SDG-CAPTION>
+                            <SDG GID="iSOFT:sm:StateMachine">
+                              <SDX-REF DEST="MODE-DECLARATION-GROUP">/FcwStateMachines/FcwSM</SDX-REF>
+                            </SDG>
+                          </SDG>
+                          <SD GID="iSOFT:sm:StateManagementStateNotification:StateMachineIdentifier">101</SD>
+                          <SDG GID="iSOFT:sm:StateManagementStateNotification:StateMachineSomeipSdServerServiceInstanceConfig">
+                            <SDX-REF DEST="SOMEIP-SD-SERVER-SERVICE-INSTANCE-CONFIG">/ara/sm/StateMachineTiming1/SomeipServerServiceInstanceConfig</SDX-REF>
+                          </SDG>
+                          <SDG GID="iSOFT:sm:StateManagementStateNotification:StateMachineConnector">
+                            <SDX-REF DEST="ETHERNET-COMMUNICATION-CONNECTOR">/ISOFT/Development/MachineDesign1/CommunicationConnector1</SDX-REF>
+                          </SDG>
+                          <SD GID="iSOFT:sm:StateManagementStateNotification:StateMachinePort">32000</SD>
+                        </SDG>
+                        <SDG GID="iSOFT:sm:GenericModuleInstantiation:ActionItemList">
+                          <SDG-CAPTION>
+                            <SHORT-NAME>FcwSM_Recover_ActionItemList</SHORT-NAME>
+                          </SDG-CAPTION>
+                          <SDG GID="iSOFT:sm:StateManagementActionList:ActionItem">
+                            <SD GID="iSOFT:sm:StateManagementActionItem:ItemType">SetFunctionGroupState</SD>
+                            <SDG GID="iSOFT:sm:StateManagementActionItem:SetFunctionGroupStateContextModeDeclarationGroupPrototype">
+                              <SDX-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/Fcw/FunctionGroupsSet/FcwGroup</SDX-REF>
+                            </SDG>
+                            <SDG GID="iSOFT:sm:StateManagementActionItem:SetFunctionGroupStateTargetModeDeclaration">
+                              <SDX-REF DEST="MODE-DECLARATION">/FunctionGroups/Fcw/FcwGroup/Running</SDX-REF>
+                            </SDG>
+                          </SDG>
+                          <SDG GID="iSOFT:sm:StateManagementActionList:ActionItem">
+                            <SD GID="iSOFT:sm:StateManagementActionItem:ItemType">Sync</SD>
+                          </SDG>
+                          <SDX-REF DEST="SDG-CAPTION">/ISOFT/Development/Machine1/StateManagementModuleInstantiation/FcwSM</SDX-REF>
+                          <SDG GID="iSOFT:sm:StateManagementActionList:AffectedState">
+                            <SDX-REF DEST="MODE-DECLARATION">/FcwStateMachines/FcwSM/Recover</SDX-REF>
+                          </SDG>
+                        </SDG>
+                        <SDG GID="iSOFT:sm:GenericModuleInstantiation:ActionItemList">
+                          <SDG-CAPTION>
+                            <SHORT-NAME>FcwSM_Final_ActionItemList</SHORT-NAME>
+                          </SDG-CAPTION>
+                          <SDG GID="iSOFT:sm:StateManagementActionList:ActionItem">
+                            <SD GID="iSOFT:sm:StateManagementActionItem:ItemType">SetFunctionGroupState</SD>
+                            <SDG GID="iSOFT:sm:StateManagementActionItem:SetFunctionGroupStateContextModeDeclarationGroupPrototype">
+                              <SDX-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/Fcw/FunctionGroupsSet/FcwGroup</SDX-REF>
+                            </SDG>
+                            <SDG GID="iSOFT:sm:StateManagementActionItem:SetFunctionGroupStateTargetModeDeclaration">
+                              <SDX-REF DEST="MODE-DECLARATION">/FunctionGroups/Fcw/FcwGroup/Off</SDX-REF>
+                            </SDG>
+                          </SDG>
+                          <SDX-REF DEST="SDG-CAPTION">/ISOFT/Development/Machine1/StateManagementModuleInstantiation/FcwSM</SDX-REF>
+                          <SDG GID="iSOFT:sm:StateManagementActionList:AffectedState">
+                            <SDX-REF DEST="MODE-DECLARATION">/FcwStateMachines/FcwSM/Final</SDX-REF>
+                          </SDG>
+                        </SDG>
+                        <SDG GID="iSOFT:sm:GenericModuleInstantiation:Request">
+                          <SDG-CAPTION>
+                            <SHORT-NAME>FcwSM_ErrorRecovery</SHORT-NAME>
+                          </SDG-CAPTION>
+                          <SD GID="iSOFT:sm:StateManagementStateRequest:RequestType">RequestError</SD>
+                          <SDG GID="iSOFT:sm:StateManagementStateRequest:Rule">
+                            <SDX-REF DEST="SDG-CAPTION">/ISOFT/Development/Machine1/StateManagementModuleInstantiation/FcwSM</SDX-REF>
+                            <SD GID="iSOFT:sm:StateManagementRequestRule:CompareValue">ANY</SD>
+                            <SDG GID="iSOFT:sm:StateManagementRequestRule:NextState">
+                              <SDX-REF DEST="MODE-DECLARATION">/FcwStateMachines/FcwSM/Recover</SDX-REF>
+                            </SDG>
+                          </SDG>
+                        </SDG>
+                      </SDG>
+                    </SDGS>
+                  </ADMIN-DATA>
+                </GENERIC-MODULE-INSTANTIATION>
+              </MODULE-INSTANTIATIONS>
+            </MACHINE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

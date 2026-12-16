@@ -60,6 +60,11 @@ fcw_set_state() {
       return 0
     fi
     printf '%s\n' "${out}" >>"${fcw_fg_log}"
+    # F2-16: FcwGroup ma wlasna maszyne FcwSM, wiec SMD zwraca blad
+    # (kAlreadyInState), gdy grupa jest juz w zadanym stanie. Cel osiagniety.
+    if [[ "${out}" == *"already in requested state"* ]]; then
+      return 0
+    fi
     if [[ "${out}" == *"During transition to the requested state"* ]]; then
       warn "run.sh -c ${fcw_group}.$1: blad przejscia, bez ponawiania" \
         "(${fcw_fg_log})"

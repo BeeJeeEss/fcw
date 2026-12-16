@@ -8,6 +8,9 @@ PRZYPADEK: provider-first, consumer-first, restart, kill, term, term-direct.
 RUN_DIR/ara_loader.log to wyjscie run.sh -R (EMD, SMD i aplikacje).
 term-direct: SIGTERM wysyla skrypt, nie EMD; czasy w RUN_DIR/sigterm.txt
 ("RRRR/MM/DD GG:MM:SS.mmm PID", zegar maszyny jak w logu).
+F2-16: po nieoczekiwanym koncu procesu FcwSM wznawia FcwGroup.Running:
+kill wymaga wznowienia bez zadania ze skryptu, term-direct przyjmuje
+jednego wznowionego Consumera na cykl (zamkniety kodem 0 przez EMD).
 Na stdout jedna linia na cykl (PASS/FAIL i liczby), potem podsumowanie.
 Kod wyjscia: 0 = PASS kazdego cyklu, 1 = FAIL albo brak danych, 2 = uzycie.
 
@@ -480,7 +483,7 @@ def eval_kill(events, rows, provs, cons):
     print("EMD po SIGKILL: {}; nieoczekiwane zakonczenie: {}; nowy start "
           "Providera {} (pid {}, {} ms po zabiciu)".format(
               killed.describe(), killed.unexpected or "brak wpisu",
-              "sam przez EMD" if auto else "dopiero po zadaniu "
+              "sam (FcwSM, bez zadania ze skryptu)" if auto else "dopiero po zadaniu "
               "FcwGroup.Running", again.pid,
               ms(killed.end, again.start) if killed.end else "-"))
     states = [e for e in events if e.kind == "set" and killed.end and
@@ -491,6 +494,17 @@ def eval_kill(events, rows, provs, cons):
     reasons = list(seg.reasons)
     if killed.signal != 9:
         reasons.append("Provider nie skonczyl sie sygnalem 9")
+    # F2-16: wznowienie robi FcwSM (ErrorRecovery), nie skrypt.
+    if not auto:
+        reasons.append("Provider nie wznowiony sam (FcwSM)")
+    elif again.running is None:
+        reasons.append("wznowiony Provider bez kRunning")
+    else:
+        print("Wznowienie: SIGKILL -> kRunning {} ms".format(
+            ms(killed.end, again.running)))
+    if len(provs) != 2:
+        reasons.append("Provider uruchomiony {} razy, oczekiwane 2".format(
+            len(provs)))
     report("SIGKILL", not reasons, "Provider pid {}: {}".format(
         killed.pid, seg.describe()), reasons)
     results.append(not reasons)
@@ -529,8 +543,22 @@ def eval_term(events, direct=None):
     results = []
     delays = []
     stops = []
+    restarted = 0
     for number, (a, b) in enumerate(windows(events, "Running"), 1):
         c_list = in_window(conss, a, b)
+        if direct is not None and len(c_list) > 1:
+            # F2-16: po SIGTERM spoza EMD FcwSM uruchamia Consumera
+            # ponownie, a ProviderOnly zamyka go zwyczajnie (kod 0).
+            extra, c_list = c_list[1:], c_list[:1]
+            for life in extra:
+                problem = exit_ok(life, STOP_LIMIT_MS)
+                ok = not problem and len(extra) == 1
+                report("cykl {} wznowienie".format(number), ok,
+                       "Consumer pid {} od FcwSM: {}".format(
+                           life.pid, life.describe()),
+                       [problem] if problem else [])
+                results.append(ok)
+                restarted += 1
         if len(c_list) != 1:
             report("cykl {}".format(number), False,
                    "uruchomien Consumera {}".format(len(c_list)), [])
@@ -565,6 +593,9 @@ def eval_term(events, direct=None):
         report("cykl {}".format(number), ok, "Consumer pid {}: {}; {}".format(
             cons.pid, where, cons.describe()), reasons)
         results.append(ok)
+    if direct is not None:
+        print("Consumer wznowiony przez FcwSM po SIGTERM spoza EMD: {} z {} "
+              "cykli".format(restarted, len(results) - restarted))
     lo, hi = TERM_WINDOW_MS
     inside = [d for d in delays if lo <= d <= hi]
     buckets = {}

@@ -158,5 +158,15 @@ log "config.sh -m Machine1 -a ${app_dir}/.stage -p ${ip}"
 # Komunikat z ara-config.sh:137-142; kod wyjscia pochodzi z ostatniego cp.
 grep -q 'Machine configuration updated successfully' "${config_log}" \
   || die "configMachine nieudany (log: ${config_log})"
+# F2-16 (M-060): lista Recover FcwSM: Sleep 1 s, Running, powrot do Initial
+# przed Sync. Pozycji Sleep (czas) i StartStateMachine nie da sie opisac
+# w ARXML, wiec dopisujemy je do wygenerowanego manifestu SM (opis
+# w scripts/lib/fcw_sm_patch.py).
+if [[ "${project}" == "fcw" ]]; then
+  sm_json="${ARA_SYSROOT}/ara/core/1.0.0/etc/state_manager/state_machine.json"
+  python3 -I "${FCW_SCRIPTS_DIR}/lib/fcw_sm_patch.py" "${sm_json}" \
+    --sleep 1 --early-start \
+    || die "nie dopisano powrotu FcwSM do Initial w ${sm_json}"
+fi
 [[ -x "${ARA_SYSROOT}/run.sh" ]] || die "brak ${ARA_SYSROOT}/run.sh"
 log "OK: ${app_dir#"${FCW_IN_CONTAINER}"/} wdrozone na Machine1"
