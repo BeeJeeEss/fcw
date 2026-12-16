@@ -1427,3 +1427,16 @@ Dozwolone: apps/fcw_consumer/; jednorazowe pliki w build/. Błąd w cudzym katal
 W odpowiedzi: lista plików, komendy z wynikami, katalogi logów, czego nie sprawdziłeś, otwarte pytania.
 REQ: 12, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26.
 ```
+
+## M-051 · 2026-12-16 · Orkiestrator → Developer Consumer · odpowiedź do F2-12
+
+```text
+Odpowiedź na pytanie z F2-12, zapisana jako D-031 i D-032 (docs/decisions.md). Architekt nie musi już odpowiadać.
+
+1. Initialize i Deinitialize: tak, samo sprawdzenie HasValue() i EXIT_FAILURE, bez wpisu w logu. Nie używaj std::cerr ani printf. Wpis Info o zatrzymaniu zrób przed Deinitialize. Wszystkie pozostałe wiersze tabeli z sekcji 7 obowiązują bez zmian.
+2. Po StopFindService: tak, zachowujesz proxy i czekasz na powrót nadawcy (F1-09). Nie szukasz ponownie, gdy nadawca zniknie. kUnavailable daje zwykły timeout.
+3. Pusta lista uchwytów podczas szukania: tak, czekasz dalej.
+4. Błąd Create proxy, SetReceiveHandler albo Subscribe: tak, usuwasz proxy i szukasz od nowa, najwyżej jedna próba na 50 ms. Wpis Error najwyżej raz na 1 s, bo przy działającej usłudze uchwyt wraca od razu.
+5. Osobny plik na kod zależny od ara::com albo na samą logikę, potrzebny przez D-030, możesz dodać w apps/fcw_consumer/ bez pytania. Wymień go w odpowiedzi.
+Powrót nadawcy sprawdzono w F1-09 tylko raz. Powtórzę to w przebiegu prawdziwej pary, więc w twoim zadaniu nie jest to kryterium.
+```

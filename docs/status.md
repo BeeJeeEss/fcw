@@ -27,7 +27,7 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-10a | Build & Quality | Rzucające funkcje standardowe (`std::stoi`, `.at()`) w tej samej kontroli (M-048) | zlecone |
 | F2-11 | Developer Provider | Aplikacja `apps/radar_provider`, próba z atrapą Consumera (M-049) | zlecone |
 | F2-12 | Developer Consumer | Aplikacja `apps/fcw_consumer`, próba z atrapą Providera (M-050) | zlecone |
-| dalej | Integrator CAPI | Wspólny przebieg prawdziwej pary na Machine1 (po F2-11 i F2-12) | zaplanowane |
+| dalej | Integrator CAPI | Wspólny przebieg prawdziwej pary na Machine1 (po F2-11 i F2-12), w tym restart Providera przy działającym Consumerze (D-032) | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 
