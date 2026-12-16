@@ -1,6 +1,6 @@
 # Build FCW
 
-Właściciel: Build & Quality. Stan: F2-10 (2026-12-16).
+Właściciel: Build & Quality. Stan: F2-10a (2026-12-16).
 
 ## Przygotowanie hosta (jednorazowo)
 

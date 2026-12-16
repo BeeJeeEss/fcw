@@ -6,7 +6,8 @@
 #   cpplint       cpplint z CPPLINT.cfg
 #   clang-tidy    clang-tidy z .clang-tidy na compile_commands.json
 #                 (host + kod z CAPI z buildu w kontenerze)
-#   no-exceptions throw, try, catch, ValueOrThrow w libs/ i apps/ (REQ-17)
+#   no-exceptions bez wyjątków w libs/ i apps/ (REQ-17): throw, try, catch,
+#                 ValueOrThrow, std::stoi i rodzina, .at(), ->at()
 #   lint          cpplint + no-exceptions + clang-tidy
 #   analyze       GCC -fanalyzer na jednostkach z libs/ i apps/
 #                 (host + kod z CAPI z buildu w kontenerze)

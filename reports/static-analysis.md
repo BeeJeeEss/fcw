@@ -1,7 +1,7 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F2-10 (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
+Stan: F2-10a (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
 `libs/scenario_reader`, `tests/`) oraz kod z CAPI (`apps/radar_provider`,
 `apps/fcw_consumer`, `libs/fcw_error_domain`) na bazie z buildu w
 kontenerze. Aplikacji FCW jeszcze nie ma; bramkę sprawdzono na kodzie próbnym
@@ -40,7 +40,7 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 | cpplint | `CPPLINT.cfg` | `set noparent`, `linelength=80`, `extensions=h,cc`, `headers=h`, bez własnych filtrów |
 | clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/`; `ExcludeHeaderFilterRegex: '.*/gen/.*'` (wymaga clang-tidy >= 19) |
 | Pominięty wynik (REQ-16) | `.clang-tidy` | `bugprone-unused-return-value`: do domyślnych typów dodane `ara::core::Result` i `fcw::core::Expected`, `AllowCastToVoid: true`; `bugprone-unused-local-non-trivial-variable`: te same 2 typy |
-| Wyjątki (REQ-17) | `cmake/fcw_quality.py` (`no-exceptions`) | zabronione słowa `throw`, `try`, `catch`, `ValueOrThrow` w `libs/` i `apps/`, poza komentarzami i literałami |
+| Wyjątki (REQ-17) | `cmake/fcw_quality.py` (`no-exceptions`) | zabronione `throw`, `try`, `catch`, `ValueOrThrow`, rzucające funkcje standardowe (`std::stoi` i rodzina, `std::rethrow_exception`, `std::throw_with_nested`) oraz wywołania `.at(` i `->at(` w `libs/` i `apps/`, poza komentarzami i literałami |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
 | GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/`; kanarek w każdej jednostce (sekcja 4) |
 | Kod z CAPI na hoście | `cmake/fcw_quality.py`, opcje `FCW_CAPI_*` (`cmake/FcwOptions.cmake`) | baza z kontenera przepisana do `build/<preset>/capi/compile_commands.json`: ścieżki kontenera na hosta, `-I` sysrootu na `-isystem`, `g++` na GCC 13 hosta (sekcja „Bramka kodu z CAPI”) |
@@ -70,6 +70,21 @@ Porównuje całe identyfikatory: `ThrowAsException` przechodzi. Pomija
 komentarze, napisy (także surowe `R"(...)"`), literały znakowe, `/gen/`,
 katalogi ukryte i drzewa buildu. `tests/` są poza zakresem wymagania.
 
+Zabronione nazwy i zamienniki, które podaje komunikat (F2-10a):
+
+| Zabronione | Zamiast tego |
+|---|---|
+| `throw`, `try`, `catch`, `rethrow_exception`, `throw_with_nested` | zwrócić `ara::core::Result` albo `fcw::core::Expected` |
+| `ValueOrThrow` | `HasValue()`, potem `Value()` albo `Error()` |
+| `stoi`, `stol`, `stoll`, `stoul`, `stoull`, `stof`, `stod`, `stold` | odpowiednie `std::strto*` ze sprawdzeniem `errno`, wskaźnika końca i zakresu |
+| `.at(`, `->at(` | sprawdzony indeks i `[]`, a w mapie `find()` |
+
+Nazwy funkcji są zabronione także bez `std::` (działają przez `using` i ADL).
+`-fno-exceptions` ich nie zatrzymuje: `fcw_core` z `std::stoi` i `.at()`
+buduje się bez błędu (próba F2-10a). `.at(` sprawdzamy bez znajomości typu,
+więc własna metoda `at()` też byłaby błędem. Takiej nie mamy, a mechanizmu
+wyjątków od reguły celowo nie ma. Nazwy typu `format_at(` przechodzą.
+
 **REQ-16, clang-tidy.** `Result` i `Expected` nie mają `[[nodiscard]]`, więc
 kompilator milczy. Opcja `CheckedReturnTypes` działa dla obu typów. Druga
 reguła łapie wynik zapisany do zmiennej, której nikt nie czyta. Jawne
@@ -86,9 +101,11 @@ Czego te kontrole nie łapią (ocenia przegląd kodu):
   przez `std::function<void()>`, przez nadpisanie zmiennej oraz w szablonie,
   gdy wywołanie zależy od parametru szablonu (`t.M();`).
 - Pominięty `ara::core::Future` (np. `s.Fu();`); REQ-16 mówi o `Result`.
-- Funkcje biblioteki standardowej, które same rzucają (`std::stoi`,
-  `vector::at`, `std::rethrow_exception`), choć REQ-17 ich zabrania. Lista
-  słów to dokładnie zakres zlecenia F2-10.
+- Inne rzucające elementy biblioteki standardowej, choć REQ-17 ich zabrania,
+  np. `new` i rosnące kontenery (`std::bad_alloc`), `std::string::substr`,
+  `std::future::get`, pusty `std::function`, konstruktory `std::thread` i
+  `std::regex`. Także `at` bez `.at(`, np. wskaźnik na metodę
+  `&std::vector<int>::at`.
 - Słowo złożone przez preprocesor (`##`). Słowo w treści makra i w `#if 0`
   jest zgłaszane.
 - `// NOLINT` ucisza clang-tidy, jak każdą regułę; nie działa na
@@ -163,7 +180,36 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F2-10 (2026-12-16, HEAD `021258f` + zmiany F2-10)
+### Aktualny: F2-10a (2026-12-16, HEAD `3ddc2a2` + zmiany F2-10a)
+
+Logi: `~/OpenBot/Shared/fcw_logs/f2/f2-10a_*`.
+
+Repo, `flock build/container.lock cmake --workflow --preset ci`: **exit 0**
+(`f2-10a_repo_ci.log`). 66/66 testów; format-check i cpplint 34 pliki;
+`no-exceptions` 29 plików; clang-tidy 10 jednostek (9 hosta, 1 z CAPI), 0
+nieudanych; `-fanalyzer` 5 jednostek, 0 nieudanych, 2 nieskuteczne (te same
+co w F2-02). Aplikacji Developerów jeszcze nie było w repo.
+
+**Próba z podłożonymi błędami** (kopia commitu w `/tmp/f210a/repo`, pełne
+`ci`; baza syntetyczna: flagi kontenera z `fcw_error_domain` przepisane na
+`apps/radar_provider/main.cc`; `f2-10a_trial.log`). We wszystkich przypadkach
+build, testy, format-check i cpplint przechodzą; `ci` zatrzymuje dopiero
+`no-exceptions`.
+
+| Przypadek | `ci` |
+|---|---|
+| 1. `apps/`: nazwy w komentarzu i literale, funkcja `format_at(` | exit 0 |
+| 2. `apps/`: `std::stoi(text)` | exit 1 |
+| 3. `apps/`: `values.at(0)` | exit 1 |
+| 4. `apps/`: `ptr->at(0)` | exit 1 |
+| 5. `libs/fcw_core`: `std::stoi(text)` | exit 1 |
+| 6. `libs/fcw_core`: `values.at(0)` | exit 1 |
+| 7. `libs/fcw_core`: nazwy w komentarzu i literale, funkcja `format_at(` | exit 0 |
+
+Dodatkowo 56 krótkich przypadków (24 poprawne, 32 błędne, w tym każda nazwa z
+listy), wszystkie ocenione dobrze (`f2-10a_lex.log`).
+
+### Historyczny: F2-10 (2026-12-16, HEAD `021258f` + zmiany F2-10)
 
 Logi w `~/OpenBot/Shared/fcw_logs/f2/`, pliki `f2-10_*`.
 
@@ -283,7 +329,7 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10)
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10a)
 
 - **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
 - **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,

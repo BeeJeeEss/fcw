@@ -90,10 +90,37 @@ void CanaryLeak() { void* leaked = CanaryAlloc(); (void)leaked; }
 }  // namespace fcw_analyzer_canary
 #pragma GCC diagnostic pop
 """
-# REQ-17: słowa zabronione w naszym kodzie (całe identyfikatory, więc np.
-# ThrowAsException przechodzi). Kompilator tego nie pilnuje w kodzie z
-# CAPI: nagłówki SDK używają wyjątków, więc nie ma tam -fno-exceptions.
-FORBIDDEN_EXCEPTION_WORDS = ("throw", "try", "catch", "ValueOrThrow")
+# REQ-17: nazwy zabronione w naszym kodzie i co napisać zamiast nich. Całe
+# identyfikatory, więc np. ThrowAsException przechodzi, a stoi bez std::
+# (using albo ADL) nie. Kompilator tego nie pilnuje w kodzie z CAPI: nagłówki
+# SDK używają wyjątków, więc nie ma tam -fno-exceptions. -fno-exceptions nie
+# zatrzymuje też funkcji standardowych, które rzucają same.
+_USE_RESULT = "zwróć ara::core::Result albo fcw::core::Expected"
+_USE_STRTO = ("użyj std::{} i sprawdź errno, wskaźnik końca i zakres, a błąd "
+              "zwróć jako ara::core::Result albo fcw::core::Expected")
+FORBIDDEN_EXCEPTION_NAMES = {
+    "throw": _USE_RESULT,
+    "try": _USE_RESULT,
+    "catch": _USE_RESULT,
+    "rethrow_exception": _USE_RESULT,
+    "throw_with_nested": _USE_RESULT,
+    "ValueOrThrow": "sprawdź HasValue(), potem użyj Value() albo Error()",
+    "stoi": _USE_STRTO.format("strtol"),
+    "stol": _USE_STRTO.format("strtol"),
+    "stoll": _USE_STRTO.format("strtoll"),
+    "stoul": _USE_STRTO.format("strtoul"),
+    "stoull": _USE_STRTO.format("strtoull"),
+    "stof": _USE_STRTO.format("strtof"),
+    "stod": _USE_STRTO.format("strtod"),
+    "stold": _USE_STRTO.format("strtold"),
+}
+_USE_INDEX = ("sprawdź indeks względem size() i użyj operatora [], a w mapie "
+              "użyj find()")
+# .at( i ->at( szukamy bez znajomości typu: nasza własna metoda at() też
+# byłaby błędem (decyzja w F2-10a: takiej nie mamy).
+FORBIDDEN_EXCEPTION_RE = re.compile(
+    r"\b(?P<name>" + "|".join(FORBIDDEN_EXCEPTION_NAMES) + r")\b"
+    r"|(?:\.|->)\s*(?P<at>at)\s*\(")
 # Kolejność ma znaczenie: literał surowy i komentarze przed zwykłymi
 # napisami. Liczba jest osobno, żeby separator cyfr (1'000) nie otworzył
 # literału znakowego. Niedomknięty napis kończy się z końcem wiersza.
@@ -437,11 +464,23 @@ def cmd_cpplint(args):
 
 
 def find_exception_words(text):
-    """Zwraca [(wiersz, słowo)] poza komentarzami i literałami."""
-    return [(text.count("\n", 0, m.start()) + 1, m.group())
-            for m in CPP_TOKEN_RE.finditer(text)
-            if m.lastgroup == "word"
-            and m.group() in FORBIDDEN_EXCEPTION_WORDS]
+    """Zwraca [(wiersz, nazwa, co zamiast)] poza komentarzami i literałami."""
+    def blank(m):
+        if m.lastgroup in ("word", "number"):
+            return m.group()
+        # Spacje zamiast treści; znaki nowego wiersza zostają, żeby numery
+        # wierszy się zgadzały.
+        return re.sub(r"[^\n]", " ", m.group())
+
+    code = CPP_TOKEN_RE.sub(blank, text)
+    found = []
+    for m in FORBIDDEN_EXCEPTION_RE.finditer(code):
+        name = m.group("name")
+        pos = m.start("name") if name else m.start("at")
+        found.append((code.count("\n", 0, pos) + 1, name or ".at()",
+                      FORBIDDEN_EXCEPTION_NAMES[name] if name
+                      else _USE_INDEX))
+    return found
 
 
 def cmd_no_exceptions(args):
@@ -455,11 +494,11 @@ def cmd_no_exceptions(args):
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
-        for line, word in find_exception_words(text):
+        for line, name, instead in find_exception_words(text):
             hits += 1
-            print(f"{path}:{line}: error: '{word}' jest zabronione w "
-                  "apps/ i libs/ (REQ-17); zwróć ara::core::Result albo "
-                  "fcw::core::Expected [fcw-no-exceptions]", flush=True)
+            print(f"{path}:{line}: error: '{name}' jest zabronione w "
+                  f"apps/ i libs/ (REQ-17); {instead} [fcw-no-exceptions]",
+                  flush=True)
     log(f"no-exceptions: {len(files)} plików, "
         f"{'OK' if not hits else f'BŁĘDY: {hits}'}")
     return 1 if hits else 0
