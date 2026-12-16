@@ -22,7 +22,8 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-10 | Integrator CAPI | Usunięcie obejścia „ZNANY BLAD” ze skryptu i nieaktualnych opisów odbiorcy (M-077) | zrobione, przyjęte: Orkiestrator przeczytał zmianę (błąd sondy znów daje kod 1), sprawdził oba przebiegi z f3-10 (błędny plik i późny odbiorca: kod 0 skryptu i sond, `capture_end`, 0 asercji i zakończeń sygnałem) i log `ci` (5 kroków, 68 testów). `ci` nie powtarzał, bo zmieniły się tylko skrypt i opisy (D-045: bez zbędnego obciążania komputera). Nie sprawdzono celowej awarii sondy |
 | F3-11 | Architekt | Główny `README.md` i aktualizacja `docs/architecture.md` po F2–F3 (M-078) | zlecone |
 | F3-12 | Build & Quality | Końcowy stan `reports/static-analysis.md` po F3-09 i F3-10 (M-079) | zlecone |
-| dalej | Audytor | Audyt końcowy F3 | czeka na F3-11 i F3-12 |
+| F3-13 | Integrator CAPI | Podgląd ostrzeżeń na żywo w terminalu i kolorowe logi (D-046, M-080) | zlecone |
+| dalej | Audytor | Audyt końcowy F3 | czeka na F3-11, F3-12 i F3-13 |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
 

@@ -2095,3 +2095,23 @@ Kryteria akceptacji: liczby odtwarzalne z logów, które zostawisz w ~/OpenBot/S
 Dozwolone: reports/ (poza audit.md); buildy przez flock build/container.lock; tylko te dwa przebiegi, bez Machine1 i bez dodatkowych prób obciążających (ludzie nie chcą obciążać komputera). Nie wolno: zmieniać CMake ani reguł bramki, innych plików, commitować, pisać do ludzi.
 W odpowiedzi: zmienione pliki, liczby, ścieżki logów, rzeczy niesprawdzone.
 ```
+
+## M-080 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-13 podgląd na żywo i kolorowe logi
+
+```
+Cel: ludzie chcą widzieć działanie FCW w terminalu: duży kolorowy poziom ostrzeżenia na żywo i kolory w logach (D-046). Dodatek demonstracyjny poza REQ.
+Wejście: D-046; tests/integration/README.md (format capture.csv: object_list, object, warning, get; pola double jako 16 cyfr hex); config/README.md (odbiorca na Machine1, CSV w /dev/shm/fcw_test/, sonda jako root); scripts/fcw_run.sh, fcw_probe_run.sh; docs/architecture.md (WarningLevelType 0–3; poziom spoza zakresu = kUnavailable).
+Wyjście:
+1. Podgląd (np. scripts/fcw_live.sh + scripts/lib/fcw_live_view.py, tylko biblioteka standardowa Pythona): czyta na bieżąco capture.csv odbiorcy i odświeża ekran ok. 10 razy na sekundę. Pokazuje: duży napis poziomu z kolorem (kNone zielony, kPreliminary żółty, kCollision czerwony, kUnavailable i brak danych szary); wiek ostatniej notyfikacji; liczbę obiektów w ostatniej liście; najbliższy obiekt: odległość [m], prędkość względna [m/s], TTC [s] z dopiskiem, że liczone tylko do podglądu. Poziom zawsze z DriverWarning, nigdy z TTC podglądu. Brak danych > 1 s widoczny jako „brak danych”.
+2. Jedna komenda dla ludzi, np. `scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv`: wdrożenie pary z odbiorcą (gdy trzeba), start, podgląd na pierwszym planie, Ctrl+C zatrzymuje podgląd i platformę porządnie (fcw_stop.sh, kopia logów). Opcja --replay PLIK.csv odtwarza zapisany capture.csv bez Machine1.
+3. Kolorowe logi: filtr na żywo dla logu ara (Error i Fatal czerwone, Warn żółte, Debug przygaszone), np. `scripts/fcw_log_color.sh [PLIK]` (bez pliku: bieżący log przebiegu) i opcja w podglądzie do pokazania ostatnich kilku wpisów pod poziomem. Kolory tylko na terminalu; NO_COLOR albo wyjście nie do terminala = bez kolorów.
+4. Krótki opis w config/README.md (sekcja „Podgląd na żywo”).
+Kryteria akceptacji:
+- --replay na ~/OpenBot/Shared/fcw_logs/f3/f3-06/20261216T133538Z-Running/capture.csv pokazuje te same poziomy w tej samej kolejności co wiersze warning w pliku (sprawdzenie automatyczne w trybie wsadowym, np. --replay --once/--dump, plus testy parsera, np. scripts/lib/fcw_live_view_test.py);
+- jeden przebieg na żywo, ccrs.csv, najwyżej 30 s: widać przejścia poziomów, Ctrl+C (SIGINT) kończy wszystko kodem 0, /dev/shm czysty, platforma zatrzymana; zrzut ekranu tekstowego (bez kodów kolorów) i log w ~/OpenBot/Shared/fcw_logs/f3/f3-13/;
+- podgląd zużywa mało CPU (podaj % z jednego pomiaru); ludzie nie chcą obciążać komputera, więc bez dodatkowych długich przebiegów;
+- zwykłe wdrożenie (fcw_deploy.sh fcw bez odbiorcy) nadal bez odbiorcy; `ci` -> exit 0.
+Dozwolone: scripts/, config/README.md, .claude/skills/capi-integration/; Machine1 i build przez flock build/container.lock; logi w ~/OpenBot/Shared/fcw_logs/f3/f3-13/.
+Nie wolno: zmieniać apps/, libs/, tests/, modelu ARXML i manifestów pary, kontraktu, źródeł CAPI; commitować; pisać do ludzi.
+W odpowiedzi: komenda dla ludzi, zmienione pliki, wynik --replay, opis przebiegu na żywo z tekstowym zrzutem, % CPU, wynik ci, rzeczy niesprawdzone.
+```
