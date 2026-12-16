@@ -83,8 +83,9 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Notatki z F1 (historia) i przekazania na F3
 
-Punkty bez dopisku „F3” są zamknięte.
+Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
+- F2, odbiór F2-03 i zlecenie dla Testera (D-025): komentarz w `warning_logic.h` ma mówić, że do degradacji wprowadza tylko `CheckTimeout`; testy jednostkowe obu kolejności wywołań przy 150 ms, z `kCollision` i TTC 3,4 s.
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
 - F1-02, Architekt (zrobione, przyjęte; diff i liczby sprawdzone przez Orkiestratora z CSV): DRAFT v0.1.5. DEC-12 gotowa do decyzji ludzi: field, 20 ms, odbiór przez handler. Suma zmierzonych maksimów przesłania i wysłania ostrzeżenia to ok. 18,5 ms, bez obliczeń, które nie są jeszcze zmierzone.
