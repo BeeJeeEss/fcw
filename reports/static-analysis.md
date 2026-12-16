@@ -1,9 +1,10 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F1-03 (2026-12-15). Jedyny kod C++ w repo to para testowa
-`apps/f0_smoke`; kodu produkcyjnego (`libs/fcw_core`, aplikacje FCW) jeszcze
-nie ma. clang-tidy i `-fanalyzer` nie sprawdzają dziś żadnego pliku
+Stan: F2-02 (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
+`libs/scenario_reader`, `tests/`) oraz kod z CAPI (`apps/radar_provider`,
+`apps/fcw_consumer`, `libs/fcw_error_domain`) na bazie z buildu w
+kontenerze. Aplikacji FCW jeszcze nie ma; bramkę sprawdzono na kodzie próbnym
 (sekcja 4).
 
 ## 1. Narzędzia i wersje
@@ -38,7 +39,8 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 | cpplint | `CPPLINT.cfg` | `set noparent`, `linelength=80`, `extensions=h,cc`, `headers=h`, bez własnych filtrów |
 | clang-tidy | `.clang-tidy` | `google-*`, `bugprone-*`, `performance-*`; `WarningsAsErrors: '*'`; nagłówki tylko z `libs/`, `apps/`, `tests/`; `ExcludeHeaderFilterRegex: '.*/gen/.*'` (wymaga clang-tidy >= 19) |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
-| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/` |
+| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/`; kanarek w każdej jednostce (sekcja 4) |
+| Kod z CAPI na hoście | `cmake/fcw_quality.py`, opcje `FCW_CAPI_*` (`cmake/FcwOptions.cmake`) | baza z kontenera przepisana do `build/<preset>/capi/compile_commands.json`: ścieżki kontenera na hosta, `-I` sysrootu na `-isystem`, `g++` na GCC 13 hosta (sekcja „Bramka kodu z CAPI”) |
 | Sanitizery | `cmake/FcwSanitizers.cmake` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` |
 
 Zakres: `libs/`, `apps/`, `tests/`. Poza zakresem: kod generowany przez
@@ -55,6 +57,36 @@ wykluczenia pasowałby do filtra nagłówków.
 Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
 `lint` (= cpplint + clang-tidy), `analyze`.
 
+### Bramka kodu z CAPI (F2-02)
+
+Kod z `ara::` buduje tylko kontener (GCC 9.4), a analiza działa tylko na
+hoście (D-010). Cele `clang-tidy` i `analyze` w trybie hosta:
+
+1. Szukają w repo (bez `.git`) plików `compile_commands.json` z jednostkami
+   spod `/workspaces/fcw` (`FCW_CAPI_REPO_PREFIX`). Dziś są to
+   `config/fcw/.build/` (wdrożenie Integratora, `scripts/fcw_deploy.sh`) i
+   `build/<dir>/` (główny projekt z `FCW_WITH_CAPI=ON`). Gdy plik jest w kilku
+   bazach lub celach, wygrywa wpis bez `gen/` jako zwykłego `-I` (nie wariant
+   `*_strict`), a przy remisie nowsza baza.
+2. Biorą tylko jednostki z `FCW_CAPI_DIRS` (domyślnie `apps/radar_provider`,
+   `apps/fcw_consumer`, `libs/fcw_error_domain`).
+3. Przepisują je: `/workspaces/fcw` na repo, sysroot SDK
+   (`/home/vscode/capi/sdk-native/ara-sysroot`) na
+   `~/merit/capi/build/ara-sysroot` (nagłówki identyczne, 2353 pliki,
+   `fcw_logs/f2/f2-02_sysroot_compare.log`), `-I` sysrootu na `-isystem`,
+   kompilator na GCC 13 hosta. Ścieżka kontenera, która zostanie po
+   przepisaniu, albo brakujący katalog include to błąd.
+4. **Błąd (kod 1), nie „POMINIĘTE”**: gdy w `FCW_CAPI_DIRS` jest plik `.cc`,
+   którego nie ma w żadnej bazie (np. nowy plik Developera bez świeżego
+   buildu w kontenerze), albo plik z bazy już nie istnieje.
+5. „POMINIĘTE” (kod 0) tylko, gdy w `FCW_CAPI_DIRS` nie ma żadnego `.cc`.
+
+Sprawdzanie „baza starsza niż źródła” (propozycja F1-03, punkt 6) nie
+weszło: baza niesie tylko flagi, nie treść plików, więc zmiana treści
+istniejącego `.cc` nie wymaga nowej bazy. Nowe i usunięte pliki łapie punkt 4.
+Nowa zależność od innego katalogu include wymaga buildu w kontenerze, a ten
+build i tak jest bramką `-Werror` dla GCC 9.4.
+
 ## 3. Wyłączenia reguł (z uzasadnieniem)
 
 | Narzędzie | Reguła | Uzasadnienie | Ponowna ocena |
@@ -67,6 +99,23 @@ Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
 
 Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
+- Kod z CAPI, clang-tidy: `--extra-arg=-fdelayed-template-parsing`. Bez tej
+  flagi clang 19 nie parsuje nagłówków rapidjson z SDK. Nieużyte szablony
+  nie są wtedy w pełni sprawdzane, więc flaga dotyczy tylko jednostek z CAPI,
+  nie `libs/fcw_core`.
+- Kod z CAPI, `-fanalyzer`: `--param=analyzer-bb-explosion-factor=3`. Z
+  domyślnym budżetem GCC 13 na `main.cc` z ara::com zużywa ponad 8 GB i
+  ponad 60 minut (przerwane przez brak pamięci), a z ograniczeniem 5 GB
+  kończy się „out of memory” po 31 s (`f2-02_trial_oom_analyze.log`).
+  Wartość 1 gubiła wykrycia nawet w prostych plikach; 3 je zachowuje.
+- Każda jednostka `analyze`: limit pamięci 4 GiB i czasu 900 s. Przekroczenie
+  nie jest błędem bramki, ale jednostka trafia na listę „analiza
+  NIESKUTECZNA (limit pamięci/czasu)” w logu.
+- `-Wold-style-cast` w aplikacjach z CAPI nie działa: cel SDK `isoft-ara-fsh`
+  dokleja `-Wno-old-style-cast` po naszych flagach
+  (`isoft-ara-fsh-targets.cmake:57`). Zastępuje go clang-tidy
+  `google-readability-casting` (sprawdzone w próbie F2-02).
+
 - `clang-tidy` dostaje `--extra-arg=-Wno-unknown-warning-option`, bo
   `compile_commands.json` pochodzi z GCC. Nie wyłącza to żadnej reguły tidy,
   tylko pozwala clangowi przyjąć flagi GCC.
@@ -77,7 +126,71 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F1-03 (2026-12-15 22:47 CET, commit `c2d8f15` + zmiana `analyze`)
+### Aktualny: F2-02 (2026-12-16, HEAD `6efe752` + zmiany F2-02)
+
+Logi w `~/OpenBot/Shared/fcw_logs/f2/`.
+
+**Host, `cmake --workflow --preset ci`: exit 0** (`f2-02_ci_host.log`).
+
+| Bramka | Sprawdzone | Wynik |
+|---|---|---|
+| build (`-Werror`) | `fcw_core`, `scenario_reader`, testy | OK |
+| ctest | 66 testów | 66/66 OK |
+| format-check, cpplint | 32 pliki | OK |
+| kod z CAPI | 0 plików `.cc` w `FCW_CAPI_DIRS` | `POMINIĘTE` (aplikacji jeszcze nie ma) |
+| clang-tidy | 9 jednostek hosta | 0 nieudanych |
+| `-fanalyzer` | 4 jednostki | 0 nieudanych; skuteczna w 2, **nieskuteczna w 2** (`warning_logic.cc`, `scenario_reader.cc`) |
+
+**Kanarek `-fanalyzer`.** Analizator potrafi po cichu nic nie zrobić (np. po
+przekroczeniu budżetu). Dlatego `analyze` dokleja do każdej jednostki
+`-include fcw_analyzer_canary.h` (plik w katalogu buildu) ze znanym wyciekiem
+`malloc`. Kanarek jest usuwany z logu. Jeśli jednostka przeszła bez
+zgłoszenia kanarka, log podaje ją jako „analiza NIESKUTECZNA”. Kod wyjścia
+zostaje 0 (nieskuteczność to ograniczenie narzędzia, nie błąd w kodzie), ale
+lista jest jawna, nie „OK”.
+
+Gdzie kanarek nie jest wykrywany (GCC 13.3, także z domyślnym budżetem):
+
+| Jednostka | Kanarek |
+|---|---|
+| zwykły `.cc`, `.cc` z loggerem ara::log, `.cc` z typami ara-gen | wykryty |
+| `.cc` z `ara/core/initialization.h`, proxy albo skeletonem ara::com | **niewykryty** |
+| `libs/fcw_core/src/warning_logic.cc` | **niewykryty** (`-Wanalyzer-too-complex`: analiza przerwana na `Expected`) |
+| `libs/scenario_reader/src/scenario_reader.cc` | **niewykryty** (bez komunikatu) |
+
+Wniosek: logikę aplikacji trzymać w `.cc` bez nagłówków ara::com i
+`initialization.h` (D-017). `main.cc` z ara::com sprawdza w praktyce tylko
+clang-tidy i `-Werror` w kontenerze.
+
+**Kod z CAPI, baza z prawdziwego buildu w kontenerze** (atrapy Integratora,
+`scripts/fcw_deploy.sh fcw --apps-dir apps/f1_contract_probe/fcw_stubs`;
+host z `FCW_CAPI_DIRS` = katalogi atrap):
+
+| Bramka | Wynik | Log |
+|---|---|---|
+| baza | znaleziona w `config/fcw/.build/compile_commands.json`, ścieżki przepisane bez błędów | `f2-02_stubs_clang-tidy.log` |
+| clang-tidy | exit 1: 3 uwagi `performance-unnecessary-value-param` w `fcw_stubs/fcw_consumer/main.cc` (77:24, 77:60, 150:59) oraz 2 `performance-inefficient-string-concatenation` w `tests/scenario_reader_test.cc` (wtedy w pracy, F2-04b; w późniejszym `ci` plik przechodzi clang-tidy) | `f2-02_stubs_clang-tidy.log` |
+| `-fanalyzer` | exit 0; oba `main.cc` nieskuteczne (limit pamięci) | `f2-02_stubs_analyze.log` |
+
+**Próba z podłożonymi błędami** (kopia repo w `/tmp/f202/repo`, nie repo;
+baza złożona z prawdziwych flag kontenera dla `apps/f1_contract_probe`;
+`FCW_CAPI_DIRS` = `common`, `provider`, `consumer` sondy;
+`f2-02_trial_summary.log`). W kopii najpierw usunięto 9 uwag clang-tidy w
+kodzie sondy (lista w sekcji 5).
+
+| Przypadek | clang-tidy | `-fanalyzer` |
+|---|---|---|
+| 1. czysty kod (11 jednostek: 8 hosta, 3 z CAPI) | exit 0 | exit 0 (nieskuteczne: oba `main.cc` sondy i 2 pliki hosta) |
+| 2. błąd w `probe_common.cc` i `consumer/src/main.cc` (`long`, rzutowanie w stylu C, `malloc` bez sprawdzenia i bez `free`) | exit 1: `google-readability-casting` i `google-runtime-int` w obu plikach | exit 1: `probe_common.cc:178` `analyzer-possible-null-dereference`, `:179` `analyzer-malloc-leak`; w `consumer/src/main.cc` **niewykryty** (jednostka na liście nieskutecznych) |
+| 3. nowy `consumer/src/extra.cc` bez bazy | exit 1, lista plików | exit 1, lista plików |
+| 4. `apps/radar_provider/main.cc`, domyślne `FCW_CAPI_DIRS`, bez buildu w kontenerze | exit 1 | exit 1 |
+| 5. `-fanalyzer` bez parametru budżetu na pliku ze skeletonem (limit 5 GB) | – | `out of memory` po 31 s |
+
+Uwaga do próby: podwójne `free` łapie już kompilator (`-Werror=use-after-free`
+w GCC 13), nie analizator, więc dowód dla `-fanalyzer` to wyciek i
+dereferencja `NULL`.
+
+### Historyczny: F1-03 (2026-12-15 22:47 CET, commit `c2d8f15` + zmiana `analyze`)
 
 `cmake --workflow --preset ci` (PATH z `~/OpenBot/Shared/fcw_tools/venv/bin`):
 **exit 0**.
@@ -98,17 +211,16 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-02)
 
-- **Całego kodu C++ w repo, czyli `apps/f0_smoke`.** Obie bramki biorą pliki z
-  `build/<preset>/compile_commands.json`. `f0_smoke` to osobny projekt
-  budowany w kontenerze CAPI, więc go tam nie ma.
-- **Przyszłych `apps/radar_provider` i `apps/fcw_consumer`.** Główny CMake
-  dodaje je tylko przy `FCW_WITH_CAPI=ON`, a ten tryb nie jest jeszcze
-  zaimplementowany. Bez zmian z sekcji 5 `ci` pominie je z kodem 0.
-- **`tests/` w `-fanalyzer`** (celowo, sekcja 3). clang-tidy obejmie `tests/`,
-  gdy powstanie tam cel CMake.
-- `libs/fcw_core` wejdzie do obu bramek samo, gdy dostanie `CMakeLists.txt`.
+- **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
+  `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
+  `FCW_CAPI_DIRS` jednorazowo.
+- **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela wyżej).
+  Log je wymienia; kod wyjścia 0.
+- **`tests/` w `-fanalyzer`** (celowo, sekcja 3).
+- Analiza kodu z CAPI używa GCC 13 i clang 19, a produkt buduje GCC 9.4.
+  Nie zastępuje buildu z `-Werror` w kontenerze.
 
 ### Próba: poziom optymalizacji a `-fanalyzer` (F1-03)
 
@@ -210,38 +322,29 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
-- Kod ara-gen w trybie CAPI: helper library podaje `gen/<exe>/includes` jako
-  zwykłe `-I`. Rozwiązanie sprawdzone w F0-07 (`apps/f0_smoke`):
-  `target_include_directories(SYSTEM PRIVATE ...)` na naszym exe daje w
-  `flags.make` wyłącznie `-isystem`, build z `-Werror` bez ostrzeżeń. Do
-  przeniesienia do `cmake/FcwCapi.cmake` w F2.
-- Tryb z CAPI: `toolchain.cmake` dodaje `-I${SYSROOT}/usr/include` jako
-  zwykłe `-I`; trzeba to przestawić na `-isystem`, inaczej ostrzeżenia z
-  nagłówków CAPI złamią `-Werror`.
-- **Propozycja na F2 (niewdrożona): clang-tidy i `-fanalyzer` dla
-  `apps/radar_provider` i `apps/fcw_consumer`.** Analiza zostaje na hoście
-  (D-010), kontener tylko buduje:
-  1. Build z CAPI w kontenerze z `CMAKE_EXPORT_COMPILE_COMMANDS=ON`. Daje
-     `compile_commands.json` i kod `gen/`, widoczne na hoście przez mount
-     repo (D-007).
-  2. Skrypt w `cmake/` przepisuje ścieżki do osobnej bazy dla hosta:
-     `/workspaces/fcw` na repo, sysroot SDK z kontenera na
-     `~/merit/capi/build/ara-sysroot` (tylko odczyt), `-I` sysrootu na
-     `-isystem`, `g++` na GCC 13 hosta. Do sprawdzenia: czy ten sysroot jest
-     zgodny z SDK zainstalowanym w kontenerze.
-  3. clang-tidy na tej bazie z `-fdelayed-template-parsing`. Flaga nie
-     wyłącza żadnej reguły, ale nieużyte szablony nie są wtedy w pełni
-     sprawdzane, więc tylko dla aplikacji z CAPI, nie dla `fcw_core`.
-  4. `-fanalyzer` z wymuszonym `-O0`: zrobione w F1-03 dla całego `analyze`.
-  5. `ara/core/initialization.h` tylko w `main.cc`, a logika aplikacji w
-     osobnych `.cc` bez tego nagłówka. Dla samego `main.cc` raport podaje
-     „`-fanalyzer` nieskuteczny”, nie „OK”. Przyjęte jako D-017.
-  6. Bramka z CAPI kończy się błędem, gdy bazy brakuje, jest starsza niż
-     źródła albo ma 0 jednostek. Dziś 0 jednostek daje „POMINIĘTE” i kod 0.
-  7. Próba kontrolna z podłożonym błędem dla obu narzędzi przed uznaniem
-     bramki za działającą.
-
-  Ograniczenie: analiza używa GCC 13 i clang 19, a produkt buduje GCC 9.4,
-  więc nie zastępuje buildu z `-Werror` w kontenerze. Alternatywa, czyli
-  clang-tools w kontenerze, odpada dziś przez D-010 i nie daje `-fanalyzer`
-  (GCC 9.4 go nie ma).
+- **Wdrożone w F2-02** (propozycja z F1-03): `-isystem` dla sysrootu i
+  `gen/` (`cmake/FcwCapi.cmake`, także w CMake 3.16, gdzie sysroot jest
+  katalogiem niejawnym; `flags.make`: `fcw_logs/f2/f2-02_capi_flags_make.txt`),
+  baza z kontenera przepisywana na hoście, clang-tidy z
+  `-fdelayed-template-parsing`, `-fanalyzer -O0` z kanarkiem, błąd przy
+  plikach `.cc` z CAPI bez bazy, próba z podłożonym błędem. Punkt 6 („baza
+  starsza niż źródła”) zastąpiony sprawdzaniem pokrycia (sekcja 2).
+- **Uwagi clang-tidy w kodzie Integratora** (dziś poza `FCW_CAPI_DIRS`, więc
+  nie blokują `ci`):
+  - `apps/f1_contract_probe/common/probe_common.cc` 136, 158, 164, 168:
+    `performance-avoid-endl`;
+  - `apps/f1_contract_probe/consumer/src/main.cc` 99:24, 99:60, 193:59 i
+    `provider/src/main.cc` 125:72: `performance-unnecessary-value-param`;
+  - `apps/f1_contract_probe/provider/src/main.cc` 96:41:
+    `bugprone-implicit-widening-of-multiplication-result`;
+  - `apps/f1_contract_probe/fcw_stubs/fcw_consumer/main.cc` 77:24, 77:60,
+    150:59: `performance-unnecessary-value-param`. Jeśli atrapy staną się
+    wzorem dla Developerów, te uwagi przejdą do `apps/fcw_consumer`.
+- **`-fanalyzer` nieskuteczny** w `warning_logic.cc` i `scenario_reader.cc`
+  (host) oraz w `.cc` z ara::com. Do decyzji: zostawić jako jawne ostrzeżenie
+  (dziś) czy blokować. Propozycja: nie blokować, bo to granica GCC 13, nie
+  błąd w kodzie; logikę trzymać poza `main.cc` (D-017).
+- **Kolejność kroków przed `ci`**, gdy Developerzy dodadzą `.cc` w `apps/`:
+  najpierw build w kontenerze (`scripts/fcw_deploy.sh fcw` albo główny
+  projekt z `FCW_WITH_CAPI=ON`), potem `ci` na hoście. Odwrotnie `ci` kończy
+  się błędem, celowo.

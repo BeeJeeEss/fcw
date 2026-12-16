@@ -5,8 +5,10 @@
 #   format        clang-format -i (poprawia formatowanie na miejscu)
 #   cpplint       cpplint z CPPLINT.cfg
 #   clang-tidy    clang-tidy z .clang-tidy na compile_commands.json
+#                 (host + kod z CAPI z buildu w kontenerze)
 #   lint          cpplint + clang-tidy
 #   analyze       GCC -fanalyzer na jednostkach z libs/ i apps/
+#                 (host + kod z CAPI z buildu w kontenerze)
 #
 # Zakres: FCW_QUALITY_DIRS, bez kodu generowanego (FCW_GENERATED_DIR_REGEX).
 # Brak narzędzia nie psuje konfiguracji: cel uruchamia się i kończy błędem
@@ -43,11 +45,24 @@ _fcw_quality_target(format "clang-format: formatowanie na miejscu"
   ARGS format --tool "${FCW_CLANG_FORMAT_EXE}")
 _fcw_quality_target(cpplint "cpplint"
   ARGS cpplint --tool "${FCW_CPPLINT_EXE}")
+# Kod z ara:: (FCW_CAPI_DIRS) budujemy w kontenerze, a analizujemy na hoście:
+# skrypt bierze compile_commands.json z buildu w kontenerze (reports/build.md,
+# „Tryb z CAPI”) i przepisuje ścieżki. Plik .cc w FCW_CAPI_DIRS bez takiej
+# bazy = błąd. W buildzie z CAPI (kontener) jednostki aplikacji są już we
+# własnym compile_commands.json, więc tam bramka CAPI jest wyłączona.
+set(_fcw_capi_args)
+if(NOT FCW_WITH_CAPI)
+  set(_fcw_capi_args
+    --capi-dirs ${FCW_CAPI_DIRS}
+    --capi-repo-prefix "${FCW_CAPI_REPO_PREFIX}"
+    --capi-sysroot-map "${FCW_CAPI_SDK_SYSROOT}=${FCW_CAPI_HOST_SYSROOT}"
+    --host-cxx "${CMAKE_CXX_COMPILER}")
+endif()
 _fcw_quality_target(clang-tidy "clang-tidy"
-  ARGS clang-tidy --tool "${FCW_CLANG_TIDY_EXE}")
+  ARGS clang-tidy --tool "${FCW_CLANG_TIDY_EXE}" ${_fcw_capi_args})
 # analyze analizuje tylko kod produkcyjny (libs, apps), bez testów.
 _fcw_quality_target(analyze "GCC -fanalyzer"
-  ARGS analyze --analyze-dirs libs apps)
+  ARGS analyze --analyze-dirs libs apps ${_fcw_capi_args})
 
 add_custom_target(lint COMMENT "lint = cpplint + clang-tidy")
 add_dependencies(lint cpplint clang-tidy)
