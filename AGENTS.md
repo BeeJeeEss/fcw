@@ -39,7 +39,7 @@ devcontainer up   --workspace-folder ~/merit/capi
 devcontainer exec --workspace-folder ~/merit/capi <komenda>
 ```
 
-> CAPI jest gotowe (sygnał ludzi 2026-12-15). W kontenerze pracuje tylko Integrator CAPI, a inny agent wtedy, gdy zlecenie na to pozwala (sam build, jeden agent naraz). Odtworzenie kontenera kasuje SDK, więc tylko na zlecenie Orkiestratora (`scripts/capi_up.sh --recreate --install-sdk`).
+> CAPI jest gotowe (sygnał ludzi 2026-12-15). W kontenerze pracuje tylko Integrator CAPI, a inny agent wtedy, gdy zlecenie na to pozwala (build i `scripts/fcw_*.sh`). Gdy pracuje kilku agentów, każde użycie kontenera i każde `ci` w repo idzie przez blokadę: `flock build/container.lock <komenda>`. Odtworzenie kontenera kasuje SDK, więc tylko na zlecenie Orkiestratora (`scripts/capi_up.sh --recreate --install-sdk`).
 
 ## Struktura i właściciele katalogów
 

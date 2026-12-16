@@ -1321,3 +1321,109 @@ Dozwolone: cmake/, główny CMakeLists.txt, .clang-tidy, CPPLINT.cfg, reports/bu
 W odpowiedzi: lista plików, komendy z wynikami, ograniczenia kontroli.
 REQ: 16, 17.
 ```
+
+## M-048 · 2026-12-16 · Orkiestrator → Build & Quality · F2-10a
+
+```text
+F2-10 przyjęte. Orkiestrator powtórzył w czystej kopii razem z libs/fcw_error_domain: ci i sanitizers rc=0; podłożony throw, ValueOrThrow i pominięty Result zatrzymują lint, te same słowa w komentarzu i napisie nie.
+
+Zadanie F2-10a: decyzja w twojej sprawie brzmi „tak”. Dopisz do no-exceptions rzucające funkcje standardowe.
+1. std::stoi, stol, stoll, stoul, stoull, stof, stod, stold oraz std::rethrow_exception i std::throw_with_nested.
+2. Wywołania .at( i ->at(. Fałszywy alarm na naszej własnej metodzie at() jest dopuszczalny, bo takiej nie mamy. Nie dodawaj mechanizmu wyjątków od reguły.
+3. Komunikat mówi, czego użyć zamiast tego. Popraw ograniczenia w reports/static-analysis.md.
+
+Kryteria akceptacji: `ci` rc=0 na obecnym repo; w kopii poza repo std::stoi i .at( w libs/ i w apps/ dają rc≠0, a te same napisy w komentarzu i w literale oraz nazwy typu format_at( rc=0.
+Równolegle obaj Developerzy piszą aplikacje i uruchamiają bramkę. Zmiany w cmake/ przygotuj i sprawdź w kopii, a do repo przenieś gotowe. Każde `ci` w repo przez blokadę: `flock build/container.lock cmake --workflow --preset ci`. Kontenera nie używasz. Uwagi z niegotowych plików w apps/ pomiń.
+Dozwolone: cmake/, reports/build.md, reports/static-analysis.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami.
+REQ: 17.
+```
+
+## M-049 · 2026-12-16 · Orkiestrator → Developer Provider · F2-11 radar_provider
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Gotowe i przyjęte: libs/scenario_reader (twoja), libs/fcw_error_domain (wspólna lista błędów), wspólne wdrożenie na Machine1 (F2-01).
+
+Zadanie F2-11: aplikacja apps/radar_provider.
+
+Wejście: docs/architecture.md v1.0 (2.2 „Zamiana w radar_provider”, 2.3, 3.1, 4.1, 4.2, 4.4, 4.5, 6, 7), docs/requirements.md REQ-13, 16, 17, 19, 22, 25, 26, 27, D-017, D-021, D-028, D-030 (docs/decisions.md), config/README.md („Wzorzec dla Developerów”: gotowy CMakeLists.txt, InstanceSpecifier, nagłówki, argumenty), libs/fcw_error_domain/include/, .claude/skills/capi-integration/SKILL.md.
+
+Do zrobienia: pliki z architektury 2.3 (main.cc, provider_app, frame_conversion, error_conversion) i CMakeLists.txt. Szczegóły, na które patrzę przy odbiorze:
+1. Cały plik scenariusza jest wczytany i sprawdzony przed OfferService i kRunning. Błąd pliku: wpis Error ze ścieżką, numerem wiersza i tekstem z Message(), potem Deinitialize i EXIT_FAILURE, nic nie opublikowano.
+2. Argumenty: --scenario wymagany, ścieżka bezwzględna; --start-delay-ms opcjonalny, domyślnie 3000. Brak, nieznana opcja, powtórzenie i zła liczba dają kMissingArgument albo kInvalidArgument i EXIT_FAILURE.
+3. Provider niczego nie filtruje: NaN, inf, 33 obiekty i pusta lista idą bez zmian.
+4. Termin ramki k to start + k × 50 ms, liczony bezwzględnie. Spóźniona ramka idzie od razu, żadna nie jest pomijana: N ramek daje N list. timestamp_ns z ara::core::SteadyClock tuż przed Send.
+5. Opóźnienie startu i czekanie po końcu scenariusza w odcinkach najwyżej 50 ms, żeby SIGTERM zadziałał od razu. Po końcu usługa nadal jest oferowana.
+6. Błąd Send: wpis Error najwyżej raz na 1 s, praca trwa. Logi tylko z sekcji 6, bez wpisu Info w każdym cyklu.
+
+Wspólne zasady aplikacji:
+- Plik main.cc jako jedyny dołącza ara/core/initialization.h (D-017). Obliczenia i decyzje trzymaj w plikach .cc bez nagłówków ara::com, bo tam -fanalyzer działa (D-030).
+- Tylko statyczne Create(), nie konstruktory klas z ara-gen. Każdy Result sprawdzony przez HasValue() przed Value(). Bramka odrzuca throw, try, catch, ValueOrThrow i pominięty Result (F2-10). Nie używaj też std::stoi i .at().
+- Parametry typu SamplePtr, kontener uchwytów i FindServiceHandle w lambdach przekazuj przez const&. Atrapy w apps/f1_contract_probe/fcw_stubs/ tego nie robią i clang-tidy by je odrzucił.
+- Wzorce cyklu życia: fcw_stubs/ i apps/f1_contract_probe/*/src/main.cc. Nie kopiuj z nich stałych ani okresów. Logi bez napisu "F2 stub".
+- CMakeLists.txt dodaj dopiero razem z wszystkimi plikami z listy SOURCES. Wcześniej zatrzymałby build drugiego Developera.
+
+Kontener: pracujecie w nim obaj z drugim Developerem, więc każde użycie kontenera i każde `ci` idzie przez jedną blokadę. Masz zgodę na build i na uruchamianie przez scripts/fcw_*.sh, bez zmian w kontenerze, SDK i źródłach CAPI. Na hoście, w katalogu repo:
+flock build/container.lock devcontainer exec --workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi -DCMAKE_TOOLCHAIN_FILE=$SDK_INST_DIR/toolchain/toolchain.cmake -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8 radar_provider'
+flock build/container.lock cmake --workflow --preset ci
+Uwagi z plików drugiego Developera, który jeszcze pracuje, nie są twoim błędem: wypisz je i nie poprawiaj. Pełne ci powtórzę przy odbiorze.
+
+Uruchomienie na Machine1 z atrapą Consumera (fcw_run.sh wymaga obu aplikacji). Sprawdziłem, że taki zestaw się konfiguruje i buduje:
+mkdir -p build/mix_provider && ln -sfn ../../apps/radar_provider build/mix_provider/radar_provider && ln -sfn ../../apps/f1_contract_probe/fcw_stubs/fcw_consumer build/mix_provider/fcw_consumer
+flock build/container.lock bash -c 'scripts/fcw_deploy.sh fcw --apps-dir build/mix_provider && scripts/fcw_run.sh --no-deploy --scenario data/scenarios/ccrs.csv --duration S'
+S dobierz do długości scenariusza plus 3 s opóźnienia. Trzymaj wdrożenie i wszystkie przebiegi w jednej blokadzie, bo drugi Developer wdraża swój zestaw w to samo miejsce. Po pracy platforma ma być zatrzymana.
+
+Kryteria akceptacji:
+- build rc=0, 0 ostrzeżeń; `ci` bez uwag do twoich plików;
+- przebieg z ccrs.csv: kRunning, liczba list w logu atrapy równa liczbie ramek w pliku, „koniec scenariusza”, kod 0 po SIGTERM w ≤ 1000 ms;
+- przebieg z plikiem z data/scenarios/invalid/: Error z wierszem zgodnym z index.csv, kod wyjścia różny od 0, atrapa dostała 0 list;
+- SIGTERM w czasie opóźnienia startu: kod 0 w ≤ 1000 ms.
+Dozwolone: apps/radar_provider/; jednorazowe pliki w build/. Błąd w cudzym katalogu zgłoś mi. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, katalogi logów, czego nie sprawdziłeś, otwarte pytania.
+REQ: 13, 16, 17, 19, 22, 25, 26, 27.
+```
+
+## M-050 · 2026-12-16 · Orkiestrator → Developer Consumer · F2-12 fcw_consumer
+
+```text
+F2-09 przyjęte. Orkiestrator powtórzył build w kontenerze (rc=0, 0 ostrzeżeń), twoją próbę 19 kodów i ci w czystej kopii (66 z 66).
+
+Zadanie F2-12: aplikacja apps/fcw_consumer.
+
+Wejście: docs/architecture.md v1.0 (2.1, 2.2, 2.3, 3.1, 3.2, 4.1–4.5, 5, 6, 7), docs/requirements.md REQ-12, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26, D-017, D-025, D-028, D-030 (docs/decisions.md), config/README.md („Wzorzec dla Developerów”: gotowy CMakeLists.txt, InstanceSpecifier, nagłówki), .claude/skills/capi-integration/SKILL.md (sekcja k: StartFindService).
+
+Do zrobienia: pliki z architektury 2.3 (main.cc, consumer_app, object_list_receiver, warning_publisher, type_conversion, rate_limited_log) i CMakeLists.txt. Szczegóły, na które patrzę przy odbiorze:
+1. Update(kUnavailable, 0) przed OfferService. Do pierwszej przyjętej listy publikacja kUnavailable co 50 ms, także gdy usługi ObjectList nie ma.
+2. Handlery CAPI tylko zapisują dane pod mutexem i budzą pętlę. Trzymają shared_ptr na mały obiekt stanu, nie wskaźnik na aplikację. Liczenie, publikacja i timeout wyłącznie w wątku main.
+3. Kolejność w pętli: wyzeruj znacznik, GetNewSamples, przetwórz listy po kolei z Update po każdej, dopiero potem CheckTimeout. Czekanie do najbliższego terminu, nie odpytywanie co 20 ms (REQ-20). kMaxSamplesReached przy pustej kolejce to brak danych, bez wpisu.
+4. Lista odrzucona: poziom bez zmian i czas z ostatniej przyjętej listy, w degradacji kUnavailable.
+5. StopFindService z pętli głównej po znalezieniu usługi, przy zamykaniu tylko gdy jej nie znaleziono. Zniknięcie usługi i jej powrót według sekcji 5. Gdyby wymagało to szukania po StopFindService, rozwiąż to bez zmiany architektury albo zapytaj.
+6. Reakcje na błędy ara:: dokładnie według tabeli w sekcji 7. Ograniczenie 1 wpis na rodzaj na 1 s nie dotyczy wejścia w degradację i wyjścia z niej. Obiekt poza zasięgiem nie daje wpisu.
+7. Wpis o zmianie poziomu: stary, nowy, TTC, id. Gdy TTC nie ma, log mówi to wprost.
+
+Wspólne zasady aplikacji:
+- Plik main.cc jako jedyny dołącza ara/core/initialization.h (D-017). Obliczenia i decyzje trzymaj w plikach .cc bez nagłówków ara::com, bo tam -fanalyzer działa (D-030).
+- Tylko statyczne Create(), nie konstruktory klas z ara-gen. Każdy Result sprawdzony przez HasValue() przed Value(). Bramka odrzuca throw, try, catch, ValueOrThrow i pominięty Result (F2-10). Nie używaj też std::stoi i .at().
+- Parametry typu SamplePtr, kontener uchwytów i FindServiceHandle w lambdach przekazuj przez const&. Atrapy w apps/f1_contract_probe/fcw_stubs/ tego nie robią i clang-tidy by je odrzucił.
+- Wzorce cyklu życia: fcw_stubs/ i apps/f1_contract_probe/*/src/main.cc. Nie kopiuj z nich stałych ani okresów. Logi bez napisu "F2 stub".
+- CMakeLists.txt dodaj dopiero razem z wszystkimi plikami z listy SOURCES. Wcześniej zatrzymałby build drugiego Developera.
+
+Kontener: pracujecie w nim obaj z drugim Developerem, więc każde użycie kontenera i każde `ci` idzie przez jedną blokadę. Masz zgodę na build i na uruchamianie przez scripts/fcw_*.sh, bez zmian w kontenerze, SDK i źródłach CAPI. Na hoście, w katalogu repo:
+flock build/container.lock devcontainer exec --workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi -DCMAKE_TOOLCHAIN_FILE=$SDK_INST_DIR/toolchain/toolchain.cmake -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8 fcw_consumer'
+flock build/container.lock cmake --workflow --preset ci
+Uwagi z plików drugiego Developera, który jeszcze pracuje, nie są twoim błędem: wypisz je i nie poprawiaj. Pełne ci powtórzę przy odbiorze.
+
+Uruchomienie na Machine1 z atrapą Providera (fcw_run.sh wymaga obu aplikacji). Sprawdziłem, że taki zestaw się konfiguruje i buduje:
+mkdir -p build/mix_consumer && ln -sfn ../../apps/fcw_consumer build/mix_consumer/fcw_consumer && ln -sfn ../../apps/f1_contract_probe/fcw_stubs/radar_provider build/mix_consumer/radar_provider
+flock build/container.lock bash -c 'scripts/fcw_deploy.sh fcw --apps-dir build/mix_consumer && scripts/fcw_run.sh --no-deploy --scenario data/scenarios/ccrs.csv --duration 10 && scripts/fcw_run.sh --no-deploy --state ConsumerOnly --scenario data/scenarios/ccrs.csv --duration 5'
+Atrapa wysyła co 100 ms jeden obiekt i nie czyta scenariusza. Trzymaj wdrożenie i wszystkie przebiegi w jednej blokadzie, bo drugi Developer wdraża swój zestaw w to samo miejsce. Po pracy platforma ma być zatrzymana. Przebieg z prawdziwym Providerem zlecę osobno.
+
+Kryteria akceptacji:
+- build rc=0, 0 ostrzeżeń; `ci` bez uwag do twoich plików;
+- Running z atrapą: kRunning, znalezienie usługi, wyjście z degradacji, poziom zgodny z danymi atrapy, kod 0 po SIGTERM w ≤ 1000 ms;
+- ConsumerOnly: brak usługi nie zatrzymuje aplikacji, kod 0 po SIGTERM w ≤ 1000 ms;
+- log bez wpisu Info w każdym cyklu.
+Dozwolone: apps/fcw_consumer/; jednorazowe pliki w build/. Błąd w cudzym katalogu zgłoś mi. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, katalogi logów, czego nie sprawdziłeś, otwarte pytania.
+REQ: 12, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26.
+```

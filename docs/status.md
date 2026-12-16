@@ -22,9 +22,12 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-04b | Data engineer | Dwie ostatnie różnice czytnika w Pythonie (M-042) | zrobione, przyjęte: 21 poprawnych, 12 odrzuconych zgodnie z indeksem. Orkiestrator powtórzył porównanie czytników C++ i Python na 30 035 plikach: 0 różnic |
 | F2-08 | Tester | Testy jednostkowe `scenario_reader`, test cofniętego zegara (M-043) | zrobione, przyjęte: 66 testów (24 czytnika), `ci` i `sanitizers` → exit 0. Próba Orkiestratora: 28 z 36 zepsutych wersji wykrytych, luka z cofniętym zegarem zamknięta; 7 ocalałych to brakujące przypadki → F2-08a, 1 poza kontraktem. Test przecinka dziesiętnego jest pomijany, gdy w systemie nie ma takiego locale; z tymczasowym `pl_PL.UTF-8` przechodzi |
 | F2-08a | Tester | Brakujące przypadki w testach czytnika (M-045) | zrobione, przyjęte: 7 przypadków w istniejących testach, `ci` i `sanitizers` → exit 0. Orkiestrator powtórzył 7 ocalałych zepsutych wersji: wszystkie wykryte (razem 35 z 36, ostatnia poza kontraktem) |
-| F2-09 | Developer Consumer | `libs/fcw_error_domain` (M-046) | zlecone |
-| F2-10 | Build & Quality | Kontrole REQ-16 (pominięty `Result`) i REQ-17 (wyjątki) w `lint` (M-047) | zlecone |
-| dalej | Developer Consumer, Developer Provider | `radar_provider` i `fcw_consumer` równolegle (po F2-09) | zaplanowane |
+| F2-09 | Developer Consumer | `libs/fcw_error_domain` (M-046) | zrobione, przyjęte: 19 kodów błędów, build w kontenerze → exit 0, 0 ostrzeżeń, próba wszystkich kodów OK, `ci` i `sanitizers` w czystej kopii → exit 0, 66 z 66 (sprawdzone przez Orkiestratora) |
+| F2-10 | Build & Quality | Kontrole REQ-16 (pominięty `Result`) i REQ-17 (wyjątki) w `lint` (M-047) | zrobione, przyjęte: w czystej kopii `ci` i `sanitizers` → exit 0; Orkiestrator podłożył `throw`, `ValueOrThrow` i pominięty `Result`: wszystkie zatrzymują `lint`, te same słowa w komentarzu i napisie nie. Ograniczenia: `reports/static-analysis.md`, sekcja 2 |
+| F2-10a | Build & Quality | Rzucające funkcje standardowe (`std::stoi`, `.at()`) w tej samej kontroli (M-048) | zlecone |
+| F2-11 | Developer Provider | Aplikacja `apps/radar_provider`, próba z atrapą Consumera (M-049) | zlecone |
+| F2-12 | Developer Consumer | Aplikacja `apps/fcw_consumer`, próba z atrapą Providera (M-050) | zlecone |
+| dalej | Integrator CAPI | Wspólny przebieg prawdziwej pary na Machine1 (po F2-11 i F2-12) | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 
