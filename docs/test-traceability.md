@@ -88,7 +88,7 @@ Plan prób Machine1, kod niezależnego odbiorcy i ocena CSV są w
 
 - REQ-13, 24, 27 i 28 domknięte w [F3-09](#wyniki-f3-09).
 - Pod obciążeniem wykonano jeden krótki przebieg informacyjny (F3-09).
-  Serii zamknięć pod obciążeniem (obejście D-038) nie sprawdzono, REQ-28
+  Znane ograniczenie (D-045): serii zamknięć pod obciążeniem (obejście D-038) nie sprawdzono, REQ-28
   jej nie obejmuje.
 
 ## Testy czytnika scenariuszy
