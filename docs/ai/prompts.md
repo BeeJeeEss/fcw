@@ -1851,6 +1851,8 @@ Dozwolone: tests/ i docs/test-traceability.md; w kontenerze tylko build odbiorcy
 W odpowiedzi: co zmieniłeś, wyniki komend, czego nie da się sprawdzić bez Machine1.
 ```
 
+Wynik F3-02a (M-068): przyjęte. Orkiestrator powtórzył build odbiorcy, testy skryptów, `ci` i `sanitizers`. Na Machine1 jeszcze nie uruchomiono → M-070.
+
 ## M-069 · 2026-12-16 · Orkiestrator → Developer Consumer · F3-03 wpis Debug o każdej publikacji
 
 ```text
@@ -1874,5 +1876,56 @@ Pułapki: wpis powstaje po odczycie po_ns, nigdy między przed_ns i po_ns. Wpis 
 
 Kryteria akceptacji: build z CAPI → exit 0, 0 ostrzeżeń; `ci` i `sanitizers` → exit 0; z kodu wynika, że każde wywołanie Update() w pętli daje dokładnie jeden wpis z właściwą przyczyną. Przebieg pary zrobimy osobno, gdy Integrator skończy mierzyć (F3-01): oczekujemy wtedy dla ccrs.csv 80 wpisów „lista”, jednego „timeout” i dalej „okresowa”.
 Dozwolone: apps/fcw_consumer/; w kontenerze tylko build, przez flock build/container.lock i krótko, bo Integrator mierzy teraz czasy na Machine1. Nie wolno: wdrażać i uruchamiać platformy, zmieniać innych katalogów, commitować, pisać do ludzi.
+W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
+```
+
+Wynik F3-03 (M-069): przyjęte. Orkiestrator powtórzył build z CAPI, `ci` i `sanitizers`. Przebieg pary → M-070.
+
+Wynik F3-01 (M-066): przyjęte, przyczyna potwierdzona na surowych logach → D-042, M-070.
+
+## M-070 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-04 logi w pamięci i odbiorca na Machine1
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F3-01 przyjęte: przeliczyłem z surowych logów 8 przebiegów i liczby się zgadzają. Jedna uwaga: REQ-19 liczy różnice timestamp_ns, pobieranego przed Send, więc wynik 98,998 % z F2 (czas wpisu po Send) nie był wynikiem REQ-19. Przerwy zagrażają głównie REQ-20.
+
+Zadanie F3-04: logi w pamięci podczas przebiegów (D-042) i wdrożenie odbiorcy testowego na Machine1. Commit z kodem odbiorcy i wpisem „Publikacja” w fcw_consumer jest już na master.
+
+Część A, logi:
+1. Log konsoli platformy podczas przebiegu w /dev/shm w kontenerze, kopiowany do config/fcw/.run/ara_loader.log przy zatrzymaniu, także gdy skrypt kończy się błędem. fcw_run, fcw_stop i fcw_pair_test (czyta log na bieżąco) działają jak dotąd. Nieudana kopia to błąd, nie cisza.
+2. Tryb FILE wyłączony w config/fcw/model/machine1/fcw_machine_extension.arxml. Najpierw potwierdź, że log konsoli zawiera te same wpisy RADP i FCWC co pliki .dlt; jeśli nie, zatrzymaj się i napisz.
+3. /dev/shm ma 64 MB: sprawdź miejsce przed startem i sprzątaj po przebiegu. Podaj, ile minut pracy się mieści.
+4. Opcja zostawiająca log na dysku, bo jeden przebieg porównawczy podamy obok.
+
+Część B, odbiorca (potrzeby: tests/integration/README.md, „Pliki i komendy dla Integratora”):
+1. Proces fcw_test_receiver_process z dwoma mapowaniami portów, uprawnieniami odczytu i własnym identyfikatorem logów, sterowany niezależnie od FcwGroup. Awaria pary nie może go zatrzymać, a odbiorca nie może zmienić działania FcwSM (REQ-28).
+2. Możliwe dwie niezależne sondy naraz (dla `recovery ... --peer-capture`), każda z własnym plikiem CSV. CSV też w /dev/shm, kopiowane po zatrzymaniu.
+3. Odbiorca jest tylko do testów: zwykłe wdrożenie `fcw_deploy.sh fcw` bez opcji nie może go zawierać.
+4. Skrypt przebiegu z odbiorcą: start sondy, stan pary, opcjonalny sygnał do wskazanej aplikacji, obserwacja, zatrzymanie; zapisuje operator.csv (signal, request, observe) w formacie z README. Czas sygnału pobieraj bezpośrednio przed wysłaniem.
+5. clock.csv z bezpośredniego pomiaru zamiast z --max-log-lag-ns: ara SteadyClock to std::chrono::steady_clock, czyli CLOCK_MONOTONIC. Czytaj monotonic, realtime, monotonic co sekundę przez cały przebieg i zapisz najmniejsze i największe możliwe przesunięcie (ścienny minus monotoniczny). Format: offset_min_ns,offset_max_ns, jeden wiersz. Konwersję rób wtedy bez --max-log-lag-ns i podstaw ten plik.
+
+Kryteria akceptacji:
+- 3 przebiegi po 60 s z odbiorcą i logami w pamięci: 0 spóźnień ramek powyżej 5 ms, procesy kończą się kodem 0, log i CSV skopiowane w całości. Jeśli spóźnienia są, podaj je i nie powtarzaj aż do skutku.
+- ccrs.csv: w logu 80 wpisów „Publikacja” z przyczyną lista, 1 timeout, dalej okresowa; extract_logs.py i `evaluate.py sequence ... --updates` kończą się bez INCONCLUSIVE. FAIL przekaż mi z dowodem, nie poprawiaj oceny.
+- Odbiorca ma w CSV capture_end i kończy się kodem 0 po SIGTERM, także bez działającej pary.
+- Dwie sondy naraz zapisują pełne pliki; SIGKILL radar_provider przy działającej sondzie: para wraca, sonda dalej zapisuje.
+- `fcw_pair_test.sh` przechodzi dla provider-first, consumer-first, restart, kill i term; `ci` → exit 0.
+Dozwolone: config/, scripts/, skill capi-integration, praca na Machine1 przez flock build/container.lock. Nie wolno: zmieniać aplikacji, bibliotek, tests/, kontraktu, źródeł CAPI ani ustawień WSL2, odtwarzać kontenera, commitować, pisać do ludzi. Równolegle Build & Quality pracuje na hoście, więc pomiary rób pod blokadą.
+W odpowiedzi: zmienione pliki, dokładne komendy dla Testera, wyniki kryteriów z katalogami logów, rzeczy niesprawdzone. Logi poza repo: ~/OpenBot/Shared/fcw_logs/f3/f3-04/.
+```
+
+## M-071 · 2026-12-16 · Orkiestrator → Build & Quality · F3-05 pomijany test i raport analizy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-05: test pomijany w ci i aktualny raport analizy statycznej.
+
+1. ScenarioReaderFileTest.ReadsDecimalDotWithDecimalCommaLocale jest w `ci` i `sanitizers` pomijany, bo na hoście nie ma locale pl_PL.UTF-8, a CTest podaje wynik tak, jakby przeszedł komplet. Spraw, żeby test naprawdę działał bez uprawnień roota: localedef i definicja pl_PL są na hoście, więc locale można wygenerować do build/ i wskazać testom przez LOCPATH. Pominięty test ma być widoczny jako problem, a nie ginąć w podsumowaniu. Jeśli trzeba zmienić tests/CMakeLists.txt (właściciel: Tester), nie rób tego, tylko podaj dokładną zmianę.
+2. Odśwież reports/static-analysis.md do obecnego stanu repo: liczba jednostek clang-tidy i analyze, które jednostki są dla -fanalyzer nieskuteczne i dlaczego (D-030), ostrzeżenia nieblokujące z uzasadnieniem, ograniczenia. Uwzględnij nowe pliki: tests/integration/receiver.cc i skrypty Pythona. Napisz, czy receiver.cc jest objęty bramką clang-tidy w `ci`; jeśli nie, zaproponuj, jak to zrobić. Liczby tylko z uruchomienia, z podaną komendą.
+
+Kryteria akceptacji: w czystej kopii repo `ci` i `sanitizers` → exit 0, 68 testów, 0 pominiętych; po usunięciu wygenerowanego locale albo przy nieudanym generowaniu wynik jasno mówi, że test nie działał; każda liczba w raporcie zgadza się z logiem komendy.
+Dozwolone: cmake/, główny CMakeLists.txt, CMakePresets.json, .clang-tidy, CPPLINT.cfg, reports/ (poza audit.md), pliki tymczasowe poza repo. Nie wolno: instalować pakietów systemowych, zmieniać aplikacji, bibliotek, tests/, config/, scripts/ i kontraktu, osłabiać reguł jakości, uruchamiać platformy, commitować, pisać do ludzi. Integrator mierzy teraz czasy na Machine1 (F3-04), dlatego buildy uruchamiaj tylko przez `flock build/container.lock` w katalogu głównego repo (także dla kopii) i nie trzymaj blokady bez potrzeby.
 W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
 ```

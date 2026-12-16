@@ -8,13 +8,13 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 
 | ID | Agent | Zadanie | Status |
 |---|---|---|---|
-| F3-01 | Integrator CAPI | Przyczyna spóźnień ramek Providera o 11–15 ms co ok. 5 s (REQ-19, M-066) | w toku |
-| F3-02 | Tester | Plan testów integracyjnych, niezależny odbiorca ObjectList i DriverWarning, skrypt oceny (M-067) | plan i ocena sprawdzone, odbiorca do poprawy → F3-02a |
-| F3-02a | Tester | Odbiorca: pusta kolejka, odbiór przez handler, zamykanie; skrypt zamieniający logi na dane do oceny (M-068) | w toku |
-| F3-03 | Developer Consumer | Wpis Debug z czasem przed i po każdej publikacji DriverWarning, potrzebny do REQ-14 i REQ-20 (D-041, M-069) | w toku |
-| dalej | Integrator CAPI | Wdrożenie odbiorcy testowego na Machine1 | czeka na F3-02a, F3-03 i koniec F3-01 |
-| dalej | Tester | Przebiegi integracyjne, pomiary, REQ-28, obciążenie (D-038) | czeka na wdrożenie odbiorcy |
-| dalej | Build & Quality | Test przecinka dziesiętnego jest w `ci` pomijany, bo brak locale `pl_PL.UTF-8` (65 zaliczonych i 1 pominięty, CTest liczy to jako 66 z 66) | do zlecenia |
+| F3-01 | Integrator CAPI | Przyczyna spóźnień ramek Providera o 11–15 ms co ok. 5 s (REQ-19, M-066) | zrobione, przyjęte: co ok. 5 s dysk WSL2 zapisuje swój dziennik (ext4) i na 4–15 ms wstrzymuje każdy proces, który pisze do pliku, u nas logi Debug. Orkiestrator przeliczył 8 przebiegów z surowych logów: logi na dysku 3–8 spóźnień powyżej 5 ms, największe 8–10 ms (wyjątek A4: 0), logi w pamięci 0 spóźnień w 2 przebiegach, największe 1–2 ms. We wszystkich 1198 z 1198 odstępów w tolerancji. Wynik 98,998 % z F2 liczył czas wpisu po `Send`, a REQ-19 liczy `timestamp_ns` pobierany przed `Send`. Rozwiązanie: D-042 → F3-04 |
+| F3-02 | Tester | Plan testów integracyjnych, niezależny odbiorca ObjectList i DriverWarning, skrypt oceny (M-067) | zrobione, przyjęte po poprawkach F3-02a |
+| F3-02a | Tester | Odbiorca: pusta kolejka, odbiór przez handler, zamykanie; skrypt zamieniający logi na dane do oceny (M-068) | zrobione, przyjęte: Orkiestrator przeczytał kod, powtórzył build odbiorcy z CAPI (exit 0, 0 ostrzeżeń), 17 testów skryptów, `ci` i `sanitizers` (exit 0; 67 zaliczonych, 1 pominięty). Nie uruchomiono na Machine1 → F3-04 |
+| F3-03 | Developer Consumer | Wpis Debug z czasem przed i po każdej publikacji DriverWarning, potrzebny do REQ-14 i REQ-20 (D-041, M-069) | zrobione, przyjęte: Orkiestrator przeczytał zmianę, powtórzył build z CAPI (exit 0, 0 ostrzeżeń), `ci` i `sanitizers` (exit 0). Wpisów w działającej parze jeszcze nie sprawdzono → F3-04 |
+| F3-04 | Integrator CAPI | Logi w pamięci podczas przebiegów (D-042) i wdrożenie odbiorcy testowego na Machine1 (M-070) | w toku |
+| F3-05 | Build & Quality | Test przecinka dziesiętnego pomijany w `ci` (brak locale `pl_PL.UTF-8`), odświeżenie `reports/static-analysis.md` (M-071) | w toku |
+| dalej | Tester | Przebiegi integracyjne, pomiary, REQ-28, obciążenie (D-038) | czeka na F3-04 |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
 
