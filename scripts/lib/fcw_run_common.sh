@@ -49,16 +49,58 @@ fcw_copy_logs() {
 }
 
 # fcw_set_state STAN: kilka prob, jak w F0-06 (shell_request_client nie
-# zawsze przyjmuje zadanie od razu po starcie emd).
+# zawsze przyjmuje zadanie od razu po starcie emd). Blad samego przejscia
+# (np. proces stanu skonczyl sie przed kRunning) bez ponawiania: kolejna
+# proba uruchomilaby proces jeszcze raz i ukryla przyczyne (F2-13).
 fcw_set_state() {
-  local attempt
+  local attempt out
   for attempt in 1 2 3 4 5; do
-    if run_sudo "${ARA_SYSROOT}/run.sh" -c "${fcw_group}.$1" \
-      >>"${fcw_fg_log}" 2>&1; then
+    if out="$(run_sudo "${ARA_SYSROOT}/run.sh" -c "${fcw_group}.$1" 2>&1)"; then
+      printf '%s\n' "${out}" >>"${fcw_fg_log}"
       return 0
+    fi
+    printf '%s\n' "${out}" >>"${fcw_fg_log}"
+    if [[ "${out}" == *"During transition to the requested state"* ]]; then
+      warn "run.sh -c ${fcw_group}.$1: blad przejscia, bez ponawiania" \
+        "(${fcw_fg_log})"
+      return 1
     fi
     warn "run.sh -c ${fcw_group}.$1: proba ${attempt} nieudana"
     sleep 2
   done
   return 1
+}
+
+# fcw_start_platform LIMIT_S: run.sh -R w tle (log ${fcw_loader_log}),
+# czeka na emd. Ustawia fcw_loader_pid. Przy bledzie konczy skrypt (die).
+fcw_start_platform() {
+  local limit="$1" waited=0
+  log "start: sudo run.sh -R (log: ${fcw_loader_log})"
+  setsid sudo -n "${ARA_SYSROOT}/run.sh" -R >"${fcw_loader_log}" 2>&1 \
+    </dev/null &
+  fcw_loader_pid=$!
+  until emd_running; do
+    fcw_process_alive "${fcw_loader_pid}" \
+      || die "run.sh -R zakonczyl sie przed startem emd (log: ${fcw_loader_log})"
+    [[ "${waited}" -lt "${limit}" ]] || die "emd nie wystartowal w ${limit} s"
+    sleep 1
+    waited=$((waited + 1))
+  done
+  log "emd dziala (po ${waited} s)"
+}
+
+# fcw_log_count REGEX: liczba trafien w logu EMD (linie bywaja sklejone,
+# wiec grep -o, nie grep -c).
+fcw_log_count() {
+  { grep -oE "$1" "${fcw_loader_log}" 2>/dev/null || true; } | wc -l
+}
+
+# fcw_wait_log REGEX N LIMIT_S: czeka na co najmniej N trafien REGEX.
+fcw_wait_log() {
+  local regex="$1" count="$2" limit="$3" waited=0
+  until [[ "$(fcw_log_count "${regex}")" -ge "${count}" ]]; do
+    [[ "${waited}" -lt $((limit * 10)) ]] || return 1
+    sleep 0.1
+    waited=$((waited + 1))
+  done
 }

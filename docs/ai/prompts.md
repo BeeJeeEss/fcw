@@ -1525,3 +1525,36 @@ Kryteria akceptacji: punkty 1, 2 i 4 z wynikiem PASS albo FAIL dla każdego prze
 W odpowiedzi: tabela wyników, zmienione pliki, komendy z wynikami, czego nie sprawdziłeś.
 REQ: REQ-14, REQ-15 (degradacja i powrót, w zakresie widocznym w logu), REQ-22, REQ-23, REQ-24, REQ-26; D-031, D-032.
 ```
+
+## M-055 · 2026-12-16 · Orkiestrator → Developer Consumer · F2-15 język logów
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F2-12 jest przyjęte (c293310), dziękuję za komplet dowodów.
+
+Zadanie F2-15: teksty logów po polsku, bez znaków diakrytycznych (D-035). Powód: zamrożone REQ-27 wymaga wpisu „koniec scenariusza”, Provider loguje już po polsku, a Consumer i domena błędów po angielsku.
+
+Do zrobienia:
+1. apps/fcw_consumer: wszystkie teksty przekazywane do ara::log. Te teksty mają być dokładnie takie, bo czyta je ocena przebiegów:
+   - "Start fcw_consumer", "Stop fcw_consumer", "kRunning zgloszony"
+   - "Znaleziono usluge ObjectList, subskrypcja aktywna"
+   - "Koniec degradacji"
+   - "Wejscie w degradacje, brak poprawnej ObjectList od ms:" <liczba>
+   - "Zmiana poziomu ostrzezenia:" <stary> "->" <nowy> "TTC [s]:" <ttc> "id:" <id>
+   - "Zmiana poziomu ostrzezenia:" <stary> "->" <nowy> "bez TTC i id obiektu"
+   - "Lista ObjectList odrzucona:" <powód i pola jak dziś>
+   - "Pominieto niepoprawne obiekty:" <liczba i powód jak dziś>
+   Pozostałe (błędy) przetłumacz według wzoru Providera: "Blad <czynnosc>:" i błąd.
+2. libs/fcw_error_domain: teksty Message() tak samo, po polsku bez diakrytyków, krótko i jednoznacznie. Name() bez zmian.
+3. Bez zmian: nazwy poziomów (kCollision itd.), nazwy API i usług, kontekst FCWC, poziomy wpisów, kolejność pól, ograniczenie 1 wpis na sekundę i całe zachowanie programu. Tekstów z CAPI nie tłumaczysz.
+
+Kryteria akceptacji:
+- diff zawiera tylko zmiany tekstów (i łamania wierszy po clang-format);
+- build z CAPI → exit 0, 0 ostrzeżeń; ci i sanitizers → rc=0;
+- jeden przebieg prawdziwej pary: scripts/fcw_run.sh --scenario data/scenarios/invalid_objects.csv --duration 8 → exit 0; w ara_loader.log wszystkie wpisy FCWC FCWC są po polsku i w ASCII.
+Uwaga: scripts/fcw_pair_test.sh szuka jeszcze starych tekstów, więc do czasu poprawki Integratora da FAIL. Nie używaj go i nie zmieniaj.
+
+Blokada: każdy build, przebieg i ci przez flock build/container.lock <komenda>; kontenera nie odtwarzasz. Na końcu platforma zatrzymana.
+Dozwolone: apps/fcw_consumer/, libs/fcw_error_domain/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: tabela „było → jest” dla wszystkich tekstów, komendy z wynikami, ścieżka do logu, czego nie sprawdziłeś.
+REQ: REQ-17, REQ-25, REQ-27; D-035.
+```

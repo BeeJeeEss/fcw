@@ -174,21 +174,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-log "start: sudo run.sh -R (log: ${fcw_loader_log})"
-setsid sudo -n "${ARA_SYSROOT}/run.sh" -R >"${fcw_loader_log}" 2>&1 \
-  </dev/null &
-loader_pid=$!
 platform_started=1
-waited=0
-until emd_running; do
-  fcw_process_alive "${loader_pid}" \
-    || die "run.sh -R zakonczyl sie przed startem emd (log: ${fcw_loader_log})"
-  [[ "${waited}" -lt "${boot_timeout}" ]] \
-    || die "emd nie wystartowal w ${boot_timeout} s"
-  sleep 1
-  waited=$((waited + 1))
-done
-log "emd dziala (po ${waited} s)"
+fcw_start_platform "${boot_timeout}"
 
 fcw_set_state "${state}" || die "nie przelaczono ${fcw_group}.${state}"
 log "${fcw_group}.${state}; czekam na kRunning: ${procs}"
