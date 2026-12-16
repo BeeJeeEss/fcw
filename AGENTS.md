@@ -61,6 +61,8 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 
 `CMakeLists.txt` w podkatalogu należy do właściciela tego podkatalogu.
 
+Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej katalogów (np. bez `libs/scenario_reader/` albo `libs/fcw_error_domain/`), obowiązuje tabela.
+
 ## Zasady
 
 - **Styl:** Google C++ Style Guide. Pliki `snake_case.h` / `snake_case.cc`, typy i funkcje `PascalCase`, zmienne `snake_case`, pola klas z `_` na końcu, stałe `kNazwa`, jednostki w nazwach (`distance_m`, `rel_speed_mps`), bez `using namespace`.
@@ -73,6 +75,7 @@ Każdy agent pisze **tylko** w swoich katalogach. Zmiana w cudzym katalogu = zg�
 - Narzędzia jakości: `clang-format`, `cpplint`, `clang-tidy`. Flagi `-Wall -Wextra -Wpedantic -Werror` dla naszych celów.
 - Nie zmieniamy źródeł CAPI.
 - Kontrakty (`model/`, format scenariuszy) zmienia tylko Architekt, za zgodą ludzi, jako nowa wersja z uzasadnieniem.
+- Znacznik **[PROPOZYCJA – poza DEC]** w zamrożonych plikach (kontrakt v1.0) oznacza rzecz **zatwierdzoną** przez ludzi przy zamrożeniu (D-023). Definicja „ludzie jeszcze nie potwierdzili” w tych plikach jest nieaktualna (AUD-11). Te liczby i reguły obowiązują tak samo jak DEC.
 - Tester dostaje wymagania, nie implementację. Data engineer liczy oczekiwane wyniki z wymagań, nie z kodu.
 - Zadanie jest skończone, gdy build i testy przechodzą – potwierdzone wynikiem komendy.
 - Surowe dane nie trafiają do repo.

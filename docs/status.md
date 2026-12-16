@@ -10,11 +10,14 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 
 | ID | Agent | Zadanie | Status |
 |---|---|---|---|
-| F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zlecone |
+| F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 2 ważne, 2 drobne. AUD-12, 13, 14 poprawione przez Orkiestratora; AUD-11 czeka na ludzi (Q-009), do tego czasu obowiązuje reguła w AGENTS.md |
 | F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zlecone |
 | F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zlecone |
+| F2-03 | Developer Consumer | `fcw_core`: wszystkie nagłówki publiczne, CMake, `ttc` (M-036) | zlecone |
+| F2-04 | Data engineer | Scenariusze, oczekiwane wyniki, pliki błędne, walidator (M-037) | zlecone |
+| dalej | Developer Consumer, Developer Provider, Tester | po przyjęciu F2-03: reszta `fcw_core`, `scenario_reader`, testy jednostkowe | zaplanowane |
 
-## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12 w toku)
+## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 
 Bramka F1: wymagania i kontrakty (ARXML, format scenariuszy) zatwierdzone przez ludzi i zamrożone.
 
@@ -78,7 +81,9 @@ Developerzy i Tester: bez zadań w F0.
 |---|---|---|
 | F1/F2 | Integrator CAPI | EXIT-TIMEOUT-VALUE w manifestach > 1 s (kShutdownTimeoutMs, REQ-26); aplikacje nie zgłaszają kTerminating (deprecated w R20-11) |
 
-## Do F1
+## Notatki z F1 (historia) i przekazania na F3
+
+Punkty bez dopisku „F3” są zamknięte.
 
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
@@ -89,10 +94,10 @@ Developerzy i Tester: bez zadań w F0.
 - F1-06, Architekt (zrobione, przyjęte jako szkic; Orkiestrator sprawdził poprawność XML, 13 z 13 odwołań oraz pola i typy względem docs/architecture.md; zgodności ze schematem AUTOSAR nie powtarzał): model/*.arxml, model/README.md.
 - F1-07, Integrator CAPI (zrobione, przyjęte): kontrakt v0.1 generuje się i przesyła na Machine1, 64 z 64 list i 6 z 6 ostrzeżeń bez zmian. Orkiestrator porównał zapisy nadawcy i odbiorcy niezależnie od skryptu oceniającego i sprawdził na zepsutych kopiach, że skrypt wykrywa błędy (8 z 8). Nie sprawdzono: sieci między maszynami, IAM, wymuszonej kolejności startu, pracy pod obciążeniem.
 - F1-08, Architekt (zrobione, przyjęte; w ARXML zmienił się tylko opis i komentarz, 27 REQ, 17 DEC, `ci` → exit 0): wymagania v0.3, architektura v0.4, format scenariuszy v0.4, `fcw_types.arxml` v0.2, README kontraktu v0.2.
-- F1-09, Integrator CAPI (zlecone, M-030): `StartFindService` (REQ-23) z nadawcą przed i po odbiorcy oraz bez nadawcy; powtórka próby na bieżącym `model/`. Dotąd obie pary próbne używały `FindService` w pętli.
-- Po zgodzie na zamrożenie, Architekt: REQ-13 „niezgodny z `model/scenario_format.md`” zamiast „nie da się sparsować składniowo” (format odrzuca też zły krok czasu, inny cykl i złą liczbę wierszy); znaczniki propozycji na zatwierdzone; status „zamrożone”.
+- F1-09, Integrator CAPI (zrobione, przyjęte, M-030): `StartFindService` (REQ-23) z nadawcą przed i po odbiorcy oraz bez nadawcy; powtórka próby na bieżącym `model/`. Dotąd obie pary próbne używały `FindService` w pętli.
+- Zrobione w F1-10 i F1-11 (poza znacznikami propozycji: AUD-11, Q-009), Architekt: REQ-13 „niezgodny z `model/scenario_format.md`” zamiast „nie da się sparsować składniowo” (format odrzuca też zły krok czasu, inny cykl i złą liczbę wierszy); znaczniki propozycji na zatwierdzone; status „zamrożone”.
 - F3, Tester: przy samych złych listach w degradacji Consumer może publikować do 2 razy na 50 ms (REQ-21). Nie dodawać górnego limitu liczby publikacji.
-- F2, przed startem: Orkiestrator ustala projekt zbiorczy, który wdraża radar_provider i fcw_consumer razem (propozycja Integratora; układ nie był sprawdzony), i jego właściciela. Ścieżka scenariusza w manifeście musi być bezwzględna.
+- Ustalone w D-024 (Integrator CAPI, F2-01): projekt zbiorczy, który wdraża radar_provider i fcw_consumer razem (propozycja Integratora; układ sprawdza F2-01). Ścieżka scenariusza w manifeście musi być bezwzględna.
 - F3, Tester: start w różnej kolejności (REQ-23). W F1-07 procesy startowały razem.
 - F1-04, Architekt (zrobione, przyjęte jako szkic; twierdzenia o wątku handlera i kolejce sprawdzone w kodzie CAPI): docs/architecture.md, model/scenario_format.md.
 - F1-04a, Architekt (zrobione, przyjęte; 27 REQ, 17 DEC, sens wymagań bez zmian): architektura v0.2, wymagania v0.1.7, format scenariuszy v0.2. Błąd pliku scenariusza niesie numer wiersza aż do logu.
@@ -115,7 +120,7 @@ Developerzy i Tester: bez zadań w F0.
 
 ## Otwarte pytania do ludzi
 
-- Brak.
+- Q-009 (AUD-11): zgoda na poprawkę redakcyjną zamrożonych plików (v1.0.1): znacznik „propozycja” na „zatwierdzone przy zamrożeniu (D-023)”. Reguły i liczby bez zmian. Nie blokuje F2.
 
 
 Rozstrzygnięte: Q-008 → D-023, Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).

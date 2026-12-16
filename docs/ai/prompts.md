@@ -1024,3 +1024,66 @@ Dozwolone pliki: główny CMakeLists.txt, cmake/, CMakePresets.json, .clang-form
 W odpowiedzi: wynik każdego punktu, komendy, ścieżki logów, zmienione pliki, czego nie sprawdzono.
 REQ: 16, 17, 18.
 ```
+
+## M-036 · 2026-12-16 · Orkiestrator → Developer Consumer · F2-03 nagłówki fcw_core
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md. Kontrakt v1.0 jest zamrożony (D-023, tag contract-v1.0). To Twoje pierwsze zadanie w F2.
+
+Zadanie F2-03: publiczne API biblioteki libs/fcw_core.
+
+Cel: komplet nagłówków fcw_core, żeby Tester mógł pisać testy jednostkowe, a Developer Provider używać expected.h, zanim powstanie reszta implementacji. Dlatego liczy się szybkie oddanie stabilnego API. Resztę logiki (object_validator.cc, warning_logic.cc) zlecę osobno po przyjęciu nagłówków.
+
+Wejście: docs/architecture.md v1.0 (2.1, 2.2, 2.3), docs/requirements.md v1.0 (REQ-01…12, 14, 15, 17, 18 i stałe), docs/decisions.md (D-018, D-021, D-022), docs/ai/prompts.md, M-007 (proponowany CMakeLists.txt od Build & Quality), .clang-tidy, CPPLINT.cfg, reports/build.md.
+
+Do zrobienia:
+1. libs/fcw_core/CMakeLists.txt według M-007: cel fcw_core, alias fcw::core, układ include/fcw_core/*.h i src/*.cc, fcw_target_defaults(fcw_core NO_EXCEPTIONS).
+2. Nagłówki z 2.3 w przestrzeni nazw fcw::core: expected.h, types.h, constants.h, ttc.h, object_validator.h, warning_logic.h. Nazwy dokładnie z architektury (Expected<T, E>, Ttc, ObjectRange, FcwError, WarningDecision, WarningLogic::ProcessList, WarningLogic::CheckTimeout). Nazwy i wartości stałych dokładnie z wymagań, jednostki w nazwach.
+3. expected.h w całości, bo to szablon: bez wyjątków, odczyt bez sprawdzenia kończy się asercją. Ma się nadawać także dla Expected<Scenario, ScenarioError> w libs/scenario_reader (typy przenoszone, E jako struktura).
+4. src/ttc.cc w całości (REQ-01…03), żeby biblioteka się budowała. Funkcji, których jeszcze nie ma, nie zastępuj atrapami zwracającymi wartość.
+5. Komentarz przy każdej funkcji publicznej: wejście, wynik, jednostki, błędy, REQ-xx. Tester zobaczy tylko nagłówki, więc komentarz opisuje zachowanie z wymagań, a nie sposób implementacji.
+6. Czas tylko jako argument. Bez ara::, zegara, wątków i logów. C++14.
+
+Uwagi:
+- Znacznik [PROPOZYCJA – poza DEC] w zamrożonych plikach oznacza rzecz zatwierdzoną (D-023, AGENTS.md).
+- Pierwsza lista po starcie nie ma poprzedniego timestamp_ns i nie może być odrzucona jako przeterminowana, także przy timestamp_ns = 0.
+- Build & Quality zmienia równolegle główny CMakeLists.txt i cmake/. Gdy build padnie przez te pliki, zgłoś mi to, nie poprawiaj ich.
+- Niejasność w kontrakcie: pytanie do Architekta z kopią do mnie.
+
+Kryteria akceptacji: każdy nagłówek kompiluje się samodzielnie z -std=c++14 -Wall -Wextra -Wpedantic -Werror; `cmake --workflow --preset ci` rc=0 (PATH do narzędzi jest w AGENTS.md); grep po „ara/”, „ara::”, „throw” i „std::optional” w kodzie libs/fcw_core bez trafień; każda stała z wymagań, której używa fcw_core, jest w constants.h.
+Dozwolone katalogi: libs/fcw_core/. Nie piszesz w tests/, apps/, cmake/, docs/, model/. Kontenera CAPI nie używasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, pełne sygnatury publicznego API, komendy z wynikami, decyzje projektowe do zapisania, otwarte pytania.
+REQ: 01–12, 14, 15, 17, 18.
+```
+
+## M-037 · 2026-12-16 · Orkiestrator → Data engineer · F2-04 scenariusze
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md. Kontrakt v1.0 jest zamrożony (D-023, tag contract-v1.0). Zaczyna się F2.
+
+Zadanie F2-04: scenariusze testowe z oczekiwanymi wynikami.
+
+Cel: zestaw plików w data/scenarios/, na których Tester oprze testy scenario_reader i test integracyjny, a Integrator uruchomienie pary FCW. Wszystko odtwarzalne jedną komendą.
+
+Wejście: model/scenario_format.md v1.0 (całość; sekcja 6 oczekiwane wyniki, sekcja 7 Open ACC), docs/requirements.md v1.0 (REQ-01…15, 27), docs/architecture.md v1.0, 2.2 (reguły listy, tabela ScenarioErrorCode), D-022, tools/scenario_gen/open_acc_report.md, surowe dane w ~/OpenBot/Shared/fcw_data/open_acc/.
+
+Do zrobienia:
+1. Generator w tools/scenario_gen/: CLI z parametrami i stałym seedem; jedna komenda tworzy cały zestaw. Zapis liczb przez repr().
+2. Niezależne wyliczenie <nazwa>.expected.csv wprost z wymagań, z regułą `any` z sekcji 6. Nie czytasz kodu C++ (libs/, apps/). Sprawdzian: scenariusz z sekcji 1 formatu musi dać dokładnie wynik z sekcji 6.
+3. Scenariusze syntetyczne, co najmniej: CCRs, CCRm, CCRb (parametry z protokołu Euro NCAP, podaj wersję i źródło; gdy nie masz dostępu do wartości, oznacz [BRAK DANYCH] i nazwij przyjęte parametry własnymi); cut-in; wiele obiektów; histereza przy obu progach; oddalanie i równa prędkość; odległość 0; pusta lista; 32 i 33 obiekty; przejście przez 200 m; jakość 49, 50 i 101; NaN, ±inf i ujemna odległość obok poprawnego obiektu; co najmniej 6 kolejnych ramek z samymi niepoprawnymi obiektami i powrót poprawnych danych.
+4. Open ACC według sekcji 7: odcinek normalnej jazdy (pierwsze 60 s part6.csv) i odcinek z małym TTC (kandydat: part11.csv). Poziomy wylicz z wymagań, nie zakładaj z góry braku ostrzeżeń. Odcinek z przejściem przez 200 m tylko, jeśli znajdziesz go w zweryfikowanych plikach. Jedna hybryda: odcinek Open ACC z wstrzykniętym hamowaniem lidera, opisana w transform.
+5. Pliki celowo błędne w data/scenarios/invalid/: co najmniej jeden na każdy ScenarioErrorCode, który da się wywołać treścią pliku (bez kFileOpenFailed i kFileReadFailed), oraz indeks: plik, oczekiwany kod, oczekiwany numer wiersza. Kod i wiersz z tabeli w 2.2.
+6. Walidator: zgodność z formatem, zgodność expected z scenariuszem, fizyczna sensowność trajektorii (dla scenariuszy, które mają być fizyczne), obowiązkowe source, license i transform dla danych pochodnych.
+7. data/scenarios/README.md: tabela scenariusz → opis, źródło, parametry, czas trwania, pokryte REQ-xx; komenda odtworzenia.
+
+Uwagi:
+- Wartości leżące tuż przy progach tylko celowo i takie, dla których wynik w double jest jednoznaczny. Przypadkowe trafienia bliżej niż 1e-9 od progu walidator ma zgłaszać, bo REQ-01 dopuszcza taki błąd.
+- Scenariusze do testu integracyjnego trzymaj krótkie (do ok. 60 s), całość w repo najwyżej kilka MB. Surowe dane zostają poza repo.
+- Znacznik [PROPOZYCJA – poza DEC] w zamrożonych plikach oznacza rzecz zatwierdzoną (D-023, AGENTS.md).
+- Niejasne wymaganie: pytanie do Architekta z kopią do mnie. Nie wybieraj wyniku po cichu.
+
+Kryteria akceptacji: komenda generująca uruchomiona dwa razy daje identyczne pliki (sumy kontrolne); walidator rc=0 na całym zestawie i rc≠0 na każdym pliku z invalid/; przykład z sekcji 1 i 6 zgodny; `cmake --workflow --preset ci` rc=0 (gdy padnie przez cudze, trwające zmiany w cmake/ lub libs/, podaj to w raporcie, nie poprawiaj); copyright w plikach .py.
+Dozwolone katalogi: tools/scenario_gen/, data/scenarios/. Kontenera CAPI nie używasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista scenariuszy z pokrytymi REQ-xx, REQ bez pokrycia scenariuszem i dlaczego, komendy z wynikami, źródła do docs/ai/sources.md, otwarte pytania.
+REQ: 01–15, 27.
+```

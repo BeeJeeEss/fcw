@@ -132,7 +132,7 @@ Handler odbioru danych i handler `StartFindService` działają w wątku CAPI, a 
 ### Sprawdź się
 
 1. Dlaczego zmiana portu SOME/IP nie jest zmianą kontraktu, a zmiana typu `distance_m` jest?
-2. Jedyny obiekt jest 250 m przed nami i ma poprawne dane. Jaki poziom zgłosi system? A gdy ma jakość 30 %?
+2. Jedyny obiekt jest 250 m przed nami i ma poprawne dane. Jaki poziom zgłosi system? (`kNone`: lista przyjęta, działa jak pusta, REQ-09, REQ-10) A gdy ten obiekt ma jakość 30 %, a poprzedni poziom to `kPreliminary`? (lista odrzucona, zostaje `kPreliminary`; po 150 ms bez poprawnej listy `kUnavailable`, REQ-11, REQ-12, REQ-14)
 3. Poziom to `kCollision`, a TTC rośnie do 3,4 s. Co zgłosi system i dlaczego?
 4. Provider przestaje wysyłać dane. Najpóźniej po ilu ms od ostatniej poprawnej listy pojawi się `kUnavailable`? (150 ms + jeden cykl 50 ms = 200 ms, REQ-14)
 5. Dlaczego `fcw_core` nie może sam czytać zegara?
