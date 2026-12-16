@@ -1,6 +1,6 @@
 # Build FCW
 
-Właściciel: Build & Quality. Stan: F3-05 (2026-12-16).
+Właściciel: Build & Quality. Stan: F3-05a (2026-12-16).
 
 ## Przygotowanie hosta (jednorazowo)
 
@@ -64,6 +64,7 @@ cmake --build build/manual
 | `FCW_CXX_STANDARD` | 14 | Zgodnie z toolchainem CAPI |
 | `FCW_GENERATED_DIR_REGEX` | `/gen/` | Kod ara-gen poza jakością |
 | `FCW_CAPI_DIRS` | `apps/radar_provider apps/fcw_consumer libs/fcw_error_domain` | Kod z `ara::`, który bramka na hoście bierze z buildu w kontenerze |
+| `FCW_CAPI_TIDY_DIRS` | `tests/integration` | Kod testowy z `ara::` (odbiorca), tylko w clang-tidy (D-043) |
 | `FCW_CAPI_REPO_PREFIX` | `/workspaces/fcw` | Repo w kontenerze (mount, D-007) |
 | `FCW_CAPI_SDK_SYSROOT` | `/home/vscode/capi/sdk-native/ara-sysroot` | Sysroot SDK w kontenerze |
 | `FCW_CAPI_HOST_SYSROOT` | `~/merit/capi/build/ara-sysroot` | Ten sam sysroot na hoście (tylko odczyt; nagłówki identyczne, F2-02) |
@@ -111,6 +112,35 @@ w `cmake/FcwCapi.cmake`:
 Developerzy nie wołają jej sami: `fcw_capi_add_executable()` Integratora
 woła ją dla każdej aplikacji.
 
+### Świeża kopia: dwa buildy w kontenerze przed `ci`
+
+Bez nich `ci` kończy się błędem, celowo: kod z CAPI nie byłby sprawdzony.
+`debug`, `release` i `sanitizers` ich nie potrzebują. Na hoście, w katalogu
+repo:
+
+```bash
+# 1. Aplikacje (główny projekt z CAPI)
+flock build/container.lock devcontainer exec --workspace-folder ~/merit/capi \
+  bash -lc 'cd /workspaces/fcw && cmake -S . -B build/capi \
+    -DCMAKE_TOOLCHAIN_FILE="$SDK_INST_DIR/toolchain/toolchain.cmake" \
+    -DFCW_WITH_CAPI=ON -DFCW_BUILD_TESTS=OFF && make -C build/capi -j8'
+# 2. Odbiorca testowy (osobny projekt, D-043)
+flock build/container.lock devcontainer exec --workspace-folder ~/merit/capi \
+  bash -lc 'cd /workspaces/fcw && cmake -S tests/integration \
+    -B build/capi-test-receiver \
+    -DCMAKE_TOOLCHAIN_FILE="$SDK_INST_DIR/toolchain/toolchain.cmake" \
+    -DFCW_WERROR=ON && cmake --build build/capi-test-receiver \
+    --target fcw_test_receiver -- -j2'
+# 3. Bramka
+cmake --workflow --preset ci
+```
+
+- Katalog `build/` musi istnieć przed `flock` (`mkdir -p build`).
+- Kontener widzi tylko repo zamontowane jako `/workspaces/fcw`. Do kopii w
+  innym miejscu skopiuj `build/capi` i `build/capi-test-receiver`.
+- Powtórz build po dodaniu albo usunięciu pliku `.cc`. Zmiana treści pliku go
+  nie wymaga.
+
 ### Komendy
 
 | Cel | Komenda |
@@ -120,7 +150,8 @@ woła ją dla każdej aplikacji.
 | Analiza kodu z CAPI (na hoście, po buildzie w kontenerze) | `cmake --workflow --preset ci` albo `cmake --build --preset ci --target clang-tidy analyze` |
 
 `compile_commands.json` z kontenera: `config/fcw/.build/` (wdrożenie) albo
-`build/capi/` (główny projekt). Bramka znajduje oba sama
+`build/capi/` (główny projekt), a dla odbiorcy testowego
+`build/capi-test-receiver/`. Bramka znajduje je sama
 (`reports/static-analysis.md`, sekcja 2).
 
 ### Sprawdzone (F2-02, 2026-12-16)

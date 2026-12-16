@@ -25,11 +25,15 @@ set(FCW_QUALITY_DIRS libs apps tests
 #  - FCW_CAPI_DIRS: katalogi kodu z ara::. Każdy plik .cc z nich musi być
 #    w compile_commands.json z buildu CAPI, inaczej clang-tidy i analyze
 #    kończą się błędem (nie „POMINIĘTE”).
+#  - FCW_CAPI_TIDY_DIRS: to samo dla kodu testowego z ara::, ale tylko w
+#    clang-tidy (D-043). Baza: build/capi-test-receiver.
 #  - FCW_CAPI_REPO_PREFIX: repo FCW w kontenerze (mount, D-007).
 #  - FCW_CAPI_SDK_SYSROOT -> FCW_CAPI_HOST_SYSROOT: sysroot SDK w kontenerze
 #    i jego odpowiednik na hoście (tylko do czytania).
 set(FCW_CAPI_DIRS apps/radar_provider apps/fcw_consumer libs/fcw_error_domain
   CACHE STRING "Katalogi kodu z ara:: objęte bramką analizy z buildu CAPI")
+set(FCW_CAPI_TIDY_DIRS tests/integration
+  CACHE STRING "Katalogi kodu testowego z ara:: objęte tylko clang-tidy")
 set(FCW_CAPI_REPO_PREFIX "/workspaces/fcw"
   CACHE STRING "Ścieżka repo FCW w kontenerze CAPI")
 set(FCW_CAPI_SDK_SYSROOT "/home/vscode/capi/sdk-native/ara-sysroot"

@@ -22,7 +22,8 @@ Zasady:
   z buildu w kontenerze (ścieżki z --capi-repo-prefix), przepisują ścieżki
   repo i sysrootu SDK na hosta i dokładają te jednostki do analizy. Plik
   .cc z --capi-dirs, którego nie ma w takiej bazie, to błąd (nie
-  POMINIĘTE): bramka nie może przejść, gdy nic nie sprawdziła,
+  POMINIĘTE): bramka nie może przejść, gdy nic nie sprawdziła. Tak samo
+  --capi-tidy-dirs (odbiorca testowy), ale tylko w clang-tidy,
 - no-exceptions (REQ-17) czyta tekst plików, nie bazę kompilacji: działa
   tak samo dla kodu z ara:: i bez, także przed buildem w kontenerze,
 - no-skipped-tests czyta wynik ostatniego ctest --preset (JUnit): test
@@ -151,6 +152,17 @@ CAPI_BUILD_HINT = (
     "Zbuduj kod z CAPI w kontenerze z eksportem compile_commands.json "
     "(cmake/FcwCapi.cmake; komenda w reports/build.md, „Tryb z CAPI”) "
     "i uruchom bramkę ponownie."
+)
+# Odbiorca testowy ma osobny projekt CMake, więc i osobny build (D-043).
+CAPI_TIDY_BUILD_HINT = (
+    "Zbuduj odbiorcę testowego w kontenerze i uruchom bramkę ponownie. "
+    "Komenda (w katalogu repo):\n"
+    "flock build/container.lock devcontainer exec "
+    "--workspace-folder ~/merit/capi bash -lc 'cd /workspaces/fcw && "
+    "cmake -S tests/integration -B build/capi-test-receiver "
+    "-DCMAKE_TOOLCHAIN_FILE=\"$SDK_INST_DIR/toolchain/toolchain.cmake\" "
+    "-DFCW_WERROR=ON && cmake --build build/capi-test-receiver "
+    "--target fcw_test_receiver -- -j2'"
 )
 
 
@@ -326,15 +338,24 @@ def rewrite_capi_entry(args, entry, db_path):
             "arguments": out}
 
 
-def capi_units(args):
-    """Jednostki z --capi-dirs z buildu CAPI, z kontrolą pokrycia.
+def capi_units(args, tidy_dirs=()):
+    """Jednostki z --capi-dirs i tidy_dirs z buildu CAPI, z kontrolą pokrycia.
 
     Zwraca (units, compdb_dir). Rzuca CapiError, gdy kod z ara:: istnieje,
     a bramka nie może go sprawdzić.
     """
-    if not args.capi_dirs:
+    dirs = list(args.capi_dirs) + list(tidy_dirs)
+    if not dirs:
         return [], None
-    prefixes = tuple(d.rstrip("/") + "/" for d in args.capi_dirs)
+    prefixes = tuple(d.rstrip("/") + "/" for d in dirs)
+    tidy_prefixes = tuple(d.rstrip("/") + "/" for d in tidy_dirs)
+
+    def hint(files):
+        # Pusta krotka w startswith() daje False.
+        test = [f for f in files if f.startswith(tidy_prefixes)]
+        return " ".join(([CAPI_BUILD_HINT] if len(test) < len(files) else [])
+                        + ([CAPI_TIDY_BUILD_HINT] if test else []))
+
     chosen = {}
     used_dbs = set()
     for _, db_path, entries in find_capi_compdbs(args):
@@ -361,19 +382,18 @@ def capi_units(args):
     if stale:
         raise CapiError("w compile_commands.json z buildu CAPI są pliki, "
                         "których nie ma w repo: " + ", ".join(stale)
-                        + ". " + CAPI_BUILD_HINT)
-    sources = collect_files(args, SOURCE_EXTS, dirs=args.capi_dirs)
+                        + ". " + hint(stale))
+    sources = collect_files(args, SOURCE_EXTS, dirs=dirs)
     missing = sorted(rel(f, args.source_dir) for f in sources
                      if os.path.normpath(f) not in chosen)
     if missing:
         raise CapiError(
             f"{len(missing)} plików .cc z kodem z CAPI nie ma w "
-            "compile_commands.json z buildu w kontenerze, więc clang-tidy i "
-            "-fanalyzer ich nie sprawdzą: " + ", ".join(missing) + ". "
-            + CAPI_BUILD_HINT)
+            "compile_commands.json z buildu w kontenerze, więc bramka ich nie "
+            "sprawdzi: " + ", ".join(missing) + ". " + hint(missing))
     if not chosen:
         log("CAPI: POMINIĘTE: 0 jednostek, 0 plików .cc w "
-            + ", ".join(args.capi_dirs))
+            + ", ".join(dirs))
         return [], None
 
     compdb_dir = os.path.join(args.build_dir, "capi")
@@ -389,9 +409,9 @@ def capi_units(args):
     return [(e["file"], e) for e in entries], compdb_dir
 
 
-def capi_units_or_fail(args, name):
+def capi_units_or_fail(args, name, tidy_dirs=()):
     try:
-        return capi_units(args)
+        return capi_units(args, tidy_dirs)
     except CapiError as e:
         log(f"{name}: BŁĄD (kod z CAPI): {e}")
         return None, None
@@ -542,9 +562,16 @@ def cmd_no_skipped_tests(args):
 def cmd_clang_tidy(args):
     require_tool(args.tool, "clang-tidy")
     units = compdb_units(args, args.dirs)
-    cunits, capi_dir = capi_units_or_fail(args, "clang-tidy")
+    cunits, capi_dir = capi_units_or_fail(args, "clang-tidy",
+                                          args.capi_tidy_dirs)
     if cunits is None:
         return 1
+    if args.capi_tidy_dirs:
+        prefixes = tuple(d.rstrip("/") + "/" for d in args.capi_tidy_dirs)
+        files = [rel(path, args.source_dir) for path, _ in cunits]
+        log("clang-tidy: kod testowy z CAPI: "
+            + (", ".join(f for f in files if f.startswith(prefixes))
+               or "brak plików .cc"))
     if not units and not cunits:
         log_skipped("clang-tidy", args.dirs)
         return 0
@@ -694,6 +721,8 @@ def main():
     ss.add_argument("--junit", required=True)
     st = sub.add_parser("clang-tidy")
     st.add_argument("--tool", default="")
+    # Tylko clang-tidy: -fanalyzer kończy się na tym kodzie limitem pamięci.
+    st.add_argument("--capi-tidy-dirs", nargs="*", default=[])
     sa = sub.add_parser("analyze")
     sa.add_argument("--analyze-dirs", nargs="+", default=["libs", "apps"])
     for sp in (st, sa):

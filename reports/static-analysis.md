@@ -1,15 +1,15 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F3-05 (2026-12-16), HEAD `fa42db4` + zmiany F3-05.
+Stan: F3-05a (2026-12-16), HEAD `5567bc0` + zmiany F3-05a.
 
 | Pytanie | Odpowiedź |
 |---|---|
 | Czy `ci` przechodzi? | Tak, exit 0 w czystej kopii repo, 0 zgłoszeń blokujących |
-| Co sprawdza clang-tidy? | 21 jednostek: 9 hosta (`libs/fcw_core`, `libs/scenario_reader`, `tests/`) i 12 z CAPI (`apps/radar_provider`, `apps/fcw_consumer`, `libs/fcw_error_domain`) |
+| Co sprawdza clang-tidy? | 22 jednostki: 9 hosta (`libs/fcw_core`, `libs/scenario_reader`, `tests/`) i 13 z CAPI (`apps/radar_provider`, `apps/fcw_consumer`, `libs/fcw_error_domain`, `tests/integration/receiver.cc`) |
 | Co sprawdza `-fanalyzer`? | 16 jednostek, do końca tylko **10**; 6 jest nieskutecznych (D-030, sekcja 4) |
 | Czy „skuteczna” znaczy pełna? | Nie. Część podłożonych błędów nadal umyka (sekcja 4, F2-10b) |
-| Co jest poza clang-tidy? | `tests/integration/receiver.cc`, próby F0 i F1 oraz skrypty Pythona i powłoki (sekcja 4) |
+| Co jest poza clang-tidy? | Próby F0 i F1 oraz skrypty Pythona i powłoki (sekcja 4) |
 
 Bramka pilnuje też braku wyjątków (REQ-17), pominiętych wyników
 `Result`/`Expected` (REQ-16) i pominiętych testów.
@@ -143,12 +143,14 @@ hoście (D-010). Cele `clang-tidy` i `analyze` w trybie hosta:
 
 1. Szukają w repo (bez `.git`) plików `compile_commands.json` z jednostkami
    spod `/workspaces/fcw` (`FCW_CAPI_REPO_PREFIX`). Dziś są to
-   `config/fcw/.build/` (wdrożenie Integratora, `scripts/fcw_deploy.sh`) i
-   `build/<dir>/` (główny projekt z `FCW_WITH_CAPI=ON`). Gdy plik jest w kilku
+   `config/fcw/.build/` (wdrożenie Integratora, `scripts/fcw_deploy.sh`),
+   `build/<dir>/` (główny projekt z `FCW_WITH_CAPI=ON`) i
+   `build/capi-test-receiver/` (odbiorca testowy). Gdy plik jest w kilku
    bazach lub celach, wygrywa wpis bez `gen/` jako zwykłego `-I` (nie wariant
    `*_strict`), a przy remisie nowsza baza.
 2. Biorą tylko jednostki z `FCW_CAPI_DIRS` (domyślnie `apps/radar_provider`,
-   `apps/fcw_consumer`, `libs/fcw_error_domain`).
+   `apps/fcw_consumer`, `libs/fcw_error_domain`). `clang-tidy` bierze też
+   `FCW_CAPI_TIDY_DIRS` (domyślnie `tests/integration`, D-043).
 3. Przepisują je: `/workspaces/fcw` na repo, sysroot SDK
    (`/home/vscode/capi/sdk-native/ara-sysroot`) na
    `~/merit/capi/build/ara-sysroot` (nagłówki identyczne, 2353 pliki,
@@ -157,7 +159,9 @@ hoście (D-010). Cele `clang-tidy` i `analyze` w trybie hosta:
    przepisaniu, albo brakujący katalog include to błąd.
 4. **Błąd (kod 1), nie „POMINIĘTE”**: gdy w `FCW_CAPI_DIRS` jest plik `.cc`,
    którego nie ma w żadnej bazie (np. nowy plik Developera bez świeżego
-   buildu w kontenerze), albo plik z bazy już nie istnieje.
+   buildu w kontenerze), albo plik z bazy już nie istnieje. Tak samo dla
+   `FCW_CAPI_TIDY_DIRS`, ale tylko w `clang-tidy`; komunikat podaje wtedy
+   gotową komendę buildu odbiorcy.
 5. „POMINIĘTE” (kod 0) tylko, gdy w `FCW_CAPI_DIRS` nie ma żadnego `.cc`.
 
 Sprawdzanie „baza starsza niż źródła” (propozycja F1-03, punkt 6) nie
@@ -204,17 +208,18 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F3-05 (2026-12-16)
+### Aktualny: F3-05a (2026-12-16)
 
-Czysta kopia: `git clone` z HEAD `fa42db4` + zmiany F3-05 + gotowe buildy z
-kontenera (`build/capi`, `config/fcw/.build`). Komendy uruchomione przez
+Czysta kopia: `git clone` z HEAD `5567bc0` + zmiany F3-05a + gotowe buildy z
+kontenera (`build/capi`, `build/capi-test-receiver`). Komendy uruchomione przez
 blokadę `build/container.lock`. Logi:
-`~/OpenBot/Shared/fcw_logs/f3/f3-05/`.
+`~/OpenBot/Shared/fcw_logs/f3/f3-05a/`. Pliki z katalogu `f3/f3-05/` są
+podane z nazwą katalogu.
 
 | Komenda | Wynik | Czas | Log |
 |---|---|---|---|
-| `cmake --workflow --preset ci` | exit 0 | 103 s | `ci.log` |
-| `cmake --workflow --preset sanitizers` | exit 0 | 8 s | `sanitizers.log` |
+| `cmake --workflow --preset ci` | exit 0 | 104 s | `ci.log` |
+| `cmake --workflow --preset sanitizers` | exit 0 | nie mierzono (F3-05: 8 s) | `sanitizers.log` |
 
 | Bramka w `ci` | Sprawdzone | Wynik |
 |---|---|---|
@@ -222,11 +227,11 @@ blokadę `build/container.lock`. Logi:
 | format-check | 55 plików `.h` i `.cc` | OK |
 | cpplint | 55 plików `.h` i `.cc` | OK |
 | no-exceptions | 49 plików z `libs/` i `apps/` | OK |
-| clang-tidy | 21 jednostek (9 hosta, 12 z CAPI) | 0 nieudanych |
+| clang-tidy | 22 jednostki (9 hosta, 13 z CAPI) | 0 nieudanych |
 | `-fanalyzer` | 16 jednostek (4 hosta, 12 z CAPI) | 0 nieudanych, 10 skutecznych, **6 nieskutecznych** |
 
-Pełna lista jednostek clang-tidy: `jednostki.log`. `-fanalyzer` bierze z niej
-wszystko poza 5 plikami z `tests/`.
+Lista jednostek clang-tidy: `f3/f3-05/jednostki.log` + `receiver.cc`.
+`-fanalyzer` bierze z niej wszystko poza 6 plikami z `tests/`.
 
 **Jednostki nieskuteczne dla `-fanalyzer` (D-030).** GCC przerwał analizę
 przed końcem pliku, więc brak zgłoszeń nic tam nie znaczy. Nie blokuje to
@@ -242,7 +247,8 @@ przed końcem pliku, więc brak zgłoszeń nic tam nie znaczy. Nie blokuje to
 **Ostrzeżenia nieblokujące: 76**, wszystkie
 `-Wanalyzer-use-of-uninitialized-value` i wszystkie o zmiennej bez nazwy
 (`<unknown>`). Innych ostrzeżeń `-fanalyzer` nie zgłosił
-(`ostrzezenia.log`).
+(podział na pliki z F3-05: `f3/f3-05/ostrzezenia.log`; liczba w
+F3-05a ta sama).
 
 | Plik | Zgłoszenia |
 |---|---|
@@ -262,28 +268,35 @@ mają wartości. To ocena z czytania kodu. Nie potwierdza jej narzędzie do
 niezainicjowanej pamięci (MSan, Valgrind); ASan i UBSan takich błędów nie
 szukają.
 
-**`tests/integration/receiver.cc`** (odbiorca testowy z F3-02):
+**`tests/integration/receiver.cc`** (odbiorca testowy z F3-02, D-043):
 
 | Kontrola w `ci` | Obejmuje `receiver.cc`? |
 |---|---|
 | format-check, cpplint | tak |
-| **clang-tidy** | **nie**, i log tego nie mówi |
-| `-fanalyzer`, no-exceptions | nie (obejmują tylko kod produkcyjny) |
+| clang-tidy | **tak, od F3-05a**; log wymienia ten plik z nazwy |
+| `-fanalyzer` | nie: plik kończy się limitem pamięci (próba F3-05, `f3/f3-05/receiver.log`) |
+| no-exceptions | nie (obejmuje tylko kod produkcyjny) |
 
-Powód: plik ma osobny projekt CMake budowany w kontenerze
-(`build/capi-test-receiver`), a `tests/integration` nie ma w `FCW_CAPI_DIRS`.
-Próba w kopii (`receiver.log`): po dodaniu katalogu clang-tidy przechodzi bez
-zgłoszeń, a podłożony pominięty `Result` i rzutowanie w stylu C dają exit 1.
-Dzisiejsza bramka z tymi samymi błędami daje exit 0.
+Próby w kopii (`proby.log`):
 
-Propozycja (niewdrożona, sekcja 5): osobna lista katalogów tylko dla
-clang-tidy z `tests/integration`.
+| Przypadek | Wynik |
+|---|---|
+| podłożony pominięty `Result` w `receiver.cc` | clang-tidy exit 1, `bugprone-unused-return-value` z plikiem i wierszem |
+| brak `build/capi-test-receiver` | clang-tidy exit 1, komunikat z gotową komendą buildu |
+| baza jest, ale bez `receiver.cc` | jak wyżej |
+| `sanitizers` bez bazy odbiorcy | exit 0 |
+
+Komenda z komunikatu, skopiowana bez zmian i uruchomiona w repo, kończy się
+kodem 0 (`komenda_odbiorcy.log`). Katalog buildu już istniał, więc był to
+build przyrostowy.
 
 **Skrypty Pythona i powłoki** nie mają analizy statycznej: 16 plików `.py` i 17
-`.sh` w repo (`skrypty.log`). W `ci` działają tylko testy dwóch z nich:
-`tests/integration/evaluate.py` i `extract_logs.py`.
+`.sh` w repo (`f3/f3-05/skrypty.log`). Tak zostaje (D-043). W `ci` działają
+tylko testy dwóch z nich: `tests/integration/evaluate.py` i
+`extract_logs.py`.
 
-**Próby pominiętego testu** (kopia, preset `debug`, `proby_negatywne.log`):
+**Próby pominiętego testu** (F3-05, kopia, preset `debug`,
+`f3/f3-05/proby_negatywne.log`):
 
 | Przypadek | Wynik |
 |---|---|
@@ -545,18 +558,17 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F3-05)
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F3-05a)
 
 - **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
 - **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
   `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
   `FCW_CAPI_DIRS` jednorazowo.
-- **`tests/integration/receiver.cc`** (F3-05).
-- **Skryptów Pythona i powłoki** (F3-05).
+- **Skryptów Pythona i powłoki** (D-043).
 - **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela w F2-10b).
   Log je wymienia; kod wyjścia 0.
 - **Części ścieżek w jednostkach skutecznych** (F2-10b).
-- **`tests/` w `-fanalyzer`** (celowo, sekcja 3).
+- **`tests/` w `-fanalyzer`**, razem z `receiver.cc` (celowo, sekcja 3).
 - Analiza kodu z CAPI używa GCC 13 i clang 19, a produkt buduje GCC 9.4.
   Nie zastępuje buildu z `-Werror` w kontenerze.
 
@@ -660,16 +672,6 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
-- **`receiver.cc` w bramce clang-tidy (propozycja F3-05, do decyzji
-  Orkiestratora).** Nowa opcja `FCW_CAPI_TIDY_DIRS` = `tests/integration`:
-  - tylko clang-tidy. W `-fanalyzer` plik kończy się limitem pamięci, więc nic
-    by to nie dało;
-  - brak bazy z kontenera to błąd, tak jak dla aplikacji;
-  - koszt: przed `ci` w świeżej kopii potrzebny jest dodatkowy build w
-    kontenerze (komenda w `tests/integration/README.md`). Dlatego nie
-    wdrożono tego bez zgody. Sama analiza 10 jednostek z tym plikiem trwała 5 s.
-- **Python**: można dodać `ruff` albo `pyflakes` do venv i osobny cel. Wymaga
-  decyzji o narzędziu i regułach.
 - **Wdrożone w F2-02** (propozycja z F1-03): `-isystem` dla sysrootu i
   `gen/` (`cmake/FcwCapi.cmake`, także w CMake 3.16, gdzie sysroot jest
   katalogiem niejawnym; `flags.make`: `fcw_logs/f2/f2-02_capi_flags_make.txt`),
@@ -691,7 +693,7 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 - **`-fanalyzer` nieskuteczny** w `scenario_reader.cc` (host), w `.cc` z
   ara::com i w obu `main.cc` (F2-10b). Rozstrzygnięte w D-030: nie blokuje, log
   wymienia takie pliki, logika zostaje poza plikami z ara::com.
-- **Kolejność kroków przed `ci`**, gdy Developerzy dodadzą `.cc` w `apps/`:
-  najpierw build w kontenerze (`scripts/fcw_deploy.sh fcw` albo główny
-  projekt z `FCW_WITH_CAPI=ON`), potem `ci` na hoście. Odwrotnie `ci` kończy
+- **Kolejność kroków przed `ci`** po dodaniu `.cc` w `apps/` albo w
+  `tests/integration`: najpierw buildy w kontenerze (`reports/build.md`,
+  „Świeża kopia”), potem `ci` na hoście. Odwrotnie `ci` kończy
   się błędem, celowo.

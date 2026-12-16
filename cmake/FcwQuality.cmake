@@ -58,15 +58,18 @@ _fcw_quality_target(no-exceptions "REQ-17: bez wyjątków w libs/ i apps/"
 # bazy = błąd. W buildzie z CAPI (kontener) jednostki aplikacji są już we
 # własnym compile_commands.json, więc tam bramka CAPI jest wyłączona.
 set(_fcw_capi_args)
+set(_fcw_capi_tidy_args)
 if(NOT FCW_WITH_CAPI)
   set(_fcw_capi_args
     --capi-dirs ${FCW_CAPI_DIRS}
     --capi-repo-prefix "${FCW_CAPI_REPO_PREFIX}"
     --capi-sysroot-map "${FCW_CAPI_SDK_SYSROOT}=${FCW_CAPI_HOST_SYSROOT}"
     --host-cxx "${CMAKE_CXX_COMPILER}")
+  set(_fcw_capi_tidy_args --capi-tidy-dirs ${FCW_CAPI_TIDY_DIRS})
 endif()
 _fcw_quality_target(clang-tidy "clang-tidy"
-  ARGS clang-tidy --tool "${FCW_CLANG_TIDY_EXE}" ${_fcw_capi_args})
+  ARGS clang-tidy --tool "${FCW_CLANG_TIDY_EXE}" ${_fcw_capi_args}
+    ${_fcw_capi_tidy_args})
 # analyze analizuje tylko kod produkcyjny (libs, apps), bez testów.
 _fcw_quality_target(analyze "GCC -fanalyzer"
   ARGS analyze --analyze-dirs libs apps ${_fcw_capi_args})
