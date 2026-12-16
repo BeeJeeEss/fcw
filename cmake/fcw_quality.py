@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Borys Strzeboński, Konrad Sawina
 """Cele jakości FCW: format-check, format, cpplint, no-exceptions,
-clang-tidy, analyze.
+clang-tidy, analyze, no-skipped-tests.
 
 Właściciel: Build & Quality. Wywoływany przez cele CMake z
 cmake/FcwQuality.cmake; można też uruchomić ręcznie.
@@ -24,7 +24,9 @@ Zasady:
   .cc z --capi-dirs, którego nie ma w takiej bazie, to błąd (nie
   POMINIĘTE): bramka nie może przejść, gdy nic nie sprawdziła,
 - no-exceptions (REQ-17) czyta tekst plików, nie bazę kompilacji: działa
-  tak samo dla kodu z ara:: i bez, także przed buildem w kontenerze.
+  tak samo dla kodu z ara:: i bez, także przed buildem w kontenerze,
+- no-skipped-tests czyta wynik ostatniego ctest --preset (JUnit): test
+  pominięty albo wyłączony to błąd, bo CTest sam kończy się wtedy kodem 0.
 """
 
 import argparse
@@ -38,6 +40,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 SOURCE_EXTS = (".cc", ".cpp", ".cxx")
 HEADER_EXTS = (".h", ".hh", ".hpp")
@@ -513,6 +516,29 @@ def cmd_no_exceptions(args):
     return 1 if hits else 0
 
 
+def cmd_no_skipped_tests(args):
+    try:
+        cases = list(ET.parse(args.junit).getroot().iter("testcase"))
+    except (OSError, ET.ParseError) as e:
+        log(f"no-skipped-tests: BŁĄD: brak wyniku testów ({e}). Uruchom "
+            "najpierw ctest --preset <preset>.")
+        return 1
+    # CTest: run = przeszedł, fail = nie przeszedł, reszta (notrun,
+    # disabled) = nie działał.
+    idle = [c for c in cases if c.get("status") not in ("run", "fail")]
+    for case in idle:
+        # GoogleTest podaje powód w wierszu po „plik:wiersz: Skipped”.
+        reason = re.search(r": Skipped\n(.+)",
+                           case.findtext("system-out") or "")
+        log(f"BŁĄD: test NIE DZIAŁAŁ: {case.get('name')}"
+            + (f" – {reason.group(1).strip()}" if reason else ""))
+    failed = sum(c.get("status") == "fail" for c in cases)
+    log(f"no-skipped-tests: {len(cases)} testów, nieudanych: {failed}, "
+        f"pominiętych: {len(idle)}"
+        + ("" if cases else " – BŁĄD: nie uruchomiono żadnego testu"))
+    return 1 if idle or failed or not cases else 0
+
+
 def cmd_clang_tidy(args):
     require_tool(args.tool, "clang-tidy")
     units = compdb_units(args, args.dirs)
@@ -664,6 +690,8 @@ def main():
         sp.add_argument("--tool", default="")
     sn = sub.add_parser("no-exceptions")
     sn.add_argument("--exception-dirs", nargs="+", default=["libs", "apps"])
+    ss = sub.add_parser("no-skipped-tests")
+    ss.add_argument("--junit", required=True)
     st = sub.add_parser("clang-tidy")
     st.add_argument("--tool", default="")
     sa = sub.add_parser("analyze")
@@ -690,6 +718,8 @@ def main():
         return cmd_cpplint(args)
     if args.cmd == "no-exceptions":
         return cmd_no_exceptions(args)
+    if args.cmd == "no-skipped-tests":
+        return cmd_no_skipped_tests(args)
     if args.cmd == "clang-tidy":
         return cmd_clang_tidy(args)
     return cmd_analyze(args)

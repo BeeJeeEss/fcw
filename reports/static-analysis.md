@@ -1,12 +1,18 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F2-10b (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
-`libs/scenario_reader`, `tests/`) oraz kod z CAPI (`apps/radar_provider`,
-`apps/fcw_consumer`, `libs/fcw_error_domain`) na bazie z buildu w
-kontenerze. `-fanalyzer` sprawdza skutecznie 10 z 16 jednostek, a skuteczna nie
-znaczy pełna (sekcja 4, F2-10b). Od F2-10 bramka pilnuje też braku wyjątków (REQ-17) i pominiętych
-wyników `Result`/`Expected` (REQ-16).
+Stan: F3-05 (2026-12-16), HEAD `fa42db4` + zmiany F3-05.
+
+| Pytanie | Odpowiedź |
+|---|---|
+| Czy `ci` przechodzi? | Tak, exit 0 w czystej kopii repo, 0 zgłoszeń blokujących |
+| Co sprawdza clang-tidy? | 21 jednostek: 9 hosta (`libs/fcw_core`, `libs/scenario_reader`, `tests/`) i 12 z CAPI (`apps/radar_provider`, `apps/fcw_consumer`, `libs/fcw_error_domain`) |
+| Co sprawdza `-fanalyzer`? | 16 jednostek, do końca tylko **10**; 6 jest nieskutecznych (D-030, sekcja 4) |
+| Czy „skuteczna” znaczy pełna? | Nie. Część podłożonych błędów nadal umyka (sekcja 4, F2-10b) |
+| Co jest poza clang-tidy? | `tests/integration/receiver.cc`, próby F0 i F1 oraz skrypty Pythona i powłoki (sekcja 4) |
+
+Bramka pilnuje też braku wyjątków (REQ-17), pominiętych wyników
+`Result`/`Expected` (REQ-16) i pominiętych testów.
 
 ## 1. Narzędzia i wersje
 
@@ -23,6 +29,9 @@ wyników `Result`/`Expected` (REQ-16).
 | GCC `-fanalyzer` | dostępny (GCC 13) | niedostępny (od GCC 10) | dokumentacja GCC |
 | Python | 3.12.3 | 3 (z Dockerfile) | Dockerfile (`python3-pip`) |
 | GoogleTest | v1.14.0 (FetchContent, SHA256) | brak w SDK i kontenerze | przeszukanie `build/ara-sysroot` |
+| localedef | glibc 2.39 | nieużywany (testy tylko na hoście) | – |
+
+Wersje hosta odczytane komendami `--version` (`f3/f3-05/wersje.log`).
 
 Narzędzia hosta są w venv użytkownika `~/OpenBot/Shared/fcw_tools/venv`
 (wersje przypięte w `cmake/quality-tools-requirements.txt`). Nie zainstalowano
@@ -58,7 +67,23 @@ dopiero od LLVM 19, a regex POSIX w `HeaderFilterRegex` nie potrafi wykluczyć
 wykluczenia pasowałby do filtra nagłówków.
 
 Cele CMake: `format-check`, `format`, `cpplint`, `clang-tidy`,
-`no-exceptions`, `lint` (= cpplint + no-exceptions + clang-tidy), `analyze`.
+`no-exceptions`, `lint` (= cpplint + no-exceptions + clang-tidy), `analyze`,
+`no-skipped-tests`.
+
+### Pominięte testy (F3-05)
+
+CTest z pominiętym testem kończy się kodem 0 i pisze „100% tests passed”. Cel
+`no-skipped-tests` czyta wynik zapisany przez preset testów
+(`build/<preset>/fcw_ctest.xml`) i kończy się błędem, gdy test był pominięty,
+wyłączony albo nie uruchomiono żadnego. Podaje nazwę testu i powód. Jest
+krokiem po testach w każdym `cmake --workflow`. Samo `ctest --preset <preset>`
+nadal kończy się kodem 0, a pominięty test wypisuje tylko na liście „did not
+run”.
+
+Pomijany był `ScenarioReaderFileTest.ReadsDecimalDotWithDecimalCommaLocale`,
+bo host nie ma locale pl_PL.UTF-8. Teraz `cmake/FcwTestLocale.cmake` buduje je
+przy konfiguracji do `build/<preset>/locale`, a presety testów podają
+`LOCPATH`. Nie wymaga to uprawnień roota.
 
 ### Wyjątki i pominięte wyniki (F2-10)
 
@@ -149,7 +174,7 @@ build i tak jest bramką `-Werror` dla GCC 9.4.
 | cpplint | `build/include_alpha` (domyślny filtr cpplint) | Google Style nie wymaga kolejności alfabetycznej; grupy include porządkuje clang-format. | – |
 | cpplint | `readability/fn_size` (domyślny filtr cpplint) | Heurystyka; Google Style zaleca krótkie funkcje, ale nie wymusza limitu. | F3 |
 | cpplint | `runtime/references` (domyślny filtr cpplint) | Reguła usunięta z Google Style (2020). | – |
-| GCC `-fanalyzer` | `analyzer-use-of-uninitialized-value`: **nie wyłączona**, tylko nie blokuje (`-Wno-error=` w `analyze`) | GCC 13 zgłasza ją fałszywie w poprawnym kodzie, który zwraca `std::string` lub `std::unique_ptr` albo używa `std::ostringstream`, na `-O0`, `-Og` i `-O2`. Zgłoszenia zostają w logu. Zmienne lokalne blokują nadal `-Wuninitialized` i clang-tidy (`clang-diagnostic-sometimes-uninitialized`, sprawdzone). Niezainicjowana pamięć na stercie już nie blokuje. | F3 lub po zmianie GCC |
+| GCC `-fanalyzer` | `analyzer-use-of-uninitialized-value`: **nie wyłączona**, tylko nie blokuje (`-Wno-error=` w `analyze`) | GCC 13 zgłasza ją fałszywie w poprawnym kodzie, który zwraca przez wartość `std::string`, `std::unique_ptr`, `Expected` lub `Result` albo używa `std::ostringstream`, na `-O0`, `-Og` i `-O2`. Dziś 76 zgłoszeń (sekcja 4). Zgłoszenia zostają w logu. Zmienne lokalne blokują nadal `-Wuninitialized` i clang-tidy (`clang-diagnostic-sometimes-uninitialized`, sprawdzone). Niezainicjowana pamięć na stercie już nie blokuje. | F3 lub po zmianie GCC |
 
 Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
@@ -179,7 +204,98 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F2-10b (2026-12-16), skuteczność `-fanalyzer`
+### Aktualny: F3-05 (2026-12-16)
+
+Czysta kopia: `git clone` z HEAD `fa42db4` + zmiany F3-05 + gotowe buildy z
+kontenera (`build/capi`, `config/fcw/.build`). Komendy uruchomione przez
+blokadę `build/container.lock`. Logi:
+`~/OpenBot/Shared/fcw_logs/f3/f3-05/`.
+
+| Komenda | Wynik | Czas | Log |
+|---|---|---|---|
+| `cmake --workflow --preset ci` | exit 0 | 103 s | `ci.log` |
+| `cmake --workflow --preset sanitizers` | exit 0 | 8 s | `sanitizers.log` |
+
+| Bramka w `ci` | Sprawdzone | Wynik |
+|---|---|---|
+| ctest | 68 testów | 68 przeszło, 0 pominiętych (tak samo w `sanitizers`) |
+| format-check | 55 plików `.h` i `.cc` | OK |
+| cpplint | 55 plików `.h` i `.cc` | OK |
+| no-exceptions | 49 plików z `libs/` i `apps/` | OK |
+| clang-tidy | 21 jednostek (9 hosta, 12 z CAPI) | 0 nieudanych |
+| `-fanalyzer` | 16 jednostek (4 hosta, 12 z CAPI) | 0 nieudanych, 10 skutecznych, **6 nieskutecznych** |
+
+Pełna lista jednostek clang-tidy: `jednostki.log`. `-fanalyzer` bierze z niej
+wszystko poza 5 plikami z `tests/`.
+
+**Jednostki nieskuteczne dla `-fanalyzer` (D-030).** GCC przerwał analizę
+przed końcem pliku, więc brak zgłoszeń nic tam nie znaczy. Nie blokuje to
+`ci`, a log wymienia te pliki. Nadal sprawdza je clang-tidy i `-Werror`.
+
+| Plik | Dlaczego |
+|---|---|
+| `apps/radar_provider/main.cc`, `object_list_host.cc` | limit pamięci 4 GiB; nagłówki ara::com |
+| `apps/fcw_consumer/object_list_receiver.cc`, `warning_publisher.cc` | limit pamięci 4 GiB; nagłówki ara::com |
+| `libs/scenario_reader/src/scenario_reader.cc` | brak kanarka: budżet grafu 20 nie wystarcza (F2-10b). Plik sprawdzają też testy z ASan i UBSan |
+| `apps/fcw_consumer/main.cc` | brak kanarka bez limitu pamięci i czasu; prawdopodobnie też budżet grafu, nie badane osobno |
+
+**Ostrzeżenia nieblokujące: 76**, wszystkie
+`-Wanalyzer-use-of-uninitialized-value` i wszystkie o zmiennej bez nazwy
+(`<unknown>`). Innych ostrzeżeń `-fanalyzer` nie zgłosił
+(`ostrzezenia.log`).
+
+| Plik | Zgłoszenia |
+|---|---|
+| `libs/fcw_core/include/fcw_core/expected.h` | 28 |
+| `apps/radar_provider/provider_app.cc` | 12 |
+| `apps/radar_provider/frame_conversion.cc` | 9 |
+| `libs/scenario_reader/src/scenario_reader.cc` | 8 |
+| `apps/fcw_consumer/type_conversion.cc` | 6 |
+| `libs/fcw_core/src/object_validator.cc` | 5 |
+| `libs/fcw_core/src/warning_logic.cc` | 4 |
+| bez położenia w pliku (`cc1plus`) | 4 |
+
+Dlaczego nie blokują: GCC 13 zgłasza tę regułę fałszywie przy zwracaniu obiektu
+przez wartość (D-018). Przejrzane miejsca z położeniem pasują do tego wzorca:
+funkcje tworzą i zwracają `Expected`, `Result` albo listę obiektów, a pola
+mają wartości. To ocena z czytania kodu. Nie potwierdza jej narzędzie do
+niezainicjowanej pamięci (MSan, Valgrind); ASan i UBSan takich błędów nie
+szukają.
+
+**`tests/integration/receiver.cc`** (odbiorca testowy z F3-02):
+
+| Kontrola w `ci` | Obejmuje `receiver.cc`? |
+|---|---|
+| format-check, cpplint | tak |
+| **clang-tidy** | **nie**, i log tego nie mówi |
+| `-fanalyzer`, no-exceptions | nie (obejmują tylko kod produkcyjny) |
+
+Powód: plik ma osobny projekt CMake budowany w kontenerze
+(`build/capi-test-receiver`), a `tests/integration` nie ma w `FCW_CAPI_DIRS`.
+Próba w kopii (`receiver.log`): po dodaniu katalogu clang-tidy przechodzi bez
+zgłoszeń, a podłożony pominięty `Result` i rzutowanie w stylu C dają exit 1.
+Dzisiejsza bramka z tymi samymi błędami daje exit 0.
+
+Propozycja (niewdrożona, sekcja 5): osobna lista katalogów tylko dla
+clang-tidy z `tests/integration`.
+
+**Skrypty Pythona i powłoki** nie mają analizy statycznej: 16 plików `.py` i 17
+`.sh` w repo (`skrypty.log`). W `ci` działają tylko testy dwóch z nich:
+`tests/integration/evaluate.py` i `extract_logs.py`.
+
+**Próby pominiętego testu** (kopia, preset `debug`, `proby_negatywne.log`):
+
+| Przypadek | Wynik |
+|---|---|
+| usunięte `build/debug/locale`, potem `ctest` i `no-skipped-tests` | `ctest` exit 0, `no-skipped-tests` exit 1 z nazwą testu i powodem |
+| `localedef` kończy się błędem, cały workflow | ostrzeżenie przy konfiguracji, workflow exit 1 |
+| brak pliku z wynikiem testów | exit 1 |
+| po naprawie, cały workflow | exit 0, 68 testów, 0 pominiętych |
+
+### F2-10b (2026-12-16), skuteczność `-fanalyzer`: podstawa obecnych ustawień
+
+Pliki z tabel podłożonych błędów nie zmieniły się od tej próby, więc jej
+wyniki nadal obowiązują.
 
 Logi: `~/OpenBot/Shared/fcw_logs/f2/f2-10b_*`. Repo: HEAD `0a0f6eb` + zmiany
 F2-10b.
@@ -429,12 +545,14 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10b)
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F3-05)
 
 - **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
 - **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
   `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
   `FCW_CAPI_DIRS` jednorazowo.
+- **`tests/integration/receiver.cc`** (F3-05).
+- **Skryptów Pythona i powłoki** (F3-05).
 - **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela w F2-10b).
   Log je wymienia; kod wyjścia 0.
 - **Części ścieżek w jednostkach skutecznych** (F2-10b).
@@ -542,6 +660,16 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
 
 ## 5. Otwarte
 
+- **`receiver.cc` w bramce clang-tidy (propozycja F3-05, do decyzji
+  Orkiestratora).** Nowa opcja `FCW_CAPI_TIDY_DIRS` = `tests/integration`:
+  - tylko clang-tidy. W `-fanalyzer` plik kończy się limitem pamięci, więc nic
+    by to nie dało;
+  - brak bazy z kontenera to błąd, tak jak dla aplikacji;
+  - koszt: przed `ci` w świeżej kopii potrzebny jest dodatkowy build w
+    kontenerze (komenda w `tests/integration/README.md`). Dlatego nie
+    wdrożono tego bez zgody. Sama analiza 10 jednostek z tym plikiem trwała 5 s.
+- **Python**: można dodać `ruff` albo `pyflakes` do venv i osobny cel. Wymaga
+  decyzji o narzędziu i regułach.
 - **Wdrożone w F2-02** (propozycja z F1-03): `-isystem` dla sysrootu i
   `gen/` (`cmake/FcwCapi.cmake`, także w CMake 3.16, gdzie sysroot jest
   katalogiem niejawnym; `flags.make`: `fcw_logs/f2/f2-02_capi_flags_make.txt`),

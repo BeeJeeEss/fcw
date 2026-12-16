@@ -54,13 +54,39 @@
       "configurePreset": "ci",
       "jobs": 1,
       "targets": ["format-check", "lint", "analyze"]
+    },
+    {
+      "name": "debug-no-skipped",
+      "configurePreset": "debug",
+      "targets": ["no-skipped-tests"]
+    },
+    {
+      "name": "release-no-skipped",
+      "configurePreset": "release",
+      "targets": ["no-skipped-tests"]
+    },
+    {
+      "name": "sanitizers-no-skipped",
+      "configurePreset": "sanitizers",
+      "targets": ["no-skipped-tests"]
+    },
+    {
+      "name": "ci-no-skipped",
+      "configurePreset": "ci",
+      "targets": ["no-skipped-tests"]
     }
   ],
   "testPresets": [
     {
       "name": "test-base",
       "hidden": true,
-      "output": { "outputOnFailure": true },
+      "environment": {
+        "LOCPATH": "${sourceDir}/build/${presetName}/locale"
+      },
+      "output": {
+        "outputOnFailure": true,
+        "outputJUnitFile": "${sourceDir}/build/${presetName}/fcw_ctest.xml"
+      },
       "execution": { "noTestsAction": "default" }
     },
     { "name": "debug", "inherits": "test-base", "configurePreset": "debug" },
@@ -83,7 +109,8 @@
       "steps": [
         { "type": "configure", "name": "debug" },
         { "type": "build", "name": "debug" },
-        { "type": "test", "name": "debug" }
+        { "type": "test", "name": "debug" },
+        { "type": "build", "name": "debug-no-skipped" }
       ]
     },
     {
@@ -91,7 +118,8 @@
       "steps": [
         { "type": "configure", "name": "release" },
         { "type": "build", "name": "release" },
-        { "type": "test", "name": "release" }
+        { "type": "test", "name": "release" },
+        { "type": "build", "name": "release-no-skipped" }
       ]
     },
     {
@@ -99,7 +127,8 @@
       "steps": [
         { "type": "configure", "name": "sanitizers" },
         { "type": "build", "name": "sanitizers" },
-        { "type": "test", "name": "sanitizers" }
+        { "type": "test", "name": "sanitizers" },
+        { "type": "build", "name": "sanitizers-no-skipped" }
       ]
     },
     {
@@ -109,6 +138,7 @@
         { "type": "configure", "name": "ci" },
         { "type": "build", "name": "ci" },
         { "type": "test", "name": "ci" },
+        { "type": "build", "name": "ci-no-skipped" },
         { "type": "build", "name": "ci-quality" }
       ]
     }

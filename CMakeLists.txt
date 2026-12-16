@@ -44,6 +44,7 @@ endif()
 if(FCW_BUILD_TESTS)
   enable_testing()
   include(FcwGoogleTest)
+  include(FcwTestLocale)
 endif()
 
 # Biblioteki bez ara:: (host i CAPI). scenario_reader używa expected.h

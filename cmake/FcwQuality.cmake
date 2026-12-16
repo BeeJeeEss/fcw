@@ -11,6 +11,8 @@
 #   lint          cpplint + no-exceptions + clang-tidy
 #   analyze       GCC -fanalyzer na jednostkach z libs/ i apps/
 #                 (host + kod z CAPI z buildu w kontenerze)
+#   no-skipped-tests  błąd, gdy w ostatnim ctest --preset jakiś test nie
+#                 działał; krok po testach w każdym workflow
 #
 # Zakres: FCW_QUALITY_DIRS, bez kodu generowanego (FCW_GENERATED_DIR_REGEX).
 # Brak narzędzia nie psuje konfiguracji: cel uruchamia się i kończy błędem
@@ -68,6 +70,13 @@ _fcw_quality_target(clang-tidy "clang-tidy"
 # analyze analizuje tylko kod produkcyjny (libs, apps), bez testów.
 _fcw_quality_target(analyze "GCC -fanalyzer"
   ARGS analyze --analyze-dirs libs apps ${_fcw_capi_args})
+
+# CTest z pominiętym testem kończy się kodem 0 i „100% tests passed”. Ten cel
+# czyta wynik zapisany przez preset testów i robi z pominięcia błąd.
+if(FCW_BUILD_TESTS)
+  _fcw_quality_target(no-skipped-tests "Testy: czy wszystkie działały"
+    ARGS no-skipped-tests --junit "${PROJECT_BINARY_DIR}/fcw_ctest.xml")
+endif()
 
 add_custom_target(lint COMMENT "lint = cpplint + no-exceptions + clang-tidy")
 add_dependencies(lint cpplint no-exceptions clang-tidy)

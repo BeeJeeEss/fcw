@@ -1,6 +1,6 @@
 # Build FCW
 
-Właściciel: Build & Quality. Stan: F2-10b (2026-12-16).
+Właściciel: Build & Quality. Stan: F3-05 (2026-12-16).
 
 ## Przygotowanie hosta (jednorazowo)
 
@@ -22,15 +22,27 @@ Odtworzenie venv od zera: komentarz na górze
 | Szybka pętla: configure + build + ctest | `cmake --workflow --preset debug` |
 | Release | `cmake --workflow --preset release` |
 | ASan + UBSan | `cmake --workflow --preset sanitizers` |
-| CI: build + ctest + format-check + lint + analyze | `cmake --workflow --preset ci` |
+| CI: build + ctest + kontrola pominiętych testów + format-check + lint + analyze | `cmake --workflow --preset ci` |
 | Krokami | `cmake --preset debug` → `cmake --build --preset debug` → `ctest --preset debug` |
 | Formatowanie: sprawdzenie / poprawa | `cmake --build --preset debug --target format-check` / `format` |
 | Lint (cpplint + no-exceptions + clang-tidy) | `cmake --build --preset debug --target lint` |
 | Sam zakaz wyjątków (REQ-17; bez buildu w kontenerze) | `cmake --build --preset debug --target no-exceptions` |
+| Czy w ostatnim `ctest --preset debug` działały wszystkie testy | `cmake --build --preset debug --target no-skipped-tests` |
 | Analiza GCC `-fanalyzer` | `cmake --build --preset debug --target analyze` |
 
 Katalogi budowania: `build/<preset>/` (w `.gitignore`).
 `compile_commands.json`: `build/<preset>/compile_commands.json`.
+
+**Pominięty test = błąd.** Każdy `cmake --workflow` ma po testach krok
+`no-skipped-tests`. Samo `ctest` kończy się kodem 0 także wtedy, gdy test był
+pominięty.
+
+**Locale pl_PL.UTF-8 dla testów.** Konfiguracja buduje je programem `localedef`
+do `build/<preset>/locale` (`cmake/FcwTestLocale.cmake`), bez roota. Presety
+testów podają ten katalog przez `LOCPATH`. Gdy log pokazuje „test NIE DZIAŁAŁ”,
+uruchom ponownie cały workflow, a przy ostrzeżeniu z konfiguracji sprawdź, czy
+host ma `localedef`, `gzip` i `/usr/share/i18n/locales/pl_PL`. Uruchomienie
+`ctest` bez presetu wymaga ręcznego `LOCPATH=<build>/locale`.
 
 Bez presetów (np. CMake 3.16 w kontenerze CAPI):
 
