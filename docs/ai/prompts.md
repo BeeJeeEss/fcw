@@ -2004,3 +2004,22 @@ W odpowiedzi: zmienione pliki, gotowa komenda dla Testera na każdy przypadek, w
 ```
 
 Wynik F3-06 (M-073): przyjęte. Orkiestrator przeczytał zmiany skryptów, przeliczył 11 przebiegów własnym skryptem z surowych plików, powtórzył testy skryptów, `ci` i `sanitizers`. Jedyny wynik nierozstrzygnięty (częstość ostrzeżeń, REQ-25) rozstrzygnął z czasu decyzji w logu (D-044).
+
+## M-075 · 2026-12-16 · Orkiestrator → Tester · F3-08 domknięcie REQ-25
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F3-06 przyjęte i na master (824022c). Przeliczyłem 11 przebiegów własnym skryptem, liczby się zgadzają. Zmiana okna REQ-25 na „od ramki 2” jest zgodna z treścią wymagania („bez zmian poziomu”).
+
+Zadanie F3-08: domknij REQ-25. Nie czeka na F3-07.
+
+1. Częstość ostrzeżeń przy błędzie w każdej ramce (D-044 w docs/decisions.md). Limiter (apps/fcw_consumer/rate_limited_log.cc, Allow) porównuje now_ns, a dla przyjętej listy ten sam now_ns jest w logu jako przyjeto_ns we wpisie „Publikacja” tuż przed Warn. Z 20261216T134411Z wyszło mi 1049,229, 1000,080 i 1000,054 ms, z 134821Z najmniej 1048,803 ms. Sprawdź to niezależnie, także w kodzie: czy to na pewno ten sam czas. Jeśli się zgadza, zmień w macierzy INCONCLUSIVE na PASS z tą podstawą i podaj, że znacznik logu sam progu nie rozstrzyga. Jeśli widzisz błąd w rozumowaniu, zgłoś go zamiast zmieniać wynik. Nowy przebieg nie jest potrzebny.
+2. Obiekt poza zasięgiem (REQ-10) nie daje wpisu Warn: jeden przebieg na Machine1 scenariuszem z takim obiektem w wielu ramkach, razem z poprawnym. Najpierw sprawdź, czy wystarczy plik z data/scenarios/. Użyj obecnego scripts/fcw_probe_run.sh (--log-task f3-08 --evaluate).
+3. Przegląd ścieżki błędu Initialize() i Deinitialize() w main.cc obu aplikacji według D-031: EXIT_FAILURE, bez ara::log i bez std::cerr. Podaj pliki i wiersze. Usterkę zgłoś, nie poprawiaj.
+4. Zaktualizuj wiersz REQ-25, sekcję „Do zrobienia w F3” i README, jeśli opis metody się zmienia.
+
+Integrator pracuje równolegle nad F3-07 (pliki scripts/*.next.sh i nowe w scripts/lib/ są jego). Każde użycie Machine1 i każdy build przez flock build/container.lock.
+Kryteria akceptacji: REQ-25 ma w macierzy wynik dla każdej części z dowodem, który odtworzę; testy skryptów przechodzą, jeśli je zmienisz; `ci` → exit 0.
+Dozwolone: tests/, docs/test-traceability.md, uruchamianie scripts/fcw_*.sh. Nie wolno: zmieniać aplikacji, bibliotek, config/, scripts/, kontraktu i źródeł CAPI, odtwarzać kontenera, commitować, pisać do ludzi, zapisywać logów w repo.
+Po F3-07 dostaniesz REQ-28, złe pliki i późnego odbiorcę.
+W odpowiedzi: wynik każdego punktu z liczbą i katalogiem, zmienione pliki, rzeczy niesprawdzone.
+```
