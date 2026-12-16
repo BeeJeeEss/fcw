@@ -89,6 +89,10 @@ Opcje:
   --clean             pelny build od zera
   --log-on-disk       log konsoli od razu w .run (przebieg porownawczy)
   --log-task NAZWA    katalog wynikow na hoscie (domyslnie probe)
+  --stop-file SCIEZKA plik wzgledem katalogu repo (np. build/fcw_live/stop);
+                      gdy powstanie, obserwacja konczy sie wczesniej i
+                      przebieg zatrzymuje sie zwyklym trybem (F3-13,
+                      scripts/fcw_live.sh); etykieta katalogu z "-live"
   --evaluate          na hoscie: extract_logs.py (bez --max-log-lag-ns, z
                       clock.csv z pomiaru), evaluate.py sequence --updates
                       (gdy jest wzorzec), fcw_frame_lag.py i zgodnosc
@@ -138,15 +142,18 @@ observe=60
 deploy=1
 clean=0
 log_task="probe"
+stop_file=""
 evaluate=0
 boot_timeout=60
 run_timeout=30
 args=("$@")
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --scenario | --state | --signal | --request | --log-task | --signal-mode)
+    --scenario | --state | --signal | --request | --log-task | --signal-mode | \
+      --stop-file)
       [[ $# -ge 2 ]] || die "$1 wymaga argumentu"
       case "$1" in
+        --stop-file) stop_file="$2" ;;
         --scenario) scenario="$2" ;;
         --state) state="$2" ;;
         --signal) signal_specs+=("$2") ;;
@@ -195,6 +202,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 nsig="${#signal_specs[@]}"
+if [[ -n "${stop_file}" ]]; then
+  [[ "${stop_file}" != /* && "/${stop_file}/" != */../* ]] \
+    || die "--stop-file: sciezka wzgledem repo, bez '..': ${stop_file}"
+  stop_path="${FCW_ROOT}/${stop_file}"
+fi
 [[ "${scenario_missing}" -eq 0 ]] || expect_fail=1
 [[ "${probes}" == 1 || "${probes}" == 2 ]] || die "--probes: 1 albo 2"
 [[ "${probe2_after_signal}" -eq 0 || ("${probes}" -eq 2 && "${nsig}" -gt 0) ]] \
@@ -316,6 +328,7 @@ if ! in_capi_container; then
   fi
   [[ -z "${probe2_at}" ]] || label="${label}-late${probe2_at}s"
   [[ "${fcw_log_on_disk}" -eq 0 ]] || label="${label}-disk"
+  [[ -z "${stop_file}" ]] || label="${label}-live"
   dest="${probe_task_root}/${log_task}/$(date -u +%Y%m%dT%H%M%SZ)-${label}"
   mkdir -p "${dest}"
   cp -r "${fcw_host_run_dir}/." "${dest}/"
@@ -381,7 +394,7 @@ apps_dir="$(cat "${apps_mark}" 2>/dev/null || echo '?')"
   echo "request ${request:--} after_s ${request_after}" \
     "after_exit_ms ${request_after_exit:--} retry ${request_retry}" \
     "fail_retry_ms ${fail_retry_ms}"
-  echo "observe_s ${observe} settle_s ${settle}"
+  echo "observe_s ${observe} settle_s ${settle} stop_file ${stop_file:--}"
 } >"${state_file}"
 
 rm -rf "${fcw_scenario_dir}"
@@ -1025,7 +1038,17 @@ if [[ "${last_action_s}" -ge 0 && $((last_action_s + settle)) -gt "${end_s}" ]];
   end_s=$((last_action_s + settle))
   step "obserwacja wydluzona do ${end_s} s (--settle ${settle} s po ostatniej akcji)"
 fi
-sleep_until "${end_s}"
+if [[ -z "${stop_file}" ]]; then
+  sleep_until "${end_s}"
+else
+  while [[ $((SECONDS - start_s)) -lt "${end_s}" ]]; do
+    if [[ -e "${stop_path}" ]]; then
+      step "zatrzymanie na zadanie (${stop_file}) po $((SECONDS - start_s)) s"
+      break
+    fi
+    sleep 0.2
+  done
+fi
 observe_ns="$(now_ns)"
 operator_lines+=("observe,${observe_ns},,,")
 step "observe ns ${observe_ns}"

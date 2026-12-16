@@ -79,6 +79,7 @@ fcw_capi_add_executable(radar_provider
   SOURCES
     main.cc
     provider_app.cc
+    object_list_host.cc
     frame_conversion.cc
     error_conversion.cc
   LINK_LIBRARIES
@@ -144,7 +145,8 @@ flock build/container.lock scripts/fcw_probe_run.sh --scenario PLIK [--scenario-
     [--state Running|ProviderOnly|ConsumerOnly|none] [--probes 1|2] [--probe2-after-signal] [--probe2-at S] \
     [--signal APP:KILL|TERM|SEGV|ABRT ...] [--signal-after S] [--signal-mode series|both|overlap] [--signal-gap S] \
     [--overlap-delay-ms MS] [--request STAN] [--request-after S | --request-after-exit MS] [--request-retry] \
-    [--fail-retry-ms MS] [--settle S] [--observe S] [--no-deploy] [--log-on-disk] [--log-task NAZWA] [--evaluate]
+    [--fail-retry-ms MS] [--settle S] [--observe S] [--no-deploy] [--log-on-disk] [--log-task NAZWA] [--evaluate] \
+    [--stop-file SCIEZKA]   # F3-13: plik wzgledem repo konczy obserwacje wczesniej (podglad na zywo)
 scripts/fcw_probe_eval.sh KATALOG_WYNIKOW      # extract_logs.py, evaluate.py sequence --updates, fcw_frame_lag.py, fcw_operator_check.py
 python3 -I scripts/lib/fcw_frame_lag.py ara_loader.log [capture.csv ...] [--limit-ms 5]
 python3 -I scripts/lib/fcw_operator_check.py extract/events.csv   # operator.csv zgodny z logiem EMD
@@ -169,4 +171,23 @@ Przebiegi z planu Testera (F3-07), każdy z prefiksem `flock build/container.loc
 - **Błędny plik.** Provider żyje ok. 70–90 ms na próbę, następna próba startuje ok. 1000 ms po końcu poprzedniej (Sleep FcwSM). Off, które dojdzie do SMD w czasie Sleep, zostaje skasowane przez `Running` z Recover (`Can't SetState`). Ponowienie z `--request-retry` idzie 1000 ms + `--fail-retry-ms` po końcu ostatniej próby, gdy Provider żyje.
 - **Odbiorca testowy po F3-09.** Kod różny od 0 albo sygnał u sondy jest błędem przebiegu (kod 1). Późny odbiorca (`--probe2-at`) działa: CAPI przy starcie wyszukiwania porównuje wersję, nie ID usługi, i zwraca dwa uchwyty tej samej instancji, które odbiorca przyjmuje. SIGABRT przy zamykaniu bez usługi Providera zniknął: odbiorca zatrzymuje wyszukiwanie nieoferowanej usługi osobno dla każdej usługi.
 - `clock.csv` (`offset_min_ns,offset_max_ns`) z pomiaru `scripts/lib/fcw_clock.py`: co sekundę MONOTONIC, REALTIME, MONOTONIC przez cały przebieg (ara SteadyClock = `std::chrono::steady_clock`). Konwersja w `fcw_probe_eval.sh` idzie bez `--max-log-lag-ns`, z tym plikiem.
-- Scenariusz spoza repo jest kopiowany do `config/fcw/.probe/` (w `.gitignore`). Wyniki z hosta: `${FCW_LOG_DIR:-~/OpenBot/Shared/fcw_logs}/f3/<log-task>/<czas UTC>-<stan>[-app-SYG][-disk]/`.
+- Scenariusz spoza repo jest kopiowany do `config/fcw/.probe/` (w `.gitignore`). Wyniki z hosta: `${FCW_LOG_DIR:-~/OpenBot/Shared/fcw_logs}/f3/<log-task>/<czas UTC>-<stan>[-app-SYG][-disk][-live]/`.
+
+## Podgląd na żywo
+
+Dodatek demonstracyjny poza REQ (F3-13, D-046): duży kolorowy poziom ostrzeżenia w terminalu. Źródłem jest `capture.csv` niezależnego odbiorcy testowego, aplikacje FCW są bez zmian. Tylko biblioteka standardowa Pythona.
+
+```bash
+scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv            # na żywo; Ctrl+C kończy
+scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv --log 5    # + 5 ostatnich wpisów logu ara (od Info)
+scripts/fcw_live.sh --replay KATALOG_WYNIKOW/capture.csv [--speed 2]   # odtworzenie bez Machine1
+scripts/fcw_live.sh --replay KATALOG_WYNIKOW/capture.csv --dump        # wsadowo: wiersz na notyfikację i GET
+scripts/fcw_log_color.sh [--no-follow] [--min-level Warn] [PLIK|-]     # kolorowy log ara; bez PLIKU log bieżącego przebiegu
+python3 scripts/lib/fcw_live_view_test.py                              # testy parsera i porównanie --dump z przebiegiem F3-06
+```
+
+- **Ekran.** Poziom z `DriverWarning` (wiersze `warning` i `get`): `kNone` zielony, `kPreliminary` żółty, `kCollision` czerwony, `kUnavailable` i „brak danych” szare. Wartość spoza 0–3 to `kUnavailable` z surową wartością w nawiasie. Pod poziomem: wiek ostatniej notyfikacji, liczba notyfikacji, liczba obiektów ostatniej listy i najbliższy obiekt (odległość, prędkość względna, TTC). TTC liczone jest tylko do podglądu (wzór z REQ-01/02, `kMinClosingSpeedMps` 0,1) i nie wpływa na poziom. Odświeżanie co 0,1 s.
+- **Start.** `fcw_live.sh` bierze `build/container.lock` na cały przebieg (czeka, gdy zajęta) i uruchamia `fcw_probe_run.sh --observe 300 --stop-file build/fcw_live/stop --log-task live`. Wdrożenie pary z odbiorcą idzie tylko, gdy go brak (`--deploy` wymusza, `--no-deploy` pomija). Najdłużej `--max` s (domyślnie 300, limit miejsca w `/dev/shm`).
+- **Ctrl+C** kończy podgląd, tworzy plik stopu i czeka na zwykły koniec przebiegu: sondy Off, `fcw_stop.sh`, kopia logu i CSV, sprzątanie `/dev/shm`. Strumienie z kontenera (`tail -F`) kończą się same po pliku stopu. Wyniki: `${FCW_LOG_DIR:-~/OpenBot/Shared/fcw_logs}/f3/live/<czas UTC>-Running-live/`, a w nim także `live.log` (wyjście przebiegu) i `screen.txt` (zrzut tekstowy ekranu bez kolorów przy każdej zmianie poziomu). Kod wyjścia to kod `fcw_probe_run.sh`.
+- **Opóźnienie na żywo.** Odbiorca zapisuje wiersze danych przez bufor pliku (flush tylko przy znacznikach), więc trafiają one do podglądu porcjami co kilka sekund. Podgląd odtwarza je w tempie `receive_ns` z opóźnieniem równym rozrzutowi porcji (pokazane na ekranie, zwykle 5–10 s). Kolejność poziomów jest zachowana. Między porcjami zostaje ostatni poziom z dopiskiem „czekam na kolejną porcję”. Na żywo „brak danych” pojawia się po ok. 11 s bez nowych wierszy, w `--replay` po 1 s bez notyfikacji.
+- **Kolory** tylko na terminalu. `NO_COLOR` (niepuste), `--no-color` albo wyjście do pliku lub potoku wyłącza kolory. Bez terminala podgląd wypisuje jeden wiersz na zmianę poziomu. Log: Error i Fatal czerwone, Warn żółte, Debug i Verbose przygaszone. `fcw_log_color.sh` tylko czyta i nie bierze blokady.
