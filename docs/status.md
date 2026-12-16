@@ -32,7 +32,9 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-13 | Integrator CAPI | Prawdziwa para na Machine1: kolejność startu, restart Providera (D-032), SIGTERM tuż po znalezieniu usługi (M-054) | zrobione, przyjęte: obie kolejności startu po 3 przebiegi, 2 × 5 restartów Providera przy jednym procesie Consumera (degradacja 151 ms po ostatniej ramce, powrót przy pierwszej liście, poziomy zgodne), 78 zamknięć 0–163 ms po znalezieniu usługi: kod 0, najdłużej 138 ms. Orkiestrator policzył to osobno z surowych logów, powtórzył restart na `cut_in.csv` (3 ×) i start Providera jako pierwszego na `open_acc_low_ttc.csv` (2 ×), sprawdził, że ocena odrzuca zły oczekiwany poziom, `ci` → exit 0. Provider pierwszy: ramki wysłane przed znalezieniem usługi przepadają. Po SIGKILL Provider nie wstaje sam (D-036). 5 prób startu z F2-11 robił `fcw_set_state`, poprawione. Uwagi → F2-13a. Nie sprawdzono: SIGKILL Consumera, pracy pod obciążeniem |
 | F2-13a | Integrator CAPI | Skrypty po F2-15: nowe teksty logów w `fcw_pair_test.sh` i `fcw_pair_eval.py`; `--stop-frame` sprawdzany także tam, gdzie nie jest używany (krótki scenariusz kończy się błędem); `fcw_run.sh` zostawia `/tmp/fcw_run` | zaplanowane, po F2-15 |
 | F2-15 | Developer Consumer | Teksty logów Consumera i domeny błędów po polsku (D-035, M-055) | zlecone |
-| dalej | Audytor, Orkiestrator | Audyt F2 i `docs/learning.md` dla F2, po F2-10b, F2-13a i F2-15 | zaplanowane |
+| F2-16 | Integrator CAPI | Automatyczne wznawianie po awarii: próba i wdrożenie w konfiguracji platformy (D-037, M-056) | zlecone |
+| F2-17 | Architekt | Wymaganie o wznawianiu po awarii i nowa wersja kontraktu, do zgody ludzi (D-037) | zaplanowane, po F2-16 |
+| dalej | Audytor, Orkiestrator | Audyt F2 i `docs/learning.md` dla F2, po F2-10b, F2-13a, F2-15, F2-16 i F2-17 | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 

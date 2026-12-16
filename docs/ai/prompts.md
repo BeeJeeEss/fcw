@@ -1558,3 +1558,47 @@ Dozwolone: apps/fcw_consumer/, libs/fcw_error_domain/. Bez commitów, zatwierdza
 W odpowiedzi: tabela „było → jest” dla wszystkich tekstów, komendy z wynikami, ścieżka do logu, czego nie sprawdziłeś.
 REQ: REQ-17, REQ-25, REQ-27; D-035.
 ```
+
+## P-013 · 2026-12-16 · Ludzie → Orkiestrator · Wznawianie po awarii
+
+> Nich platforma sama wznawia w przypadku awarii
+
+Zmienia D-036 → D-037.
+
+## M-056 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-16 wznawianie po awarii
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Zadanie F2-16: platforma sama wznawia aplikacje po awarii (D-037).
+
+Skąd: ludzie poprosili 2026-12-16: „Niech platforma sama wznawia w przypadku awarii”. To ich zgoda na funkcję, którą odłożyliśmy w D-036. Żadne REQ jeszcze jej nie opisuje; wymaganie napisze Architekt na podstawie Twojego wyniku (F2-17). Dlatego ważne są zmierzone fakty i granice.
+
+Cel: po awarii radar_provider albo fcw_consumer proces wstaje sam, bez żądania z zewnątrz, także po kolejnych awariach. Mechanizm ma być w platformie (SM/EM przez konfigurację), nie w skrypcie pilnującym na hoście ani w kontenerze.
+
+Co przeczytałem w kodzie CAPI (nic nie uruchamiałem, sprawdź sam):
+- Po SIGKILL SM woła StateMachine::ErrorRecovery() dla FcwGroupSM z executionError 0 i kończy na „anyErrRecoveryState_ … is invalid”, bo stan odzyskiwania nie jest skonfigurowany.
+- sm/sm/src/smd/src/config/state_machine_config.cpp, od ok. 628: reguła RequestError z CompareValue ANY ustawia ten stan; konkretny kod błędu trafia do errorRecoveryTable.
+- Wzór modelu: isoft/arxmls/models/development_machines/machine1/common/simple_module_instantiations/sm.arxml, wiersze 208-221 (EM_ErrorRecovery).
+- FcwGroupSM tworzy sam SM (state_machine_manager.cpp, ok. 150-165), bo żadna skonfigurowana maszyna stanów nie zarządza FcwGroup. Reguła potrzebuje prawdopodobnie własnej maszyny stanów w naszym modelu.
+- Główne ryzyko: _canTransitionTo() odrzuca przejście do tego samego stanu, gdy poprzednie się udało (kAlreadyInState). Reguła ANY → Running w stanie Running więc prawdopodobnie nic nie zrobi, a osobny stan odzyskiwania może zadziałać tylko raz. Druga i trzecia awaria z rzędu to najważniejsza próba.
+- state_machine.cpp, ok. 1132-1144: gdy odzyskiwanie się nie udało, a błąd jest ten sam, SM dalej nie próbuje. To może być ochrona przed pętlą, ale może też blokować późniejsze wznowienia.
+
+Zrób:
+1. Najpierw najmniejsza próba: czy konfiguracja wystarcza i czy działa przy drugiej i trzeciej awarii. Jeśli nie, opisz warianty (co, gdzie, koszt, ryzyko) i swoją rekomendację i skończ na tym. Wariantu wymagającego zmiany CAPI, kodu aplikacji albo nowego procesu nie wdrażaj bez mojej odpowiedzi.
+2. Jeśli wystarcza, wdróż w config/ i scripts/ i sprawdź na prawdziwej parze, z logami:
+   a) SIGKILL Providera 5 razy w jednym uruchomieniu: wznowiony za każdym razem, czas od sygnału do kRunning i do pierwszej listy, pid Consumera bez zmian albo informacja, że też jest restartowany;
+   b) to samo dla SIGKILL Consumera;
+   c) SIGKILL obu naraz;
+   d) awaria w trakcie trwającego wznawiania;
+   e) pętla: błędny plik scenariusza (kod 1 przed kRunning) i proces zabijany zaraz po każdym starcie. Podaj liczbę prób, odstępy i czy coś je ogranicza;
+   f) Off i zwykłe zatrzymanie nie wywołują wznowienia; kod 0 jak w F2-13;
+   g) ProviderOnly i ConsumerOnly: awaria nie może uruchomić drugiej aplikacji. Jeśli tego nie da się uzyskać, napisz to wprost;
+   h) SIGTERM spoza EM (term-direct): co się teraz dzieje;
+   i) awaria w FcwGroup nie zmienia stanu MachineFG i innych grup.
+3. Powtórz provider-first, consumer-first, restart i term z F2-13: wynik bez regresji. Przypadek kill w fcw_pair_test.sh dopasuj do nowego zachowania.
+4. Uzupełnij skill capi-integration: jak to jest skonfigurowane i jakie ma granice.
+
+Zasady: źródeł CAPI i katalogów apps/, libs/, docs/, model/ nie zmieniasz. Kontenera nie odtwarzasz. Równolegle Developer Consumer robi F2-15 (apps/fcw_consumer, libs/fcw_error_domain): jego zmian nie ruszasz ani nie cofasz, każde użycie kontenera i każde ci przez flock build/container.lock. Teksty logów Consumera mogą się zmienić w trakcie na polskie; poprawki ocen pod nowe teksty to F2-13a, dostaniesz je osobno. Logi do ~/OpenBot/Shared/fcw_logs/f2/f2-16/. Bez commitów. Do ludzi nie piszesz.
+
+Gotowe, gdy: w odpowiedzi jest tabela a–i (wynik, liczby, ścieżka do logu), lista zmienionych plików, granice rozwiązania (limit prób albo jego brak, czas powrotu) i to, czego nie sprawdziłeś. Jeśli utkniesz w punkcie 1, warianty z rekomendacją też są pełnym wynikiem.
+REQ: REQ-15, REQ-22, REQ-26; D-037 (zastępuje D-036).
+```
