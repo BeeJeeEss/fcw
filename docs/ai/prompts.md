@@ -1929,3 +1929,21 @@ Kryteria akceptacji: w czystej kopii repo `ci` i `sanitizers` → exit 0, 68 tes
 Dozwolone: cmake/, główny CMakeLists.txt, CMakePresets.json, .clang-tidy, CPPLINT.cfg, reports/ (poza audit.md), pliki tymczasowe poza repo. Nie wolno: instalować pakietów systemowych, zmieniać aplikacji, bibliotek, tests/, config/, scripts/ i kontraktu, osłabiać reguł jakości, uruchamiać platformy, commitować, pisać do ludzi. Integrator mierzy teraz czasy na Machine1 (F3-04), dlatego buildy uruchamiaj tylko przez `flock build/container.lock` w katalogu głównego repo (także dla kopii) i nie trzymaj blokady bez potrzeby.
 W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
 ```
+
+Wynik F3-05 (M-071): przyjęte. Orkiestrator powtórzył `ci`, `sanitizers` i próbę z usuniętym locale. Luka: odbiorca testowy poza clang-tidy → D-043, M-072.
+
+## M-072 · 2026-12-16 · Orkiestrator → Build & Quality · F3-05a odbiorca testowy w bramce clang-tidy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F3-05 przyjęte i na master. Zadanie F3-05a: obejmij tests/integration/receiver.cc bramką clang-tidy (D-043), tak jak proponujesz w reports/static-analysis.md, sekcja 5.
+
+1. Opcja FCW_CAPI_TIDY_DIRS = tests/integration, tylko clang-tidy, bez -fanalyzer. Baza z build/capi-test-receiver.
+2. Brak bazy albo brak receiver.cc w bazie to błąd z komunikatem, który podaje gotową komendę buildu odbiorcy (jest w tests/integration/README.md).
+3. reports/build.md: w kroku przygotowania świeżej kopii dopisz ten build. reports/static-analysis.md: popraw zakres i liczby z uruchomienia.
+
+Kryteria akceptacji: `ci` → exit 0, w logu clang-tidy 22 jednostki, w tym receiver.cc; podłożony w kopii pominięty Result w receiver.cc → exit 1; brak bazy → exit 1 z komendą; `sanitizers` działa dalej bez bazy odbiorcy.
+Dozwolone i zakazane: jak w M-071. W drzewie są niezacommitowane zmiany Integratora w scripts/ i config/ (F3-04), nie ruszaj ich. Każdy build pod blokadą build/container.lock, krótko, bo Integrator mierzy.
+W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
+```

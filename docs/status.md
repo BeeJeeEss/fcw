@@ -13,7 +13,8 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-02a | Tester | Odbiorca: pusta kolejka, odbiór przez handler, zamykanie; skrypt zamieniający logi na dane do oceny (M-068) | zrobione, przyjęte: Orkiestrator przeczytał kod, powtórzył build odbiorcy z CAPI (exit 0, 0 ostrzeżeń), 17 testów skryptów, `ci` i `sanitizers` (exit 0; 67 zaliczonych, 1 pominięty). Nie uruchomiono na Machine1 → F3-04 |
 | F3-03 | Developer Consumer | Wpis Debug z czasem przed i po każdej publikacji DriverWarning, potrzebny do REQ-14 i REQ-20 (D-041, M-069) | zrobione, przyjęte: Orkiestrator przeczytał zmianę, powtórzył build z CAPI (exit 0, 0 ostrzeżeń), `ci` i `sanitizers` (exit 0). Wpisów w działającej parze jeszcze nie sprawdzono → F3-04 |
 | F3-04 | Integrator CAPI | Logi w pamięci podczas przebiegów (D-042) i wdrożenie odbiorcy testowego na Machine1 (M-070) | w toku |
-| F3-05 | Build & Quality | Test przecinka dziesiętnego pomijany w `ci` (brak locale `pl_PL.UTF-8`), odświeżenie `reports/static-analysis.md` (M-071) | w toku |
+| F3-05 | Build & Quality | Test przecinka dziesiętnego pomijany w `ci` (brak locale `pl_PL.UTF-8`), odświeżenie `reports/static-analysis.md` (M-071) | zrobione, przyjęte: Orkiestrator powtórzył `ci` i `sanitizers` (exit 0, 68 testów, 0 pominiętych) i usunął locale: kontrola pominiętych testów kończy się błędem. clang-tidy 21 jednostek bez uwag, `-fanalyzer` skuteczny w 10 z 16 (D-030), 76 ostrzeżeń nieblokujących ocenionych z kodu jako fałszywe |
+| F3-05a | Build & Quality | Odbiorca testowy w bramce clang-tidy (D-043, M-072) | w toku |
 | dalej | Tester | Przebiegi integracyjne, pomiary, REQ-28, obciążenie (D-038) | czeka na F3-04 |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
