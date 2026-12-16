@@ -25,3 +25,14 @@ if(TARGET fcw::scenario_reader)
   target_compile_definitions(scenario_reader_test PRIVATE
     FCW_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/data/scenarios")
 endif()
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME fcw_integration_evaluator_test
+  COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/integration/evaluate_test.py")
+set_tests_properties(fcw_integration_evaluator_test PROPERTIES LABELS unit)
+
+add_test(NAME fcw_integration_extract_logs_test
+  COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/integration/extract_logs_test.py")
+set_tests_properties(fcw_integration_extract_logs_test PROPERTIES LABELS unit)

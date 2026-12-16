@@ -81,6 +81,12 @@ porównaniu przed poprawkami.
 
 ## Do zrobienia w F3
 
+Plan prób Machine1, kod niezależnego odbiorcy i ocena CSV są w
+[tests/integration/README.md](../tests/integration/README.md). Zaliczenie
+przypadków integracyjnych wymaga uruchomienia sondy na platformie i
+zachowania wskazanego śladu pomiarowego. Do REQ-20 potrzebne są znaczniki
+przed i po pierwszym udanym `Update()` dla każdej mierzonej listy.
+
 - Uruchomić niezależne Proxy ObjectList i odbiorcę DriverWarning. Porównać
   pola i liczbę ramek, sprawdzić scenariusz i stan początkowy, późną
   subskrypcję oraz `Get()` (REQ-13, REQ-15, REQ-22, REQ-24, REQ-27).
