@@ -92,3 +92,4 @@ sprawdzono 21 poprawnych plików i 12 pozycji indeksu.
   oraz ignorowaniu brakujących wierszy danych. Każda zmiana spowodowała
   porażkę odpowiedniego testu i kod 8 w CTest. Przed zmianami wszystkie
   trzy testy przeszły.
+- F2-08a dodało siedem przypadków do istniejących testów czytnika: trzy niepoprawne sekwencje UTF-8, dwa powtórzone klucze nagłówka, komentarz z pięcioma polami i pustą jakość. Przebiegi `ci` i `sanitizers` zaliczyły po 66/66 testów z kodem 0.

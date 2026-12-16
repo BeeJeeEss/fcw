@@ -263,8 +263,10 @@ TEST_F(ScenarioReaderFileTest, RejectsInvalidUtf8AndBomAtTheOffendingLine) {
   const std::string good_prefix =
       std::string(kMetadataPrefix) + "1\n# source: synthetic ";
   const std::string suffix = std::string("\n") + kColumns + kFirstRow;
-  for (const char* invalid : {"\xC3(", "\x80", "\xC0\xAF", "\xED\xA0\x80",
-                              "\xF4\x90\x80\x80", "\xE2\x82", kBom}) {
+  for (const char* invalid :
+       {"\xC3(", "\x80", "\xC0\xAF", "\xE0\x80\x80", "\xF0\x80\x80\x80",
+        "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xF5\x80\x80\x80", "\xE2\x82",
+        kBom}) {
     std::string bytes = good_prefix;
     bytes.append(invalid).append(suffix);
     ExpectRejected(bytes, Code::kInvalidText, 4);
@@ -319,6 +321,10 @@ TEST_F(ScenarioReaderFileTest, RejectsUnknownDuplicateAndMisplacedKeys) {
                  Code::kInvalidHeader, 5);
   ExpectRejected(Header("1") + "# source: duplicate\n" + kColumns + kFirstRow,
                  Code::kInvalidHeader, 5);
+  ExpectRejected(Header("1") + "# cycle_period_ms: 50\n" + kColumns + kFirstRow,
+                 Code::kInvalidHeader, 5);
+  ExpectRejected(Header("1") + "# row_count: 1\n" + kColumns + kFirstRow,
+                 Code::kInvalidHeader, 5);
   ExpectRejected("# source: synthetic\n" + std::string(kMetadataPrefix) +
                      "1\n" + kColumns + kFirstRow,
                  Code::kInvalidHeader, 1);
@@ -367,9 +373,12 @@ TEST_F(ScenarioReaderFileTest, RejectsMissingOrIncorrectColumns) {
 TEST_F(ScenarioReaderFileTest, RejectsInvalidRowsAndEmptyListConflicts) {
   for (const char* row :
        {"\n", "# inserted comment\n", "0,1,40,90\n", "0,1,40,-10,90,extra\n",
-        "0,1,40,,90\n", ",1,40,-10,90\n", ",,,,\n"}) {
+        "0,1,40,,90\n", "0,1,40,-10,\n", ",1,40,-10,90\n", ",,,,\n"}) {
     ExpectRejected(Document("1", row), Code::kInvalidRow, 6);
   }
+  ExpectRejected(Document("3", std::string(kFirstRow) + "#0,1,40,-10,90\n"
+                                                        "50,1,39,-10,90\n"),
+                 Code::kInvalidRow, 7);
   for (const char* rows :
        {"0,,,,\n0,,,,\n", "0,,,,\n0,1,40,-10,90\n", "0,1,40,-10,90\n0,,,,\n"}) {
     ExpectRejected(Document("2", rows), Code::kInvalidRow, 7);
