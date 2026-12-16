@@ -11,15 +11,17 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | ID | Agent | Zadanie | Status |
 |---|---|---|---|
 | F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 2 ważne, 2 drobne. AUD-12, 13, 14 poprawione przez Orkiestratora; AUD-11 czeka na ludzi (Q-009), do tego czasu obowiązuje reguła w AGENTS.md |
-| F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zlecone |
-| F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zlecone |
+| F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zrobione, przyjęte (na atrapach): `Running`, `ProviderOnly`, `ConsumerOnly` → kRunning, 53 z 53 list, kod 0 w 69–115 ms po SIGTERM, 0 ostrzeżeń w buildzie. Orkiestrator sprawdził logi i to, że ocena logów wykrywa zły kod wyjścia, za długi stop, pusty log i brak procesu. Wymaga `cmake/FcwCapi.cmake` z F2-02. Nie sprawdzono: prawdziwych aplikacji, wymuszonego kill po EXIT-TIMEOUT, pracy pod obciążeniem. Decyzja: D-028 |
+| F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | w toku; uzupełnienie po F2-01 (M-044) |
 | F2-03 | Developer Consumer | `fcw_core`: wszystkie nagłówki publiczne, CMake, `ttc` (M-036) | zrobione, przyjęte: `ci` → exit 0, 6 z 6 nagłówków kompiluje się osobno, stałe zgodne z wymaganiami (sprawdzone przez Orkiestratora). Testów jednostkowych jeszcze nie ma (F2-07). Decyzja: D-026 |
 | F2-04 | Data engineer | Scenariusze, oczekiwane wyniki, pliki błędne, walidator (M-037) | zrobione, przyjęte: 21 scenariuszy, 8 plików błędnych; zestaw odtworzony dwa razy, identyczny z repo, walidator → exit 0. Orkiestrator porównał oczekiwane wyniki z `fcw_core`: 2643 ramki, 0 różnic (2 ramki `any` bez porównania poziomu) |
-| F2-04a | Data engineer | Wyrównanie czytnika w Pythonie do D-027, 2 nowe pliki błędne (M-041) | zlecone |
+| F2-04a | Data engineer | Wyrównanie czytnika w Pythonie do D-027, 2 nowe pliki błędne (M-041) | zrobione, przyjęte: 21 poprawnych, 10 odrzuconych zgodnie z indeksem, zestaw odtworzony bez różnic |
 | F2-05 | Developer Consumer | Reszta `fcw_core`: `object_validator`, `warning_logic`, komentarz D-025 (M-038) | zrobione, przyjęte: w czystej kopii repo `ci` i `sanitizers` → exit 0, clang-tidy i analyze 3 z 3 plików, własna próba Orkiestratora 44 z 44 sprawdzeń (progi, histereza, remisy, timeout, obie kolejności D-025). 11 nieblokujących ostrzeżeń analizatora przy `Expected`, prawdopodobnie fałszywych (D-018). Testy jednostkowe: F2-07 |
-| F2-06 | Developer Provider | `libs/scenario_reader` (M-039) | zlecone |
-| F2-07 | Tester | Testy jednostkowe `fcw_core`, `docs/test-traceability.md` (M-040) | zlecone |
-| dalej | Developer Consumer, Developer Provider, Tester | `fcw_error_domain` i aplikacje (po F2-02), testy `scenario_reader` (po F2-04 i F2-06) | zaplanowane |
+| F2-06 | Developer Provider | `libs/scenario_reader` (M-039) | zrobione, przyjęte: `ci` i `sanitizers` → exit 0. Orkiestrator porównał czytnik C++ z Pythonem na 20 032 plikach (ASan/UBSan): wszystkie różnice to 2 przypadki nieopisane w kontrakcie, dopisane do D-027 (10, 11) i zlecone jako F2-04b. Do `ci` wchodzi z F2-02 (główny CMakeLists.txt). `-fanalyzer` nie analizuje skutecznie `scenario_reader.cc` i `warning_logic.cc`; clang-tidy przechodzi |
+| F2-07 | Tester | Testy jednostkowe `fcw_core`, `docs/test-traceability.md` (M-040) | zrobione, przyjęte: 41 testów, `ci` i `sanitizers` → exit 0, macierz zgodna z plikami testów. Próba Orkiestratora: 27 z 30 zepsutych wersji `fcw_core` wykrytych, 2 równoważne oryginałowi, 1 luka (cofnięty zegar w `CheckTimeout`) → F2-08 |
+| F2-04b | Data engineer | Dwie ostatnie różnice czytnika w Pythonie (M-042) | zlecone |
+| F2-08 | Tester | Testy jednostkowe `scenario_reader`, test cofniętego zegara (M-043) | zlecone |
+| dalej | Developer Consumer, Developer Provider | `fcw_error_domain`, potem `radar_provider` i `fcw_consumer` (po F2-02) | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
 
@@ -90,9 +92,6 @@ Developerzy i Tester: bez zadań w F0.
 Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
 - Kandydat do następnej wersji kontraktu, tylko za zgodą ludzi (Architekt, 2026-12-16): w `model/scenario_format.md`, sekcja 6, dopuścić `any` także dla ramki przyjętej 150 albo 200 ms po ostatniej przyjętej, gdy histereza i powrót z degradacji dają różny poziom, oraz w następnych ramkach, aż oba warianty się zrównają. To zmiana reguły, więc nie wchodzi w Q-009 (tam tylko opis znacznika). Na razie wystarcza D-025; Architekt niezależnie doszedł do tego samego.
-- F2, zlecone jako F2-04a (D-027): walidator Data engineera inaczej klasyfikuje katalog, `row_count` i `time_ms` ponad `uint64`. Wyrównać do D-027. W `data/scenarios/invalid/` nie ma takich plików.
-- F2, zlecenie testów `scenario_reader` dla Testera: podać D-027.
-- F2, odbiór F2-05 i F2-07 (D-025, wpisane do zleceń): komentarz w `warning_logic.h` ma mówić, że do degradacji wprowadza tylko `CheckTimeout`; testy jednostkowe obu kolejności wywołań przy 150 ms, z `kCollision` i TTC 3,4 s.
 - Architekt: propozycja odwzorowania Open ACC na kontrakt (`distance_m` = IVS, `rel_speed_mps` = lider − naśladowca, ujemna przy zbliżaniu) w `tools/scenario_gen/open_acc_report.md`; do ustalenia zapis TTC przy równej prędkości i oddalaniu.
 - F1-01, Integrator CAPI (zrobione, przyjęte; percentyle przeliczone niezależnie przez Orkiestratora z CSV): 12000 z 12000 próbek. Odbiór przez handler: p99 ok. 1,2 ms, max 9,5 ms. Odpytywanie co 20 ms: p99 20,8 ms, ok. 95 % poniżej 20 ms. `Update()` bez zmiany wartości wysyła notyfikację (60 z 60). Szczegóły: skill capi-integration, sekcja j.
 - F1-02, Architekt (zrobione, przyjęte; diff i liczby sprawdzone przez Orkiestratora z CSV): DRAFT v0.1.5. DEC-12 gotowa do decyzji ludzi: field, 20 ms, odbiór przez handler. Suma zmierzonych maksimów przesłania i wysłania ostrzeżenia to ok. 18,5 ms, bez obliczeń, które nie są jeszcze zmierzone.

@@ -1201,3 +1201,59 @@ Dozwolone katalogi: tools/scenario_gen/, data/scenarios/. Nie czytasz libs/ ani 
 W odpowiedzi: lista plików, komendy z wynikami, pozostałe różnice wobec D-027, otwarte pytania.
 REQ: 13, 27.
 ```
+
+## M-042 · 2026-12-16 · Orkiestrator → Data engineer · F2-04b dwie ostatnie różnice czytników
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F2-04a jest przyjęte i zacommitowane.
+
+Zadanie F2-04b: dwie ostatnie różnice między tools/scenario_gen/scenario_format.py a czytnikiem w C++. Orkiestrator porównał oba na 20 000 losowo zepsutych plików; poza tymi dwoma przypadkami kod i wiersz były zawsze takie same. Zasady dopisane do D-027, punkty 10 i 11.
+
+Do zrobienia:
+1. Wartość metadanych zaczynająca się od spacji, tabulatora, VT lub FF → kInvalidHeader w tym wierszu (dziś przyjmowana, np. „# source:  abc” z dwiema spacjami). To obejmuje też wartość z samych takich znaków.
+2. Bajty EF BB BF w dowolnym miejscu wiersza → kInvalidText w tym wierszu (dziś tylko na jego początku).
+3. Dwa pliki w data/scenarios/invalid/ z wpisami w index.csv, tworzone przez generator.
+
+Kryteria akceptacji: dwa przebiegi generatora dają identyczne pliki, istniejące scenariusze i expected bez zmian co do bajta, walidator rc=0 (21 poprawnych, 12 odrzuconych zgodnie z indeksem), każdy plik z invalid/ osobno rc≠0.
+Dozwolone katalogi: tools/scenario_gen/, data/scenarios/. Nie czytasz libs/ ani apps/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, otwarte pytania.
+REQ: 13, 27.
+```
+
+## M-043 · 2026-12-16 · Orkiestrator → Tester · F2-08 testy scenario_reader
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. F2-07 jest przyjęte: 41 testów, w próbie Orkiestratora wykryły 27 z 30 celowo zepsutych wersji fcw_core. Dwie z pozostałych są równoważne oryginałowi, trzecia to punkt 1.
+
+Zadanie F2-08: testy jednostkowe scenario_reader i jeden brakujący test fcw_core.
+
+Wejście: model/scenario_format.md v1.0, docs/architecture.md v1.0 (2.1, 2.2), D-026 i D-027 (docs/decisions.md, 11 punktów), nagłówki libs/scenario_reader/include/scenario_reader/*.h, data/scenarios/ z README.md i invalid/index.csv. Nie czytasz libs/scenario_reader/src/ ani libs/fcw_core/src/. Oczekiwane wartości bierzesz z kontraktu i z index.csv, nie z wyniku programu.
+
+Do zrobienia:
+1. WarningLogic::CheckTimeout z now_ns mniejszym niż czas ostatniej przyjętej listy: brak degradacji, poziom zachowany w następnej decyzji.
+2. tests/scenario_reader_test.cc, osobny plik wykonywalny: każdy z 10 kodów ScenarioErrorCode z numerem wiersza; wszystkie punkty D-027; kolejność błędów w jednym wierszu; pierwszy błąd w pliku wygrywa.
+3. Poprawne dane: przykład z sekcji 1 formatu pole po polu; pusta lista; 33 obiekty w ramce; NaN, inf, -inf, -0.0 i liczba subnormalna; granice id, quality_pct; wszystkie scenariusze z data/scenarios/ dają poprawny wynik.
+4. Wszystkie pliki z data/scenarios/invalid/ odrzucone z kodem i wierszem z index.csv. Listę czytaj z index.csv, bo Data engineer dodaje teraz dwa pliki (F2-04b).
+5. Niezależność od ustawień językowych: LC_NUMERIC z przecinkiem, jeśli jest w systemie, inaczej GTEST_SKIP z powodem.
+6. docs/test-traceability.md: REQ-13 i REQ-27, część unit; liczba testów.
+
+Katalog z danymi podaj do testu przez CMake, nie przez katalog roboczy. Pliki tymczasowe poza repo, sprzątane po teście.
+Gdy test nie przechodzi, nie zmieniaj oczekiwanej wartości pod kod. Zgłoś mi: dane, oczekiwane, otrzymane.
+Cel fcw::scenario_reader włącza główny CMakeLists.txt od Build & Quality (jest w katalogu roboczym, jeszcze niezacommitowany). W tests/CMakeLists.txt rejestruj ten test tylko, gdy cel istnieje.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0; co najmniej 3 celowo zepsute wersje scenario_reader w kopii poza repo są wykryte (zmianę w kopii możesz zrobić dopiero po napisaniu testów).
+Dozwolone: tests/, docs/test-traceability.md. Bez kontenera CAPI. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, liczba testów, komendy z wynikami, znalezione błędy, otwarte pytania.
+REQ: 13, 14, 17, 27.
+```
+
+## M-044 · 2026-12-16 · Orkiestrator → Build & Quality · uzupełnienie F2-02
+
+```text
+Uzupełnienie do F2-02 (M-035) po odbiorze F2-01. Uwzględnij je w wyniku F2-02, bez osobnej odpowiedzi.
+
+1. Decyzja D-028: fcw_capi_add_executable() zostaje u Integratora w config/fcw/cmake/FcwCapiApp.cmake. Nie przenoś jej do cmake/. W głównym CMakeLists.txt przy FCW_WITH_CAPI=ON, po include(FcwCapi), a przed aplikacjami, dołącz ten plik. Wtedy apps/<exe>/CMakeLists.txt działa w obu projektach bez zmian.
+2. Integrator ustalił w kontenerze: CMake 3.16 uznaje ${SYSROOT}/usr/include za katalog niejawny (CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES, bo toolchain dopisuje -I do CMAKE_CXX_FLAGS), więc pomija SYSTEM z fcw_capi_target_defaults i w flags.make zostaje samo -I. Komentarz w FcwCapi.cmake, że wystarczy dodać ten katalog jako SYSTEM, jest więc nieprawdziwy w kontenerze. Popraw to w cmake/, nie w SDK, i pokaż flags.make z -isystem. Szczegóły: .claude/skills/capi-integration/SKILL.md, „Wspólne wdrożenie FCW”.
+3. compile_commands.json z buildu aplikacji leży w config/fcw/.build/ (ścieżki /workspaces/fcw). Bramka analizy musi go znajdować.
+4. Kontener jest wolny: Integrator skończył. Build: scripts/fcw_deploy.sh fcw --apps-dir apps/f1_contract_probe/fcw_stubs.
+```
