@@ -2115,3 +2115,34 @@ Dozwolone: scripts/, config/README.md, .claude/skills/capi-integration/; Machine
 Nie wolno: zmieniać apps/, libs/, tests/, modelu ARXML i manifestów pary, kontraktu, źródeł CAPI; commitować; pisać do ludzi.
 W odpowiedzi: komenda dla ludzi, zmienione pliki, wynik --replay, opis przebiegu na żywo z tekstowym zrzutem, % CPU, wynik ci, rzeczy niesprawdzone.
 ```
+
+## M-081 · 2026-12-16 · Orkiestrator → Audytor · F3-16 audyt końcowy F3
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-16: niezależny audyt końcowy fazy F3 i całego projektu przed zaliczeniem.
+
+Cel: ocenić, czy F3 i projekt można zamknąć oraz co zagraża zaliczeniu.
+
+Wejście (tylko czytanie): repo na bieżącym master; kontrakt v1.1 (tag contract-v1.1), docs/architecture.md 1.1.1 (D-047); README.md, LICENSE; tests/ (w tym tests/integration/), docs/test-traceability.md; reports/static-analysis.md; config/, scripts/ (w tym fcw_live.sh, fcw_log_color.sh); docs/status.md, docs/decisions.md (D-041…D-052), docs/ai/; reports/audit.md (sekcje F0–F2); logi ~/OpenBot/Shared/fcw_logs/f3/.
+
+Zakres:
+1. Test integracyjny: czy każde REQ-01–REQ-28 oznaczone „zaliczone” ma dowód w logach f3, który da się powtórzyć z opisanych komend; liczby w README, architekturze 4.6 i test-traceability zgodne z logami.
+2. Analiza statyczna (F3-12): liczby w raporcie zgodne z logami; czy pominięcia są uzasadnione.
+3. Dokumentacja: README (komendy, wymagania wstępne, znane ograniczenia D-045, D-051), architektura zgodna z kodem, config/README.md.
+4. Podgląd na żywo (F3-13): nie zmienia aplikacji ani kontraktu (D-046); zwykłe wdrożenie bez odbiorcy testowego. Oceń objaw z f3-13/proby/*-odbiorca-zawieszony (odbiorca bez subskrypcji po kRunning, 1 z 7): czy podważa wiarygodność testów integracyjnych.
+5. Licencje (D-048, D-052): LICENSE, nagłówki AUTOSAR w 40 plikach F3-15 (klasyfikacja: fcw_logs/f3/f3-15/klasyfikacja.md), atrybucja CC BY 4.0 w open_acc_*.
+6. Repo publiczne (D-016, D-050): brak sekretów, danych osobowych poza autorami, surowych danych Open ACC i logów przebiegów, także w historii git.
+7. Uwagi z audytów F0–F2: czy zamknięte.
+8. Dokumentacja użycia AI: zlecenia F3 w docs/ai/prompts.md, decyzje, źródła.
+docs/learning.md, sekcja F3 powstanie po audycie; nie oceniasz jej.
+
+Wyjście: reports/audit.md, nowa sekcja F3 w układzie jak F2: werdykt (zamknąć / zamknąć z uwagami / nie zamykać), tabela ustaleń (kolejne ID AUD, waga, dowód plik:linia lub komenda, właściciel, poprawka), czego nie sprawdzono, ryzyka na obronę i pytania na obronę.
+
+Kryteria akceptacji: każde ustalenie ma dowód; każdy punkt 1–8 ma ocenę; `git status --short` pokazuje tylko reports/audit.md.
+
+Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. Ludzie proszą o oszczędzanie procesora: nie uruchamiasz platformy Machine1, kontenera CAPI, sanitizers ani przebiegów na żywo; wolno najwyżej jeden raz: export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH; flock build/container.lock cmake --workflow --preset ci. Lekkie skrypty Pythona na istniejących logach wolno. Do ludzi nie piszesz, wynik kierujesz do mnie.
+W odpowiedzi: werdykt, liczba ustaleń według wagi, po jednym zdaniu na ustalenia blokujące i ważne, wynik ci.
+REQ: wszystkie.
+```
