@@ -124,7 +124,7 @@ class ConsumerLoop {
   void ProcessList(const core::ObjectList& list, std::uint64_t now_ns) {
     const auto processed = logic_.ProcessList(list, now_ns);
     if (!processed.HasValue()) {
-      Publish(now_ns);
+      Publish(now_ns, "odrzucona", list.timestamp_ns);
       rate_limited_log_.WarnRejectedList(ToFcwErrc(processed.Error()), now_ns);
       return;
     }
@@ -133,7 +133,7 @@ class ConsumerLoop {
     level_ = decision.level;
     source_timestamp_ns_ = decision.timestamp_ns;
     accepted_at_ns_ = now_ns;
-    Publish(now_ns);
+    Publish(now_ns, "lista", list.timestamp_ns);
     if (decision.exited_degradation) {
       logger_.LogWarn() << "Koniec degradacji";
     }
@@ -147,24 +147,35 @@ class ConsumerLoop {
     if (status.entered_degradation) {
       const core::WarningLevel old_level = level_;
       level_ = core::WarningLevel::kUnavailable;
-      Publish(now_ns);
+      Publish(now_ns, "timeout", 0);
       logger_.LogWarn()
           << "Wejscie w degradacje, brak poprawnej ObjectList od ms:"
           << (now_ns - accepted_at_ns_) / kNsPerMs;
       LogLevelChange(old_level, core::Ttc{}, 0);
     } else if (status.degraded && now_ns >= next_publication_ns_) {
-      Publish(now_ns);
+      Publish(now_ns, "okresowa", 0);
     }
   }
 
-  void Publish(std::uint64_t now_ns) {
+  void Publish(std::uint64_t now_ns, const char* reason,
+               std::uint64_t list_ns) {
+    WarningPublisher::UpdateTimes times{};
     const VoidResult published =
-        publisher_.Publish(level_, source_timestamp_ns_);
+        publisher_.Publish(level_, source_timestamp_ns_, &times);
     next_publication_ns_ = now_ns + kCyclePeriodNs;
-    if (!published.HasValue()) {
+    const bool success = published.HasValue();
+    if (!success) {
       rate_limited_log_.Error(RateLimitedLog::Operation::kPublish,
                               published.Error(), now_ns);
     }
+    logger_.LogDebug() << "Publikacja: przyczyna=" << reason
+                       << "lista_ns=" << list_ns
+                       << "source_ns=" << source_timestamp_ns_
+                       << "przyjeto_ns=" << accepted_at_ns_
+                       << "przed_ns=" << times.before_ns
+                       << "po_ns=" << times.after_ns
+                       << "poziom=" << static_cast<std::uint32_t>(level_)
+                       << "wynik=" << (success ? "ok" : "blad");
   }
 
   // REQ-25. id ma znaczenie tylko razem z TTC.

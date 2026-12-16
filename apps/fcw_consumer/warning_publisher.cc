@@ -6,6 +6,7 @@
 
 #include "apps/fcw_consumer/type_conversion.h"
 #include "ara/core/instance_specifier.h"
+#include "ara/core/steady_clock.h"
 #include "fcw/service/driverwarning_skeleton.h"
 
 namespace fcw {
@@ -52,9 +53,19 @@ WarningPublisher::~WarningPublisher() {
 }
 
 ara::core::Result<void> WarningPublisher::Publish(
-    core::WarningLevel level, std::uint64_t source_timestamp_ns) {
-  return impl_->skeleton.driver_warning.Update(
-      ToDriverWarning(level, source_timestamp_ns));
+    core::WarningLevel level, std::uint64_t source_timestamp_ns,
+    UpdateTimes* times) {
+  using ara::core::SteadyClock;
+  const auto warning = ToDriverWarning(level, source_timestamp_ns);
+  auto& field = impl_->skeleton.driver_warning;
+  const auto before = SteadyClock::now();
+  const auto result = field.Update(warning);
+  const auto after = SteadyClock::now();
+  if (times != nullptr) {
+    *times = {static_cast<std::uint64_t>(before.time_since_epoch().count()),
+              static_cast<std::uint64_t>(after.time_since_epoch().count())};
+  }
+  return result;
 }
 
 ara::core::Result<void> WarningPublisher::Offer() {

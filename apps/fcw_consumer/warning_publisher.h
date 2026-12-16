@@ -16,6 +16,11 @@ namespace consumer {
 // (D-030). Wszystkie metody wolno wołać tylko z wątku main.
 class WarningPublisher {
  public:
+  struct UpdateTimes {
+    std::uint64_t before_ns;
+    std::uint64_t after_ns;
+  };
+
   // Tworzy Skeleton. Usługa nie jest jeszcze oferowana.
   static ara::core::Result<WarningPublisher> Create();
 
@@ -26,9 +31,11 @@ class WarningPublisher {
   WarningPublisher(const WarningPublisher&) = delete;
   WarningPublisher& operator=(const WarningPublisher&) = delete;
 
-  // Pierwsze wywołanie musi być przed Offer() (REQ-24).
+  // Pierwsze wywołanie musi być przed Offer() (REQ-24). Jeśli podano times,
+  // zapisuje granice Update() z zegara monotonicznego także przy błędzie.
   ara::core::Result<void> Publish(core::WarningLevel level,
-                                  std::uint64_t source_timestamp_ns);
+                                  std::uint64_t source_timestamp_ns,
+                                  UpdateTimes* times = nullptr);
 
   ara::core::Result<void> Offer();
   void StopOffer();
