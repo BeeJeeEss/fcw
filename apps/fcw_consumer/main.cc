@@ -27,15 +27,15 @@ bool RegisterSigTermHandler() {
 
 int Run() {
   ara::log::Logger& logger =
-      ara::log::CreateLogger("FCWC", "FCW consumer", ara::log::LogLevel::kInfo);
-  logger.LogInfo() << "fcw_consumer started";
+      ara::log::CreateLogger("FCWC", "Odbiorca FCW", ara::log::LogLevel::kInfo);
+  logger.LogInfo() << "Start fcw_consumer";
   if (!RegisterSigTermHandler()) {
     const std::int32_t error = errno;  // Przed wpisem, który może go zmienić.
-    logger.LogError() << "SIGTERM handler registration failed, errno:" << error;
+    logger.LogError() << "Blad rejestracji obslugi SIGTERM, errno:" << error;
     return EXIT_FAILURE;
   }
   const auto result = fcw::consumer::RunConsumer(g_stop, logger);
-  logger.LogInfo() << "fcw_consumer stopped";
+  logger.LogInfo() << "Stop fcw_consumer";
   return result.HasValue() ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

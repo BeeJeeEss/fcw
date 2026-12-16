@@ -1602,3 +1602,31 @@ Zasady: źródeł CAPI i katalogów apps/, libs/, docs/, model/ nie zmieniasz. K
 Gotowe, gdy: w odpowiedzi jest tabela a–i (wynik, liczby, ścieżka do logu), lista zmienionych plików, granice rozwiązania (limit prób albo jego brak, czas powrotu) i to, czego nie sprawdziłeś. Jeśli utkniesz w punkcie 1, warianty z rekomendacją też są pełnym wynikiem.
 REQ: REQ-15, REQ-22, REQ-26; D-037 (zastępuje D-036).
 ```
+
+## M-057 · 2026-12-16 · Orkiestrator → Integrator CAPI · F2-13a skrypty prób pary
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Zadanie F2-13a: skrypty prób pary po zmianie tekstów logów (F2-15). Zrób je przed próbami pary z F2-16, bo fcw_pair_test.sh na nowym fcw_consumer nie znajdzie starych tekstów i da fałszywe FAIL.
+
+Wejście: teksty logów Consumera są w drzewie roboczym (apps/fcw_consumer, libs/fcw_error_domain). Pełna tabela „było → jest”: ~/OpenBot/Shared/Transfers/901e659d-4b0a-4582-af1c-40517c01a85e/F2-15.md. Najważniejsze dla ocen:
+- „ObjectList service found, subscribed” → „Znaleziono usluge ObjectList, subskrypcja aktywna”
+- „Degradation left” → „Koniec degradacji”
+- „Degradation entered, no valid ObjectList for ms:” → „Wejscie w degradacje, brak poprawnej ObjectList od ms:”
+- „Warning level changed:” → „Zmiana poziomu ostrzezenia:”
+- „ObjectList rejected:” → „Lista ObjectList odrzucona:”
+
+Zrób:
+1. Nowe teksty w scripts/fcw_pair_test.sh, scripts/lib/fcw_pair_eval.py, scripts/fcw_pair_eval_check.sh i w skillu capi-integration, jeśli je cytuje. Tylko nowe, bez obsługi obu wersji.
+2. --stop-frame sprawdzaj tylko w przypadkach, które go używają. Dziś --case provider-first --scenario multi_object.csv kończy się błędem „--stop-frame 40 > liczba ramek 4”.
+3. fcw_run.sh zostawia /tmp/fcw_run w kontenerze: sprzątaj po przebiegu, także nieudanym.
+
+Dozwolone: scripts/, .claude/skills/capi-integration/. Zasady kontenera i blokady jak w F2-16. Bez commitów, do ludzi nie piszesz.
+
+Gotowe, gdy:
+- grep starych tekstów w scripts/ i skillu nic nie zwraca;
+- fcw_pair_eval_check.sh przechodzi na nowym przebiegu (nadal odrzuca zepsute logi);
+- restart, provider-first (także z multi_object.csv), consumer-first i term przechodzą;
+- /tmp/fcw_run nie zostaje po przebiegu udanym i nieudanym.
+Jeśli wyniki F2-13a i F2-16 masz w tym samym czasie, możesz odpowiedzieć osobno na każde. Zmiany w tych samych plikach rozdziel w opisie na F2-13a i F2-16.
+REQ: REQ-14, REQ-15, REQ-22, REQ-24, REQ-26, REQ-27; D-035.
+```

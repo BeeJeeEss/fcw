@@ -42,7 +42,7 @@ const char* LevelName(core::WarningLevel level) {
     case core::WarningLevel::kUnavailable:
       return "kUnavailable";
   }
-  return "unknown";
+  return "nieznany";
 }
 
 VoidResult LogFailure(ara::log::Logger& logger, const char* operation,
@@ -88,7 +88,7 @@ class ConsumerLoop {
     const VoidResult started = receiver_.StartFinding();
     if (!started.HasValue()) {
       return LogFailure(logger_,
-                        "ObjectList StartFindService failed:", started.Error());
+                        "Blad StartFindService ObjectList:", started.Error());
     }
     return {};
   }
@@ -102,7 +102,7 @@ class ConsumerLoop {
       return StartFinding();
     }
     if (connected.Value()) {
-      logger_.LogInfo() << "ObjectList service found, subscribed";
+      logger_.LogInfo() << "Znaleziono usluge ObjectList, subskrypcja aktywna";
     }
     return {};
   }
@@ -135,7 +135,7 @@ class ConsumerLoop {
     accepted_at_ns_ = now_ns;
     Publish(now_ns);
     if (decision.exited_degradation) {
-      logger_.LogWarn() << "Degradation left";
+      logger_.LogWarn() << "Koniec degradacji";
     }
     LogLevelChange(old_level, decision.ttc, decision.id);
     LogInvalidObjects(decision, now_ns);
@@ -148,8 +148,9 @@ class ConsumerLoop {
       const core::WarningLevel old_level = level_;
       level_ = core::WarningLevel::kUnavailable;
       Publish(now_ns);
-      logger_.LogWarn() << "Degradation entered, no valid ObjectList for ms:"
-                        << (now_ns - accepted_at_ns_) / kNsPerMs;
+      logger_.LogWarn()
+          << "Wejscie w degradacje, brak poprawnej ObjectList od ms:"
+          << (now_ns - accepted_at_ns_) / kNsPerMs;
       LogLevelChange(old_level, core::Ttc{}, 0);
     } else if (status.degraded && now_ns >= next_publication_ns_) {
       Publish(now_ns);
@@ -173,12 +174,12 @@ class ConsumerLoop {
       return;
     }
     if (ttc.has_ttc) {
-      logger_.LogInfo() << "Warning level changed:" << LevelName(old_level)
+      logger_.LogInfo() << "Zmiana poziomu ostrzezenia:" << LevelName(old_level)
                         << "->" << LevelName(level_) << "TTC [s]:" << ttc.ttc_s
                         << "id:" << id;
     } else {
-      logger_.LogInfo() << "Warning level changed:" << LevelName(old_level)
-                        << "->" << LevelName(level_) << "no TTC, no object id";
+      logger_.LogInfo() << "Zmiana poziomu ostrzezenia:" << LevelName(old_level)
+                        << "->" << LevelName(level_) << "bez TTC i id obiektu";
     }
   }
 
@@ -212,15 +213,15 @@ class ConsumerLoop {
 VoidResult RunConsumer(const std::atomic_bool& stop, ara::log::Logger& logger) {
   auto created_publisher = WarningPublisher::Create();
   if (!created_publisher.HasValue()) {
-    return LogFailure(logger, "DriverWarning skeleton creation failed:",
+    return LogFailure(logger, "Blad tworzenia skeletonu DriverWarning:",
                       created_publisher.Error());
   }
   // Przed odbiornikiem, więc proxy znika przed Skeletonem.
   WarningPublisher publisher = std::move(created_publisher).Value();
   auto created_receiver = ObjectListReceiver::Create();
   if (!created_receiver.HasValue()) {
-    return LogFailure(logger,
-                      "ObjectList port is invalid:", created_receiver.Error());
+    return LogFailure(logger, "Blad konfiguracji portu ObjectList:",
+                      created_receiver.Error());
   }
   ObjectListReceiver receiver = std::move(created_receiver).Value();
 
@@ -228,26 +229,27 @@ VoidResult RunConsumer(const std::atomic_bool& stop, ara::log::Logger& logger) {
       publisher.Publish(core::WarningLevel::kUnavailable, 0);
   if (!published.HasValue()) {
     return LogFailure(
-        logger, "Initial DriverWarning Update failed:", published.Error());
+        logger, "Blad pierwszego Update DriverWarning:", published.Error());
   }
   const VoidResult offered = publisher.Offer();
   if (!offered.HasValue()) {
     return LogFailure(logger,
-                      "DriverWarning OfferService failed:", offered.Error());
+                      "Blad OfferService DriverWarning:", offered.Error());
   }
   const VoidResult reported = ara::exec::ExecutionClient{}.ReportExecutionState(
       ara::exec::ExecutionState::kRunning);
   if (!reported.HasValue()) {
-    return LogFailure(logger, "ReportExecutionState failed:", reported.Error());
+    return LogFailure(logger,
+                      "Blad ReportExecutionState kRunning:", reported.Error());
   }
-  logger.LogInfo() << "kRunning reported";
+  logger.LogInfo() << "kRunning zgloszony";
 
   ConsumerLoop loop(logger, publisher, receiver);
   VoidResult result = loop.Run(stop);
 
   const VoidResult stopped = receiver.Stop();
   if (!stopped.HasValue()) {
-    logger.LogError() << "ObjectList UnsetReceiveHandler failed:"
+    logger.LogError() << "Blad UnsetReceiveHandler ObjectList:"
                       << stopped.Error();
   }
   publisher.StopOffer();

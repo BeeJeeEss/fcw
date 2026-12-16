@@ -13,46 +13,46 @@ const char* FcwErrorDomain::Message(CodeType code) const noexcept {
   if (static_cast<CodeType>(error) == code) {
     switch (error) {
       case Errc::kInvalidDistance:
-        return "Invalid object distance";
+        return "Niepoprawna odleglosc obiektu";
       case Errc::kInvalidRelSpeed:
-        return "Invalid relative speed";
+        return "Niepoprawna predkosc wzgledna";
       case Errc::kInvalidQuality:
-        return "Object quality outside 0-100%";
+        return "Jakosc obiektu poza zakresem 0-100%";
       case Errc::kLowQuality:
-        return "Object quality below threshold";
+        return "Jakosc obiektu ponizej progu";
       case Errc::kTooManyObjects:
-        return "Object list exceeds size limit";
+        return "Za duzo obiektow na liscie";
       case Errc::kStaleTimestamp:
-        return "Object list timestamp did not increase";
+        return "Znacznik czasu listy nie wzrosl";
       case Errc::kAllObjectsInvalid:
-        return "All objects in the list are invalid";
+        return "Wszystkie obiekty na liscie sa niepoprawne";
       case Errc::kScenarioFileOpenFailed:
-        return "Cannot open scenario file";
+        return "Nie mozna otworzyc pliku scenariusza";
       case Errc::kScenarioFileReadFailed:
-        return "Cannot read scenario file";
+        return "Nie mozna odczytac pliku scenariusza";
       case Errc::kScenarioInvalidText:
-        return "Invalid scenario text encoding or line ending";
+        return "Niepoprawne kodowanie tekstu lub koniec wiersza scenariusza";
       case Errc::kScenarioInvalidHeader:
-        return "Invalid scenario header";
+        return "Niepoprawny naglowek scenariusza";
       case Errc::kScenarioInvalidColumns:
-        return "Missing or invalid scenario column names";
+        return "Brakujace lub niepoprawne nazwy kolumn scenariusza";
       case Errc::kScenarioInvalidRow:
-        return "Invalid scenario data row";
+        return "Niepoprawny wiersz danych scenariusza";
       case Errc::kScenarioInvalidNumber:
-        return "Invalid or out-of-range number in scenario";
+        return "Niepoprawna liczba lub liczba poza zakresem w scenariuszu";
       case Errc::kScenarioInvalidFrameTime:
-        return "Invalid scenario frame time";
+        return "Niepoprawny czas ramki scenariusza";
       case Errc::kScenarioRowCountMismatch:
-        return "Scenario row count differs from header";
+        return "Liczba wierszy scenariusza niezgodna z naglowkiem";
       case Errc::kScenarioNoFrames:
-        return "Scenario contains no frames";
+        return "Brak ramek w scenariuszu";
       case Errc::kMissingArgument:
-        return "Missing command-line argument";
+        return "Brak argumentu wiersza polecen";
       case Errc::kInvalidArgument:
-        return "Invalid command-line argument";
+        return "Niepoprawny argument wiersza polecen";
     }
   }
-  return "Unknown FCW error";
+  return "Nieznany blad FCW";
 }
 
 void FcwErrorDomain::ThrowAsException(

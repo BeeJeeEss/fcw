@@ -30,13 +30,13 @@ bool Allow(Kind kind, std::uint64_t now_ns,
 const char* Describe(RateLimitedLog::Operation operation) {
   switch (operation) {
     case RateLimitedLog::Operation::kConnect:
-      return "ObjectList subscription failed, searching again:";
+      return "Blad subskrypcji ObjectList, ponawiam wyszukiwanie:";
     case RateLimitedLog::Operation::kReceive:
-      return "ObjectList GetNewSamples failed:";
+      return "Blad GetNewSamples ObjectList:";
     case RateLimitedLog::Operation::kPublish:
-      return "DriverWarning Update failed:";
+      return "Blad Update DriverWarning:";
   }
-  return "Unknown operation failed:";
+  return "Blad nieznanej operacji:";
 }
 
 }  // namespace
@@ -47,7 +47,7 @@ void RateLimitedLog::WarnInvalidObjects(error_domain::FcwErrc error,
   if (count == 0 || !Allow(error, now_ns, last_warning_ns_)) {
     return;
   }
-  logger_.LogWarn() << "Invalid objects skipped:"
+  logger_.LogWarn() << "Pominieto niepoprawne obiekty:"
                     << static_cast<std::uint64_t>(count)
                     << error_domain::MakeErrorCode(error);
 }
@@ -57,7 +57,7 @@ void RateLimitedLog::WarnRejectedList(error_domain::FcwErrc error,
   if (!Allow(error, now_ns, last_warning_ns_)) {
     return;
   }
-  logger_.LogWarn() << "ObjectList rejected:"
+  logger_.LogWarn() << "Lista ObjectList odrzucona:"
                     << error_domain::MakeErrorCode(error);
 }
 
