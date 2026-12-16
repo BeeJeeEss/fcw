@@ -2377,3 +2377,29 @@ reports/static-analysis.md:364 podaje 16 plików `.py` i 17 `.sh`. `git ls-files
 Nie uruchamiaj ci, sanitizers ani Machine1, bo ludzie proszą o oszczędzanie procesora. Sprawdź `git diff --check`. Bez commita. W odpowiedzi podaj diff i wyniki lekkich narzędzi.
 REQ: brak (jakość).
 ```
+
+## P-022 · 2026-12-16 · Ludzie → Orkiestrator · Nagłówek w pliku kontraktu
+
+```text
+Odpowiedź na pytanie Orkiestratora, czy dodać nagłówek AUTOSAR do model/fcw_service_interfaces.arxml (tylko komentarz, kontrakt bez zmian): „Dodaj nagłówek (Recommended)”.
+```
+
+Wynik: D-054.
+
+## M-085 · 2026-12-16 · Orkiestrator → Architekt · F3-11c nagłówek w pliku kontraktu, README: ograniczenia i licencje
+
+```text
+Zlecenie F3-11c (M-085), projekt FCW, repo ~/OpenBot/Shared/fcw (main, 6a84fb2). Źródło: audyt F3, AUD-20 i AUD-21, oraz decyzja ludzi D-054.
+
+1. model/fcw_service_interfaces.arxml: ludzie zgodzili się (D-054) dodać nagłówek AUTOSAR. Plik jest przypadkiem granicznym. Według F3-15a ma 83% wierszy z przeróbki apps/f0_smoke/model/library_common/f0_service_interfaces.arxml, a wzorcem jest samples/helloworld-cm/model/library_common/service_interfaces.arxml. Zmieniasz tylko komentarze, tak jak w F3-15 i F3-15a: oryginalny nagłówek AUTOSAR zaraz po deklaracji <?xml> i notka „Plik przerobiony…” ze źródłem. Możesz użyć ~/OpenBot/Shared/fcw_logs/f3/f3-15a/f3-15a_apply.py albo wzoru z config/fcw/model/app/radar_provider_design.arxml. Ewentualną linię Copyright MIT usuń. Treść kontraktu v1.1 (elementy XML) bez zmian. Tagu contract-v1.1 nie ruszasz. W historii docs/architecture.md dopisz jedno zdanie (tylko komentarz licencyjny, D-054).
+2. README.md, „## Znane ograniczenia”: dodaj punkt o zawieszeniu odbiorcy testowego na starcie (D-053). Rzadko, 1 na 91 przebiegów F3 i żaden dowodowy. Gdy obie usługi zgłoszą się w odstępie kilku ms, przebieg kończy się kodem 1 z pustym capture.csv i trzeba go powtórzyć. Szczegóły podlinkuj do tests/integration/README.md. Jeśli pasuje, dodaj tam też punkt o opóźnieniu podglądu na żywo (D-051), z odnośnikiem do sekcji podglądu.
+3. README.md, „## Dane i licencje”, punkt „Poza MIT”: 53 pliki przerobione z przykładów CAPI mają oryginalny nagłówek AUTOSAR i notkę o źródle. Leżą w apps/f0_smoke/, apps/f1_contract_probe/, config/, tests/integration/model/ i model/fcw_service_interfaces.arxml (D-052, D-054). Zostają na warunkach AUTOSAR/CAPI.
+
+Sprawdzenie:
+- kod ARXML poza komentarzami identyczny jak w HEAD, plik się parsuje, w komentarzach nie ma „--”;
+- `git grep -l -F Disclaimer -- '*.arxml' '*.cmake' '*CMakeLists.txt' | wc -l` → 53;
+- linki README działają;
+- `git diff --check`.
+Bez ci, Machine1 i commita. Wyjątkowo za zgodą ludzi (D-054) piszesz w zamrożonym pliku model/, ale tylko w komentarzach. W odpowiedzi podaj diff i wyniki sprawdzenia.
+REQ: brak (licencje, dokumentacja).
+```
