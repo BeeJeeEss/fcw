@@ -7,3 +7,5 @@ invalid_number.csv,kInvalidNumber,6
 invalid_frame_time.csv,kInvalidFrameTime,6
 row_count_mismatch.csv,kRowCountMismatch,3
 no_frames.csv,kNoFrames,5
+row_count_overflow.csv,kInvalidHeader,3
+time_ms_overflow.csv,kInvalidNumber,6

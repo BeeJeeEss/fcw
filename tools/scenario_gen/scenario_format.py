@@ -10,6 +10,7 @@ CYCLE_MS = 50
 COLUMNS = "time_ms,id,distance_m,rel_speed_mps,quality_pct"
 _REQUIRED = {"fcw_scenario_version", "cycle_period_ms", "row_count", "source"}
 _OPTIONAL = {"license", "transform"}
+_UINT64_MAX = 2**64 - 1
 _UINT = re.compile(r"[0-9]+")
 _REAL = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 _HEADER = re.compile(r"# ([a-z_]+): ([^\r\n]+)")
@@ -59,11 +60,14 @@ def render_scenario(metadata: dict[str, str], frames: list[Frame]) -> str:
     return "\n".join(rows) + "\n"
 
 
-def _uint(token: str, maximum: int | None = None) -> int:
+def _uint(token: str, maximum: int = _UINT64_MAX) -> int:
     if not _UINT.fullmatch(token):
         raise ValueError(token)
-    value = int(token)
-    if maximum is not None and value > maximum:
+    digits = token.lstrip("0") or "0"
+    if len(digits) > len(str(maximum)):
+        raise ValueError(token)
+    value = int(digits)
+    if value > maximum:
         raise ValueError(token)
     return value
 
@@ -110,6 +114,8 @@ def read_scenario(path: Path) -> tuple[dict[str, str], list[Frame]]:
     """Czyta cały plik, zwracając pierwszy błąd formatu wraz z wierszem."""
     try:
         stream = path.open("rb")
+    except IsADirectoryError as error:
+        raise ScenarioError("kFileReadFailed", 0) from error
     except OSError as error:
         raise ScenarioError("kFileOpenFailed", 0) from error
     headers: dict[str, str] = {}
@@ -164,7 +170,7 @@ def read_scenario(path: Path) -> tuple[dict[str, str], list[Frame]]:
         raise ScenarioError("kFileReadFailed", 0) from error
     if not columns_line:
         raise ScenarioError("kInvalidColumns", line)
-    if row_count != int(headers["row_count"]):
+    if row_count != _uint(headers["row_count"]):
         raise ScenarioError("kRowCountMismatch", row_count_line)
     if not frames:
         raise ScenarioError("kNoFrames", columns_line)

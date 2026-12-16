@@ -262,6 +262,7 @@ def _invalid_files() -> dict[str, str]:
     header = meta + "# row_count: 1\n# source: synthetic, test parsera\n"
     good = header + COLUMNS + "\n"
     valid_row = "0,1,25.0,-10.0,100\n"
+    uint64_overflow = "18446744073709551616"
     cases = (
         ("invalid_text", "kInvalidText", 6, good + valid_row.rstrip("\n")),
         ("invalid_header", "kInvalidHeader", 2, (good + valid_row).replace("ms: 50", "ms: 40")),
@@ -273,6 +274,10 @@ def _invalid_files() -> dict[str, str]:
         ("row_count_mismatch", "kRowCountMismatch", 3,
          good.replace("row_count: 1", "row_count: 2") + valid_row),
         ("no_frames", "kNoFrames", 5, good.replace("row_count: 1", "row_count: 0")),
+        ("row_count_overflow", "kInvalidHeader", 3,
+         good.replace("row_count: 1", f"row_count: {uint64_overflow}") + valid_row),
+        ("time_ms_overflow", "kInvalidNumber", 6,
+         good + f"{uint64_overflow},1,25.0,-10.0,100\n"),
     )
     files = {f"invalid/{name}.csv": content for name, _, _, content in cases}
     files["invalid/index.csv"] = "file,code,line\n" + "".join(
