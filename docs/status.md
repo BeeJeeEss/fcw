@@ -15,7 +15,7 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zlecone |
 | F2-03 | Developer Consumer | `fcw_core`: wszystkie nagłówki publiczne, CMake, `ttc` (M-036) | zrobione, przyjęte: `ci` → exit 0, 6 z 6 nagłówków kompiluje się osobno, stałe zgodne z wymaganiami (sprawdzone przez Orkiestratora). Testów jednostkowych jeszcze nie ma (F2-07). Decyzja: D-026 |
 | F2-04 | Data engineer | Scenariusze, oczekiwane wyniki, pliki błędne, walidator (M-037) | zlecone |
-| F2-05 | Developer Consumer | Reszta `fcw_core`: `object_validator`, `warning_logic`, komentarz D-025 (M-038) | zlecone |
+| F2-05 | Developer Consumer | Reszta `fcw_core`: `object_validator`, `warning_logic`, komentarz D-025 (M-038) | zrobione, przyjęte: w czystej kopii repo `ci` i `sanitizers` → exit 0, clang-tidy i analyze 3 z 3 plików, własna próba Orkiestratora 44 z 44 sprawdzeń (progi, histereza, remisy, timeout, obie kolejności D-025). 11 nieblokujących ostrzeżeń analizatora przy `Expected`, prawdopodobnie fałszywych (D-018). Testy jednostkowe: F2-07 |
 | F2-06 | Developer Provider | `libs/scenario_reader` (M-039) | zlecone |
 | F2-07 | Tester | Testy jednostkowe `fcw_core`, `docs/test-traceability.md` (M-040) | zlecone |
 | dalej | Developer Consumer, Developer Provider, Tester | `fcw_error_domain` i aplikacje (po F2-02), testy `scenario_reader` (po F2-04 i F2-06) | zaplanowane |

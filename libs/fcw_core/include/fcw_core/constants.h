@@ -28,6 +28,11 @@ constexpr std::uint64_t kMaxLatencyMs = 20;
 constexpr std::uint64_t kLogRateLimitS = 1;
 constexpr std::uint64_t kShutdownTimeoutMs = 1000;
 
+namespace internal {
+// REQ-11. Górna granica skali procentowej.
+constexpr std::uint8_t kMaxQualityPct = 100;
+}  // namespace internal
+
 }  // namespace core
 }  // namespace fcw
 

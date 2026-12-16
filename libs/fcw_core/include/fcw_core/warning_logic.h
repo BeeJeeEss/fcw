@@ -34,8 +34,12 @@ class WarningLogic {
   // <= kPreliminaryTtcS daje kPreliminary, powyżej obu progów kNone.
   // Wzrost następuje od razu. Przy spadku wybierany jest niższy z poziomów
   // poprzedniego i wyznaczonego po zwiększeniu obu progów o kTtcHysteresisS.
-  // Każda przyjęta lista odnawia timeout. Przy wyjściu z degradacji
-  // exited_degradation jest true, a previous_level to kNone.
+  // Każda przyjęta lista odnawia timeout. Tylko CheckTimeout wprowadza
+  // w degradację (D-025). Jeśli od przyjęcia listy upłynęło kDataTimeoutMs
+  // lub więcej, ale CheckTimeout jeszcze nie wykrył timeoutu, kolejna
+  // przyjęta lista zachowuje histerezę i exited_degradation jest false.
+  // Po starcie i po wykryciu timeoutu pierwsza przyjęta lista kończy
+  // degradację, exited_degradation jest true, a previous_level to kNone.
   Expected<WarningDecision, FcwError> ProcessList(
       const ObjectList& list, std::uint64_t now_ns) noexcept;
 
