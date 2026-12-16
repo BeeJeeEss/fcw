@@ -3,14 +3,14 @@
 | Pole | Wartość |
 |---|---|
 | Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.0 |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem (D-023) |
+| Wersja | 1.0.1 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja 1.0.1, tylko opis znacznika (D-033) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F1-06, F1-08, F1-11 |
+| Zlecenie | F1-06, F1-08, F1-11, F2-14 |
 | Źródło nazw, typów i jednostek | `docs/architecture.md`, sekcja 3 |
 
-Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020), tak samo reguła o obiektach poza zasięgiem (D-022). **[PROPOZYCJA – poza DEC]** = ludzie jeszcze tego nie potwierdzili.
+Decyzje DEC użyte tutaj są zatwierdzone (D-019, D-020), tak samo reguła o obiektach poza zasięgiem (D-022). **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** = rzecz, której żadna decyzja DEC nie obejmuje; ludzie zatwierdzili ją przy zamrożeniu (D-023) i obowiązuje tak samo jak DEC. Do wersji 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę.
 
 ## 1. Pliki
 
@@ -41,7 +41,7 @@ Tablica o stałej długości 32 odpada: pusta lista (REQ-09) wymagałaby dodatko
 
 ### 2.2 Enum na łączu
 
-Enum jest wysyłany jako jeden bajt, tak jak `uint8_t` (`N/nsomeip_serialize_base.h:266`, `N/nsomeip_serialize.h:214`). Przy odbiorze **nie ma sprawdzenia zakresu** (`N/nsomeip_serialize_stream.h:1303-1315`). Odbiorca DriverWarning może więc teoretycznie dostać wartość spoza 0–3. Powinien ją traktować jak `kUnavailable` [PROPOZYCJA – poza DEC] (`docs/architecture.md`, sekcja 3.2; uwaga dla odbiorców w REQ-24).
+Enum jest wysyłany jako jeden bajt, tak jak `uint8_t` (`N/nsomeip_serialize_base.h:266`, `N/nsomeip_serialize.h:214`). Przy odbiorze **nie ma sprawdzenia zakresu** (`N/nsomeip_serialize_stream.h:1303-1315`). Odbiorca DriverWarning może więc teoretycznie dostać wartość spoza 0–3. Powinien ją traktować jak `kUnavailable` [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] (`docs/architecture.md`, sekcja 3.2; uwaga dla odbiorców w REQ-24).
 
 ### 2.3 Nazwy w kodzie
 
@@ -117,3 +117,4 @@ python3 -c "import sys,xml.etree.ElementTree as E;[print(f,'OK',E.parse(f).getro
 | 0.1 | 2026-12-15 | Pierwszy szkic (F1-06). Nie zamrożony |
 | 0.2 | 2026-12-15 | F1-08: wyniki próby F1-07 (sekcje 1, 2, 4), podział na gotowe i zostające na F2 (3), zapis `{}` przy strukturach (2.3), opis `distance_m` w `fcw_types.arxml` v0.2 zgodny z D-022. Nie zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku i w komentarzach obu plików .arxml (oba v1.0, interfejsy nadal 1.0), wiersz „Zatwierdzenia”. Treść bez zmian względem 0.2 |
+| 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji, w nagłówku i w 2.2. Pliki .arxml bez zmian (nadal v1.0, interfejsy 1.0) |

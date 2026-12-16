@@ -3,11 +3,11 @@
 | Pole | Wartość |
 |---|---|
 | Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.0 |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem i odrzucaniu listy (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem, tak samo poprawka REQ-13 (D-023) |
+| Wersja | 1.0.1 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem i odrzucaniu listy (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu, tak samo poprawka REQ-13 (D-023); wersja 1.0.1, tylko opisy: wyjątek D-031 w REQ-25 i odsyłacz w REQ-16 (D-033) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10, F1-11 |
+| Zlecenie | F0-02, F0-08, F0-11, F1-02, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-10, F1-11, F2-14 |
 | Platforma | CAPI 1.0 (AUTOSAR Adaptive R20-11), jedna maszyna Machine1 |
 
 ## 1. Konwencje
@@ -15,7 +15,7 @@
 - **„System musi…”** = wymaganie obowiązkowe (odpowiednik *shall*).
 - Każde wymaganie ma: ID `REQ-xx`, tytuł, treść, uzasadnienie, sposób weryfikacji, źródło.
 - Sposoby weryfikacji: **unit** (test jednostkowy `fcw_core`, bez CAPI), **integration** (test na Machine1 z CAPI, Provider + Consumer), **review** (przegląd kodu/konfiguracji, także automatyczny: grep, clang-tidy), **analysis** (obliczenie lub pomiar z logów).
-- Każda liczba ma źródło albo odsyłacz do decyzji z sekcji 4 (`DEC-xx`). Liczby i reguły, których żadna decyzja DEC nie obejmuje i których ludzie jeszcze nie potwierdzili, mają oznaczenie **[PROPOZYCJA – poza DEC]**. Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
+- Każda liczba ma źródło albo odsyłacz do decyzji z sekcji 4 (`DEC-xx`). Liczby i reguły, których żadna decyzja DEC nie obejmuje, ludzie zatwierdzili przy zamrożeniu (D-023). Mają oznaczenie **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** i obowiązują tak samo jak DEC. Do wersji 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę. Wartości nazywamy stałymi (`kNazwa`), żeby kod i testy odwoływały się do tej samej nazwy, a nie do liczby.
 - **[ZATWIERDZONE – ludzie, 2026-12-15, D-019]** albo **D-020** = decyzję DEC zatwierdzili ludzie (`docs/decisions.md`). **D-022** = reguła spoza listy DEC, także zatwierdzona przez ludzi. Zatwierdzenie decyzji nie jest zamrożeniem wymagań ani kontraktów.
 - **[NIEPEWNE]** = rzecz niesprawdzona w CAPI lub w źródle. **[BRAK DANYCH]** = źródło istnieje, ale treść nie była dostępna. **[ZALEŻY OD WERYFIKACJI CAPI]** = wymaga uruchomienia CAPI, odpowiedź po buildzie.
 - Nazwy pól, typy i jednostki są takie jak w kontrakcie: ARXML i format scenariuszy w `model/`, opis w `docs/architecture.md`, sekcja 3.
@@ -63,7 +63,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-01 – TTC przy zbliżaniu
 
-- **Treść:** Dla obiektu z `distance_m > 0` i `rel_speed_mps < −kMinClosingSpeedMps` system musi wyznaczyć `ttc_s = distance_m / (−rel_speed_mps)`, z błędem względnym ≤ 1e-9 względem tego wzoru (arytmetyka `double`; tolerancja [PROPOZYCJA – poza DEC]).
+- **Treść:** Dla obiektu z `distance_m > 0` i `rel_speed_mps < −kMinClosingSpeedMps` system musi wyznaczyć `ttc_s = distance_m / (−rel_speed_mps)`, z błędem względnym ≤ 1e-9 względem tego wzoru (arytmetyka `double`; tolerancja [POZA DEC – zatwierdzone przy zamrożeniu (D-023)]).
 - **Uzasadnienie:** Definicja TTC przy stałej prędkości względnej; podstawa poziomów ostrzeżeń.
 - **Weryfikacja:** unit – tabela przypadków, np. 40 m / −10 m/s → 4.0 s; 30 m / −20 m/s → 1.5 s.
 - **Źródło:** ISO 15623:2013, 3.20 (`TTC = −x_c(t) / v_r(t)`); Euro NCAP AEB C2C Test Protocol v4.3, 2.1 (definicja TTC).
@@ -185,7 +185,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 
 #### REQ-16 – `ara::core::Result` w aplikacjach
 
-- **Treść:** W `radar_provider` i `fcw_consumer` każda własna funkcja, która może się nie udać, musi zwracać `ara::core::Result<T>` z kodem błędu z domeny błędów FCW (np. `FcwErrorDomain`). Każdy `Result` zwrócony przez API `ara::` (m.in. `ara::core::Initialize`, `ExecutionClient::ReportExecutionState`, `Subscribe`, `Allocate`, `Create`) musi być sprawdzony (`HasValue()`) przed użyciem `Value()`, a błąd zalogowany (REQ-25) z określoną reakcją.
+- **Treść:** W `radar_provider` i `fcw_consumer` każda własna funkcja, która może się nie udać, musi zwracać `ara::core::Result<T>` z kodem błędu z domeny błędów FCW (np. `FcwErrorDomain`). Każdy `Result` zwrócony przez API `ara::` (m.in. `ara::core::Initialize`, `ExecutionClient::ReportExecutionState`, `Subscribe`, `Allocate`, `Create`) musi być sprawdzony (`HasValue()`) przed użyciem `Value()`, a błąd zalogowany (REQ-25) z określoną reakcją. Wyjątek od wpisu w logu dla `ara::core::Initialize()` i `ara::core::Deinitialize()`: REQ-25 (D-031); sprawdzenie `HasValue()` obowiązuje także dla nich.
 - **Uzasadnienie:** Wymóg projektu (AGENTS.md); przykład `helloworld-cm` wywołuje `.Value()` bez sprawdzenia, czego nie powielamy.
 - **Weryfikacja:** review – przegląd kodu i clang-tidy (`bugprone-unused-return-value` lub równoważna reguła, konfiguracja: Build & Quality); integration – test błędu (np. brak pliku scenariusza → wpis Error i kod wyjścia ≠ 0).
 - **Źródło:** AGENTS.md (Zasady); CAPI: `core/src/core-types/include/ara/core/result.h` (`HasValue`, `FromError`), `exec/.../execution_client.h:173` (`Result<void> ReportExecutionState(...)`), `core/src/core/include/ara/core/initialization.h:67` (`Result<void> Initialize()`).
@@ -211,14 +211,14 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Treść:** Provider musi publikować ObjectList z okresem `kCyclePeriodMs`; odchyłka pojedynczego okresu na Machine1 ≤ 10 ms w ≥ 99 % cykli w teście 60 s.
 - **Uzasadnienie:** Stały rytm danych jest podstawą timeoutu (REQ-14) i odtwarzalności scenariuszy.
 - **Weryfikacja:** analysis – różnice `timestamp_ns` kolejnych list z logu testu integracyjnego.
-- **Źródło:** `kCyclePeriodMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-10; tolerancja 10 ms, odsetek 99 % i czas testu 60 s [PROPOZYCJA – poza DEC].
+- **Źródło:** `kCyclePeriodMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-10; tolerancja 10 ms, odsetek 99 % i czas testu 60 s [POZA DEC – zatwierdzone przy zamrożeniu (D-023)].
 
 #### REQ-20 – Opóźnienie przetwarzania
 
 - **Treść:** Consumer musi opublikować DriverWarning wyznaczony z danej ObjectList najpóźniej `kMaxLatencyMs` po wysłaniu tej listy przez Providera (`timestamp_ns`), w ≥ 99 % cykli w teście 60 s na Machine1.
 - **Uzasadnienie:** Opóźnienie zjada czas reakcji kierowcy; przy 20 ms i zbliżaniu 22 m/s (80 km/h) to ok. 0.44 m drogi.
 - **Weryfikacja:** analysis/integration – różnica czasu wysłania DriverWarning i `source_timestamp_ns` (DEC-12) albo znaczników z logów obu aplikacji (ten sam zegar monotoniczny na Machine1). Koniec pomiaru = powrót z `Update()`/`Send()` ostrzeżenia w Consumerze. Liczy się tylko pierwsza publikacja dla danej listy: wartość początkowa fieldu i powtórzenia w degradacji niosą stary znacznik czasu i zawyżyłyby wynik. Pomiar wykonujemy w F3 na prawdziwej ObjectList (do `kMaxObjects` obiektów); F1-01 go nie zastępuje.
-- **Źródło:** `kMaxLatencyMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-12; odsetek 99 % i czas testu 60 s [PROPOZYCJA – poza DEC]. Pomiar F1-01 (2026-12-15, Integrator CAPI; `.claude/skills/capi-integration/SKILL.md`, sekcja j) obejmuje jedno przesłanie Provider → Consumer: z odbiorem przez handler p99 ok. 1,2 ms, max 9,5 ms, 0 z 6000 próbek powyżej 20 ms; przy odpytywaniu co 20 ms w limicie 20 ms mieści się tylko ok. 95 % próbek, więc ten sposób nie spełnia wymagania przy limicie 20 ms. Budżet i ograniczenia pomiaru: sekcja 4, „Budżet opóźnienia”.
+- **Źródło:** `kMaxLatencyMs` [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-12; odsetek 99 % i czas testu 60 s [POZA DEC – zatwierdzone przy zamrożeniu (D-023)]. Pomiar F1-01 (2026-12-15, Integrator CAPI; `.claude/skills/capi-integration/SKILL.md`, sekcja j) obejmuje jedno przesłanie Provider → Consumer: z odbiorem przez handler p99 ok. 1,2 ms, max 9,5 ms, 0 z 6000 próbek powyżej 20 ms; przy odpytywaniu co 20 ms w limicie 20 ms mieści się tylko ok. 95 % próbek, więc ten sposób nie spełnia wymagania przy limicie 20 ms. Budżet i ograniczenia pomiaru: sekcja 4, „Budżet opóźnienia”.
 
 #### REQ-21 – Publikacja DriverWarning w każdym cyklu
 
@@ -246,7 +246,7 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 #### REQ-24 – Usługa DriverWarning (`ara::com`)
 
 - **Treść:** Consumer musi oferować usługę DriverWarning przez `ara::com` z poziomem ostrzeżenia (REQ-04), zdefiniowaną w ARXML w `model/`. DriverWarning jest fieldem (DEC-12). Przed `OfferService()` Consumer musi ustawić wartość początkową `kUnavailable` przez `Update()` (bez niej `OfferService()` zwraca `kFieldValueIsNotValid`), a nowy subskrybent i wywołanie `Get` muszą zwracać bieżący poziom.
-- **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) ją dostawał. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`). Wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable` [PROPOZYCJA – poza DEC], bo `ara::com` nie sprawdza zakresu przy odbiorze (`docs/architecture.md`, sekcja 3.2).
+- **Uwaga dla odbiorców DriverWarning** (testowy subskrybent Testera, ewentualny HMI; nie jest to wymaganie wobec Consumera): jeśli proxy subskrybuje kilka elementów usługi, fieldy subskrybuje **przed** eventami, a po `Subscribe` fielda wywołuje raz `Get()`. Powód: w F0-06, gdy ten sam proxy subskrybował najpierw event, a zaraz potem field, wartość bieżąca fieldu nie przyszła (2/2 przebiegi); field subskrybowany sam (4/4) albo przed eventem (2/2) ją dostawał. Przyczyna [NIEPEWNE]: logika initial events w nsomeip (`isoft/nsomeip/src/nsomeip/core/nsi_service.c:2502-2575`). Wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable` [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], bo `ara::com` nie sprawdza zakresu przy odbiorze (`docs/architecture.md`, sekcja 3.2).
 - **Uzasadnienie:** Wymóg projektu; odbiorca ostrzeżeń (HMI, test) jest poza Consumerem.
 - **Weryfikacja:** integration – testowy subskrybent (zgodnie z uwagą wyżej) odbiera poziomy zgodne z oczekiwanymi wynikami scenariusza; dla fielda dodatkowo: subskrybent startujący po Consumerze dostaje bieżący poziom bez czekania na zmianę, a `Get` zwraca bieżący poziom.
 - **Źródło:** Wymaganie projektu; CAPI wspiera eventy i pola (`com/com/src/com/include/ara/com/internal/skeleton/event.h`, `.../skeleton/field.h`); wybór fielda [ZATWIERDZONE – ludzie, 2026-12-15, D-019], DEC-12. Field według Integratora CAPI: `ara-gen` generuje notifier/getter/setter, `OfferService` sprawdza wartość początkową (`.../skeleton/field.h:958-977`), wzorzec w drzewie CAPI: UCM `CurrentStatus` (`ucm/service_interface/package_management.arxml:57-63`). Field (notifier + getter, bez settera) sprawdzony w działaniu w teście F0-06 (4 przebiegi), wyniki osobno: `OfferService()` bez `Update()` zwraca `ComError:6` (`kFieldValueIsNotValid`, `com_error_domain.h:63`) – 4/4; każdy `Update` wykonany po `Subscribe` dociera do subskrybenta – 4/4; spóźniony subskrybent dostaje bieżącą wartość – 4/4; `Get` zwraca bieżącą wartość bez `RegisterGetHandler` po stronie skeletonu (`skeleton/field.h:1030`) – 4/4. Przebieg 2 jest w logu zapisany jako FAIL według kryterium skryptu „poziomy 1..4”: subskrypcja zaczęła się po `Update` 2, więc doszły tylko poziomy 3 i 4 (oba wysłane po `Subscribe`), a wartość początkowa nie przyszła (event subskrybowany przed fieldem, zob. uwaga wyżej). Czas do pierwszej wartości fieldu 21–23 ms to czas zmierzony przez konsumenta, który odpytuje co 20 ms (`apps/f0_smoke/probe_consumer/src/main.cc`, `kPollPeriod`), a nie czas transportu: w logach przebiegów 2 i 4 od `Update` do `OnNotification` w kliencie mija 0–1 ms (rozdzielczość logu 1 ms), resztę daje odpytywanie. Właściwy pomiar przesłania to F1-01 (REQ-20). Szczegóły: `.claude/skills/capi-integration/SKILL.md`, sekcje g i i.
@@ -256,11 +256,11 @@ Szczegóły komponentów i sekwencji: `docs/architecture.md` (F1).
 - **Treść:** Obie aplikacje muszą logować wyłącznie przez `ara::log` (logger z `CreateLogger(ctx_id, opis, poziom)`, osobny 4-znakowy identyfikator kontekstu na aplikację), bez `std::cout`/`printf`. Minimalny zestaw wpisów:
   - Info: start i stop aplikacji, zgłoszenie `kRunning`, znalezienie usługi, każda **zmiana** poziomu ostrzeżenia (stary i nowy poziom, TTC, `id` obiektu);
   - Warn: wejście w degradację i wyjście z niej, niepoprawny obiekt lub odrzucona lista (rodzaj błędu), najwyżej 1 wpis na rodzaj błędu na `kLogRateLimitS`. Obiekt poza zasięgiem (REQ-10) nie jest błędem i nie daje wpisu Warn;
-  - Error: każdy błąd z `ara::core::Result`, który zmienia przebieg programu.
+  - Error: każdy błąd z `ara::core::Result`, który zmienia przebieg programu. **Wyjątek (D-031):** nieudane `ara::core::Initialize()` albo `ara::core::Deinitialize()` kończy aplikację kodem `EXIT_FAILURE` bez wpisu w logu i bez wpisu zastępczego (np. `std::cerr`). Po nieudanym `Initialize()` aplikacja nie tworzy loggera i nie woła `Deinitialize()`.
   W pracy normalnej bez zmian poziomu aplikacja nie może logować na poziomie Info lub wyższym w każdym cyklu.
-- **Uzasadnienie:** Logi są głównym dowodem w testach integracyjnych i audycie; ograniczenie częstości chroni przed zalaniem logu.
-- **Weryfikacja:** integration – wpisy po scenariuszu z jedną eskalacją i jednym timeoutem; review – brak `std::cout`/`printf` w `apps/`.
-- **Źródło:** CAPI `log/src/log_lib/include/ara/log/logger_api.h:88` (`CreateLogger(cid, des, level)`), `log/src/log_lib/include/ara/log/common.h:69` (`LogLevel`); `kLogRateLimitS` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-16; obiekt poza zasięgiem nie jest błędem: D-022.
+- **Uzasadnienie:** Logi są głównym dowodem w testach integracyjnych i audycie; ograniczenie częstości chroni przed zalaniem logu. Wyjątek D-031: poza okresem między `Initialize()` i `Deinitialize()` `ara::log` nie ma gwarancji działania, a jedynym pewnym sygnałem błędu jest `Result`; przyczynę widać po kodzie wyjścia w logu `emd`.
+- **Weryfikacja:** integration – wpisy po scenariuszu z jedną eskalacją i jednym timeoutem; review – brak `std::cout`/`printf` w `apps/`; review – ścieżka błędu `Initialize()` i `Deinitialize()` w `main.cc` zwraca `EXIT_FAILURE` bez wywołań `ara::log` i `std::cerr`.
+- **Źródło:** CAPI `log/src/log_lib/include/ara/log/logger_api.h:88` (`CreateLogger(cid, des, level)`), `log/src/log_lib/include/ara/log/common.h:69` (`LogLevel`), `core/src/core/include/ara/core/initialization.h:48-67`, `147-165` (wyjątek); `kLogRateLimitS` [ZATWIERDZONE – ludzie, 2026-12-15, D-020], DEC-16; obiekt poza zasięgiem nie jest błędem: D-022; wyjątek dla `Initialize()` i `Deinitialize()`: D-031.
 
 #### REQ-26 – Cykl życia procesu (`ara::exec`)
 
@@ -444,3 +444,4 @@ Nie użyto: NHTSA *FCW System Confirmation Test* (2013) – dokument niedostępn
 | 0.3 | 2026-12-15 | Przegląd przed pytaniem o zamrożenie (F1-08): REQ-24 – w uwadze dla odbiorców `level` spoza 0–3 traktowany jak `kUnavailable` [PROPOZYCJA – poza DEC]; nazwa `quality_pct` wszędzie jak w kontrakcie (REQ-11, REQ-22, DEC-08); tabela w 3.10 zgodna z weryfikacją przy każdym REQ; usunięte słowo „robocze” przy zatwierdzonych wartościach. Sens wymagań bez zmian, dokument nie jest zamrożony |
 | 0.3.1 | 2026-12-16 | Poprawka REQ-13 przed zamrożeniem (F1-10, zgoda ludzi D-023): w treści i weryfikacji (2) „plik niepoprawny składniowo” zastąpiony plikiem niezgodnym z `model/scenario_format.md` (format w wersji 1), z odnośnikiem do tabeli błędów pliku scenariusza w `docs/architecture.md`, 2.2; REQ-27 – to samo kryterium dla wpisu Error i `EXIT_FAILURE` zamiast „nie da się sparsować”. Wartości obiektów nadal przechodzą bez filtrowania. Dokument nie jest zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Treść wymagań bez zmian względem 0.3.1 |
+| 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji (1), w nagłówku i w REQ-01, 19, 20, 24. REQ-25: wyjątek D-031 – nieudane `Initialize()` albo `Deinitialize()` daje `EXIT_FAILURE` bez wpisu w logu, z uzasadnieniem, weryfikacją review i źródłem. REQ-16: odsyłacz do tego wyjątku, `HasValue()` obowiązuje nadal. Progi, liczby, numeracja REQ i status ZAMROŻONE bez zmian |

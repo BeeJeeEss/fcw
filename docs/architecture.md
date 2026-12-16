@@ -3,18 +3,18 @@
 | Pole | Wartość |
 |---|---|
 | Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja | 1.0 |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem (D-023) |
+| Wersja | 1.0.1 |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja 1.0.1, tylko opisy: wyjątki z D-031 i D-032 w sekcjach 2.3, 5 i 7 (D-033) |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11 |
-| Wymagania | `docs/requirements.md` v1.0 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-06, F1-08, F1-11, F2-14 |
+| Wymagania | `docs/requirements.md` v1.0.1 |
 | Powiązane | `model/scenario_format.md`, `model/README.md`, `docs/decisions.md` |
 
 ## 1. Jak czytać ten dokument
 
 - Wszystkie 17 decyzji DEC jest zatwierdzonych przez ludzi (D-019 i D-020, 2026-12-15). Ich treść: `docs/requirements.md`, sekcja 4. Tu przywołujemy tylko numery. Ludzie zatwierdzili też regułę spoza listy DEC: obiekty poza zasięgiem i odrzucanie listy (D-022).
-- **[PROPOZYCJA – poza DEC]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje i której ludzie jeszcze nie potwierdzili. Pełna lista: sekcja 10.
+- **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** = rozwiązanie albo liczba, której żadna decyzja DEC nie obejmuje; ludzie zatwierdzili je przy zamrożeniu (D-023) i obowiązuje tak samo jak DEC. Do wersji 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę. Pełna lista: sekcja 10.
 - **[ANALIZA]** = wynik obliczenia z podanych danych. **[NIEPEWNE]** = niesprawdzone w CAPI.
 - Skróty ścieżek CAPI (względem `~/merit/capi`): **P** = `com/com/src/com/include/ara/com/internal`, **N** = `com/com/src/nsomeip/include/ara/com/internal/nsomeip`.
 
@@ -185,6 +185,8 @@ D-017: `ara/core/initialization.h` dołącza tylko `main.cc`.
 
 Właściciele (AGENTS.md): `libs/scenario_reader/` – Developer Provider; `libs/fcw_core/` i `libs/fcw_error_domain/` – Developer Consumer.
 
+W katalogu aplikacji wolno dodać plik spoza tej listy, gdy wymaga tego D-030: logika aplikacji leży wtedy w osobnym pliku `.cc` bez nagłówków `ara::com` i `initialization.h` (D-032).
+
 ## 3. Interfejsy
 
 Nazwy w tej sekcji są takie same jak w ARXML (`model/fcw_types.arxml`, `model/fcw_service_interfaces.arxml`). Przestrzeń nazw kodu wygenerowanego: `fcw::service`. Wersja obu interfejsów: 1.0.
@@ -246,7 +248,7 @@ Co publikuje Consumer:
 
 Pomiar REQ-20 liczy tylko pierwszą publikację z danym `source_timestamp_ns`, więc powtórzenia go nie psują.
 
-**Reguła dla odbiorców [PROPOZYCJA – poza DEC]:** wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable`. Powód: `ara::com` przy odbiorze nie sprawdza zakresu enuma (`model/README.md`, sekcja 2.2), a nieznany poziom nie może wyglądać jak brak zagrożenia. To nie jest wymaganie wobec Consumera, który publikuje tylko 0–3 (REQ-04).
+**Reguła dla odbiorców [POZA DEC – zatwierdzone przy zamrożeniu (D-023)]:** wartość `level` spoza 0–3 odbiorca traktuje jak `kUnavailable`. Powód: `ara::com` przy odbiorze nie sprawdza zakresu enuma (`model/README.md`, sekcja 2.2), a nieznany poziom nie może wyglądać jak brak zagrożenia. To nie jest wymaganie wobec Consumera, który publikuje tylko 0–3 (REQ-04).
 
 Sprawdzone w F1-07: cztery poziomy i `source_timestamp_ns` dochodzą bez zmian w notyfikacji i w `Get()`, a spóźniony odbiorca dostaje bieżącą wartość.
 
@@ -412,11 +414,11 @@ Przebieg pętli głównej:
 
 Szczegóły sprawdzone w CAPI:
 
-- **Głębokość kolejki:** `Subscribe(4)` [PROPOZYCJA – poza DEC] = `kDataTimeoutMs / kCyclePeriodMs + 1`. Kolejka jest ograniczona, najstarsza próbka przepada bez błędu (`N/proxy/nsomeip_event.h:575-588`). Cztery listy to więcej, niż przychodzi do chwili timeoutu.
+- **Głębokość kolejki:** `Subscribe(4)` [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] = `kDataTimeoutMs / kCyclePeriodMs + 1`. Kolejka jest ograniczona, najstarsza próbka przepada bez błędu (`N/proxy/nsomeip_event.h:575-588`). Cztery listy to więcej, niż przychodzi do chwili timeoutu.
 - **Pusta kolejka:** `GetNewSamples` zwraca wtedy `kMaxSamplesReached` i CAPI zapisuje Warn (`N/proxy/nsomeip_event.h:308-314`). Traktujemy to jako „brak danych”, nie jako błąd. Dlatego pętla woła `GetNewSamples` tylko po obudzeniu przez handler.
 - **Handler po wyłączeniu:** CAPI kopiuje handler i woła go poza blokadą (`N/proxy/nsomeip_event.h:589-594`), więc może on zadziałać jeszcze chwilę po `UnsetReceiveHandler`. Handler trzyma `std::shared_ptr` na mały obiekt ze znacznikiem, a nie wskaźnik na aplikację.
 - **Find handler:** bywa wołany od razu w wątku wywołującym albo w wątku CAPI pod blokadą CAPI (`com/com/src/nsomeip/src/nsomeip_runtime.cpp:2229,2492-2575`). Dlatego tylko przekazuje uchwyt. Proxy tworzy pętla główna.
-- **Zniknięcie usługi:** find handler dostaje pustą listę. Pętla usuwa proxy, a po nowym uchwycie tworzy nowe. Poziom `kUnavailable` ustawia zwykły timeout, bez osobnej ścieżki. `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
+- **Zniknięcie usługi (D-032):** po znalezieniu usługi pętla woła `StopFindService` (4.1), więc find handler nie zgłasza już zniknięcia nadawcy. Proxy zostaje i Consumer nie szuka usługi od nowa. Gdy nadawca znika, listy przestają przychodzić, a poziom `kUnavailable` ustawia zwykły timeout (4.3), bez osobnej ścieżki. Powrót nadawcy do tego samego proxy widziano w F1-09 tylko w jednym przebiegu: po restarcie nadawca znów wysyłał do tego proxy. To nie jest jeszcze potwierdzone; próbę powtórzymy na prawdziwej parze `radar_provider` i `fcw_consumer`. Jeśli powrót nie zadziała, Consumer zostaje w degradacji (`kUnavailable`). Szukanie od nowa jest tylko po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` (sekcja 7). `timestamp_ns` po restarcie Providera dalej rośnie, bo zegar jest wspólny dla maszyny (DEC-09).
 
 **Odrzucona możliwość:** liczenie w samym handlerze pod wspólnym mutexem. Oszczędza jedno przełączenie wątku, ale blokuje wątek CAPI na czas obliczeń i publikacji, a logika i timeout wymagają wtedy wspólnej blokady. Koszt przełączenia nie był mierzony; sprawdzi go pomiar REQ-20 w F3. Budżet na obliczenia i przełączenie to co najmniej 16 ms w ponad 99 % cykli (`docs/requirements.md`, „Budżet opóźnienia”).
 
@@ -424,7 +426,7 @@ Szczegóły sprawdzone w CAPI:
 
 ## 6. Logi (REQ-25)
 
-| Aplikacja | Identyfikator kontekstu [PROPOZYCJA – poza DEC] | Info | Warn (najwyżej 1 na rodzaj na 1 s, DEC-16) | Error |
+| Aplikacja | Identyfikator kontekstu [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] | Info | Warn (najwyżej 1 na rodzaj na 1 s, DEC-16) | Error |
 |---|---|---|---|---|
 | `radar_provider` | `RADP` | start, `kRunning`, start odtwarzania, „koniec scenariusza”, stop | – | błąd pliku z numerem wiersza, błąd `ara::` |
 | `fcw_consumer` | `FCWC` | start, `kRunning`, znalezienie usługi, zmiana poziomu (stary, nowy, TTC, `id`), stop | wejście w degradację i wyjście, niepoprawny obiekt, odrzucona lista; nie: obiekt poza zasięgiem | błąd `ara::` |
@@ -435,12 +437,15 @@ Ograniczenie częstości nie dotyczy wejścia w degradację i wyjścia z niej: k
 
 | Wywołanie | Reakcja |
 |---|---|
-| `Initialize`, `Create` Skeletonu, pierwsze `Update`, `OfferService`, `ReportExecutionState` | Error, sprzątanie, `EXIT_FAILURE` |
-| `StartFindService` | Error, `EXIT_FAILURE` (Consumer bez wyszukiwania nie ma sensu) |
-| `Create` proxy, `SetReceiveHandler`, `Subscribe` | Error, usunięcie proxy, czekanie na następny uchwyt; poziom pozostaje `kUnavailable` |
+| `Initialize` | `EXIT_FAILURE` bez wpisu w logu (D-031); aplikacja nie tworzy loggera i nie woła `Deinitialize` |
+| `Create` Skeletonu, pierwsze `Update`, `OfferService`, `ReportExecutionState` | Error, sprzątanie, `EXIT_FAILURE` |
+| `StartFindService`, także ponowne | Error, `EXIT_FAILURE` (Consumer bez wyszukiwania nie ma sensu) |
+| `Create` proxy, `SetReceiveHandler`, `Subscribe` | Error, usunięcie proxy, ponowne `StartFindService` (D-032); poziom pozostaje `kUnavailable`. `StopFindService` według tej samej reguły co za pierwszym razem (4.1): woła je pętla główna po znalezieniu usługi, a przy zamykaniu tylko wtedy, gdy usługi jeszcze nie znaleziono |
 | `GetNewSamples` z `kMaxSamplesReached` | brak danych, bez wpisu |
 | `GetNewSamples` z innym błędem, `Send`, `Update` w pętli | Error z ograniczeniem częstości, praca trwa dalej |
-| `Deinitialize` | Error, `EXIT_FAILURE` |
+| `Deinitialize` | `EXIT_FAILURE` bez wpisu w logu (D-031) |
+
+Wyjątek D-031: poza okresem między `Initialize` i `Deinitialize` `ara::log` nie ma gwarancji działania, a jedynym pewnym sygnałem błędu jest `Result` (`core/src/core/include/ara/core/initialization.h:48-67`, `147-165`). REQ-25 zabrania innych wyjść, więc nie ma też wpisu na `std::cerr`. Przyczynę widać po kodzie wyjścia w logu `emd`. Sprawdzenie `HasValue()` obowiązuje nadal (REQ-16).
 
 Konstruktory klas z `ara-gen` wołają `ValueOrThrow`, dlatego używamy tylko statycznych `Create()`, które zwracają `Result` (REQ-17).
 
@@ -500,26 +505,21 @@ Dodatkowo parser `scenario_reader` może mieć testy jednostkowe błędnych wier
 
 ## 10. Otwarte sprawy
 
-Do decyzji ludzi (poza DEC, szczegóły i rekomendacje przekazuje Orkiestrator):
-
-| Nr | Sprawa | Propozycja |
-|---|---|---|
-| 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku (sekcje 2–6) |
-| 4 | Dane Open ACC (`model/scenario_format.md`, sekcja 7): próbki co 0,1 s a cykl 50 ms; wybór odcinków | interpolacja liniowa w generatorze; bez górnej granicy 200 m, bo po D-022 nie jest potrzebna |
-| 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | przyjąć 1e-9, 10 ms, 99 %, 60 s |
-| 7 | Odbiorca DriverWarning dostaje `level` spoza 0–3 (3.2, uwaga w REQ-24) | traktuje go jak `kUnavailable` |
-| 8 | Głębokość kolejki ObjectList w Consumerze (5) | `Subscribe(4)` |
-| 9 | Identyfikatory kontekstu logów (6) | `RADP` i `FCWC` |
-
-Punkty 3–5 i 7–9 ludzie zatwierdzają razem z zamrożeniem kontraktów. Punkty 8 i 9 dotyczą tylko kodu aplikacji, nie kontraktu.
-
 Ustalone:
 
 | Nr | Sprawa | Ustalenie | Decyzja |
 |---|---|---|---|
 | 1 | Opóźnienie startu odtwarzania (4.1) | 3000 ms, zmieniane argumentem | D-021 |
 | 2 | Parser scenariusza i wspólna domena błędów (2.2, 2.3) | osobne biblioteki `libs/scenario_reader` (bez `ara::`) i `libs/fcw_error_domain` | D-021 |
+| 3 | Reguły formatu scenariusza (`model/scenario_format.md`) | błędny wiersz odrzuca cały plik; bity NaN nie są zachowane; oczekiwane wyniki w osobnym pliku (sekcje 2–6) | D-023 |
+| 4 | Dane Open ACC (`model/scenario_format.md`, sekcja 7): próbki co 0,1 s a cykl 50 ms; wybór odcinków | interpolacja liniowa w generatorze; bez górnej granicy 200 m, bo po D-022 nie jest potrzebna | D-023 |
+| 5 | Kryteria testów bez DEC w REQ-01, 19, 20 | 1e-9, 10 ms, 99 %, 60 s | D-023 |
 | 6 | Obiekty dalej niż 200 m i lista z samymi niepoprawnymi obiektami (2.2, REQ-10, REQ-12) | obiekt poza zasięgiem jest pomijany, a lista przyjęta; lista z samymi niepoprawnymi obiektami jest odrzucona | D-022 |
+| 7 | Odbiorca DriverWarning dostaje `level` spoza 0–3 (3.2, uwaga w REQ-24) | traktuje go jak `kUnavailable` | D-023 |
+| 8 | Głębokość kolejki ObjectList w Consumerze (5) | `Subscribe(4)` | D-023 |
+| 9 | Identyfikatory kontekstu logów (6) | `RADP` i `FCWC` | D-023 |
+
+Punkty 3–5 i 7–9 są poza DEC; ludzie zatwierdzili je przy zamrożeniu kontraktów (D-023), a w tekście mają znacznik [POZA DEC – zatwierdzone przy zamrożeniu (D-023)]. Punkty 8 i 9 dotyczą tylko kodu aplikacji, nie kontraktu.
 
 Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (2.2), znaczenie 1400 B (3.1), reakcja `emd` na wyjście przed `kRunning` (4.1), czekanie z zegarem monotonicznym w GCC 9 (5).
 
@@ -532,3 +532,4 @@ Do sprawdzenia w CAPI ([NIEPEWNE] w tekście): numer własnej domeny błędów (
 | 0.3 | 2026-12-15 | F1-04b, decyzja D-022: `ValidateObject` zwraca `ObjectRange`, obiekt poza zasięgiem nie jest błędem i jest liczony osobno; `kInvalidDistance` bez górnej granicy; `kAllObjectsInvalid` zatwierdzone (2.1, 2.2, 3.1, 6, 10). Nie zamrożony |
 | 0.4 | 2026-12-15 | F1-08: wyniki próby F1-07 (3.1, 3.2), w tym zmierzone 684 B danych listy 32 obiektów (700 B z nagłówkiem); reguła dla odbiorców: `level` spoza 0–3 jak `kUnavailable` [PROPOZYCJA – poza DEC] (3.2); pełna lista propozycji w sekcji 10 (dodane punkty 7–9); w tabeli publikacji dopisana lista odrzucona w degradacji, zgodnie z REQ-21. Nie zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Reguła szukania usługi z F1-09 (4.1, diagramy 4.1 i 4.5): handler `StartFindService` tylko zapisuje uchwyt, `StopFindService` zaraz po znalezieniu, przy zamykaniu tylko bez znalezionej usługi. REQ-23 bez zmian. Poza tym treść bez zmian względem 0.4 |
+| 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w definicji (1), w nagłówku, w 3.2, 5 i 6; w sekcji 10 punkty 3–5 i 7–9 przeniesione do „Ustalone” z D-023. Sekcja 7: nieudane `Initialize` i `Deinitialize` to `EXIT_FAILURE` bez wpisu w logu (D-031), po błędzie `Create` proxy, `SetReceiveHandler` albo `Subscribe` ponowne `StartFindService` z tą samą regułą `StopFindService` (D-032). Sekcja 5, „Zniknięcie usługi”: proxy zostaje, `kUnavailable` daje zwykły timeout (D-032). Sekcja 2.3: plik spoza listy, gdy wymaga go D-030. Wymagania v1.0.1. Progi, liczby, interfejsy, diagramy i ARXML bez zmian |

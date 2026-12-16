@@ -3,16 +3,16 @@
 | Pole | Wartość |
 |---|---|
 | Status | **ZAMROŻONE 2026-12-16 (D-023).** Zmiany tylko przez Architekta za zgodą ludzi. |
-| Wersja dokumentu | 1.0 |
+| Wersja dokumentu | 1.0.1 |
 | Wersja formatu | 1 |
 | Właściciel | Architekt |
 | Data | 2026-12-16 |
-| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-08, F1-11 |
+| Zlecenie | F1-04, F1-04a, F1-04b, F1-05, F1-08, F1-11, F2-14 |
 | Korzystają | `radar_provider` (odczyt), Data engineer (tworzenie), Tester (oczekiwane wyniki) |
 | Powiązane | `docs/requirements.md` (REQ-10, REQ-12, REQ-13, REQ-19, REQ-27), `docs/architecture.md` |
-| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); miejsca oznaczone [PROPOZYCJA – poza DEC] (punkty B1–B12 z F1-08) zatwierdzone razem z zamrożeniem (D-023) |
+| Zatwierdzenia | DEC-01…DEC-17 (D-019, D-020), reguła o obiektach poza zasięgiem (D-022); punkty spoza DEC (B1–B12 z F1-08), oznaczone [POZA DEC – zatwierdzone przy zamrożeniu (D-023)], zatwierdzone przy zamrożeniu (D-023); wersja dokumentu 1.0.1, tylko opisy (D-033) |
 
-Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, są propozycją do przeglądu: **[PROPOZYCJA – poza DEC]** dotyczy całych sekcji 2–7. Zasady, według których Consumer przyjmuje albo odrzuca listę, nie należą do formatu. Ludzie zatwierdzili je w D-022 (REQ-10, REQ-12): lista z samymi niepoprawnymi obiektami jest odrzucona, a obiekt dalej niż 200 m jest poza zasięgiem i nie jest błędem.
+Decyzje DEC są zatwierdzone przez ludzi (D-019, D-020). Reguły tego formatu, których DEC nie obejmują, ludzie zatwierdzili przy zamrożeniu (D-023) i obowiązują tak samo jak DEC: **[POZA DEC – zatwierdzone przy zamrożeniu (D-023)]** dotyczy całych sekcji 2–7. Do wersji dokumentu 1.0 ten znacznik brzmiał [PROPOZYCJA – poza DEC]; historia zmian zostawia dawną nazwę. Zasady, według których Consumer przyjmuje albo odrzuca listę, nie należą do formatu. Ludzie zatwierdzili je w D-022 (REQ-10, REQ-12): lista z samymi niepoprawnymi obiektami jest odrzucona, a obiekt dalej niż 200 m jest poza zasięgiem i nie jest błędem.
 
 ## 1. Skrót
 
@@ -192,7 +192,7 @@ Ostatni przypadek usuwa TTC rzędu setek tysięcy sekund, które wychodzą przy 
 
 ### 7.2 Próbki co 0,1 s a cykl 50 ms
 
-Rekomendacja: **interpolacja liniowa w generatorze**. Każda oryginalna próbka zostaje bez zmian, a pomiędzy dwie sąsiednie trafia ich średnia, osobno dla `distance_m` i `rel_speed_mps`. Z N próbek powstaje 2N − 1 ramek.
+Ustalenie (zatwierdzone przy zamrożeniu, D-023): **interpolacja liniowa w generatorze**. Każda oryginalna próbka zostaje bez zmian, a pomiędzy dwie sąsiednie trafia ich średnia, osobno dla `distance_m` i `rel_speed_mps`. Z N próbek powstaje 2N − 1 ramek.
 
 | Sposób | Zalety | Wady |
 |---|---|---|
@@ -208,7 +208,7 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 
 - Odcinek musi mieć stały krok 0,1 s. Przez lukę w czasie nie interpolujemy: odcinek trzeba tam podzielić.
 - `Time` z danych przeliczamy na `time_ms` od zera.
-- **Górna granica 200 m: propozycja, żeby z niej zrezygnować.** Po D-022 obiekt dalej niż 200 m nie psuje scenariusza: lista jest przyjęta, a wynik jest jak dla pustej listy. Odcinka nie trzeba więc przycinać, a przejście przez 200 m jest dobrym testem REQ-10 na prawdziwych danych. Wartości ponad 200 m zostają w pliku bez zmian, a oczekiwany wynik to `object_id` puste i `no_ttc`. Odcinki, które w całości leżą dalej niż 200 m, pomijamy, bo niczego więcej nie sprawdzają. Alternatywa: zostawić 0–200 m; jest prostsza, ale niepotrzebnie odrzuca dane.
+- **Górna granica 200 m: bez niej** (zatwierdzone przy zamrożeniu, D-023). Po D-022 obiekt dalej niż 200 m nie psuje scenariusza: lista jest przyjęta, a wynik jest jak dla pustej listy. Odcinka nie trzeba więc przycinać, a przejście przez 200 m jest dobrym testem REQ-10 na prawdziwych danych. Wartości ponad 200 m zostają w pliku bez zmian, a oczekiwany wynik to `object_id` puste i `no_ttc`. Odcinki, które w całości leżą dalej niż 200 m, pomijamy, bo niczego więcej nie sprawdzają. Alternatywa: zostawić 0–200 m; jest prostsza, ale niepotrzebnie odrzuca dane.
 - **Dolna granica zostaje:** odcinek nie może zawierać ujemnej odległości. W części plików Open ACC takie wartości są (`open_acc_report.md`), a przy jednym obiekcie każda oznacza odrzuconą listę (REQ-12).
 - Brakujących wartości nie zamieniamy na `nan`. Wartości niepoprawne testują osobne scenariusze syntetyczne.
 
@@ -221,5 +221,6 @@ JRC też interpolowało część tych danych, więc nawet oryginalne próbki nie
 | 0.3 | 2026-12-15 | F1-04b, decyzja D-022: obiekt dalej niż 200 m jest poza zasięgiem, nie błędem; nowa ramka 250 ms w przykładzie (sekcje 1 i 6); w 7.3 propozycja rezygnacji z górnej granicy 200 m. Format bez zmian, nadal wersja 1. Nie zamrożony |
 | 0.4 | 2026-12-15 | F1-08: znacznik [PROPOZYCJA – poza DEC] obejmuje też sekcję 6 (plik oczekiwanych wyników), tak jak lista w `docs/architecture.md`, sekcja 10. Format bez zmian, nadal wersja 1. Nie zamrożony |
 | 1.0 | 2026-12-16 | Zamrożenie (F1-11, D-023): wersja dokumentu 1.0, status ZAMROŻONE w nagłówku, wiersz „Zatwierdzenia”. Format bez zmian, nadal wersja 1 |
+| 1.0.1 | 2026-12-16 | Tylko opisy (F2-14, zgoda ludzi D-033). AUD-11: znacznik [PROPOZYCJA – poza DEC] zmieniony na [POZA DEC – zatwierdzone przy zamrożeniu (D-023)] w nagłówku i w zdaniu o sekcjach 2–7 („propozycja do przeglądu” skreślona); w 7.2 „Rekomendacja” i w 7.3 „propozycja” zastąpione ustaleniem zatwierdzonym przy zamrożeniu (D-023). Format bez zmian, nadal wersja 1 |
 
 Zmiana reguł składni lub znaczenia kolumn po zamrożeniu = nowy numer `fcw_scenario_version`, za zgodą ludzi.
