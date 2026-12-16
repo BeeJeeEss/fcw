@@ -140,7 +140,7 @@ Handler odbioru danych i handler `StartFindService` działają w wątku CAPI, a 
 
 ## F2 – implementacja
 
-Stan na 2026-12-16: obie aplikacje działają razem na Machine1, 66 testów jednostkowych przechodzi, fazę zamyka audyt. Kontrakt w wersji 1.1 (D-040). Pliki: `apps/radar_provider/`, `apps/fcw_consumer/`, `libs/`.
+Stan na 2026-12-16: obie aplikacje działają razem na Machine1, testy jednostkowe przechodzą (66, w tym jeden pomijany bez polskiego locale), faza zamknięta po audycie F2-19. Kontrakt w wersji 1.1 (D-040). Pliki: `apps/radar_provider/`, `apps/fcw_consumer/`, `libs/`.
 
 ### 1. Droga jednej ramki
 

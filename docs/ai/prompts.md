@@ -1775,3 +1775,52 @@ W odpowiedzi: wyniki tych trzech sprawdzeń.
 ```
 
 Wynik F2-21 (M-065): przyjęte.
+
+Wynik F2-20 (M-064): przyjęte.
+
+## M-066 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-01 spóźnienia ramek co ok. 5 s
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-01: wyjaśnij, skąd biorą się spóźnienia ramek Providera co ok. 5 s (REQ-19, ryzyko także dla REQ-20).
+
+Cel: wiedzieć przed pomiarem F3, czy REQ-19 (odchyłka okresu ≤ 10 ms w ≥ 99 % cykli przez 60 s) da się spełnić na Machine1 i co jest przyczyną spóźnień.
+
+Co wiemy (Orkiestrator, z surowych logów): w f2-16/b-b-v5b-20261216T105808Z/ara_loader.log 6 ramek spóźnia się o 11–15 ms, każde spóźnienie psuje dwa odstępy, więc w tolerancji jest 1186 z 1198 (98,998 %). Chwile: 10:58:31.673, 36.674, 41.675, 10:59:06.671, 11.672, 26.672, czyli odstępy to wielokrotności ok. 5,001 s. To samo widać w f2-13/20261216T090728Z-restart (09:05:18, 23, 28, 38, 43, 48…) i rzadziej w f2-18/20261216T102057Z-consumer-first. W f2-16/b-f-20261216T104219Z spóźnień nie ma. Przypuszczenie, niesprawdzone: coś co 5 s zatrzymuje proces na kilkanaście ms, a ramka cierpi tylko wtedy, gdy jej termin w to trafi. Przyczyna może leżeć w platformie CAPI, w kontenerze, w WSL2 albo w naszym kodzie. Nie zakładaj żadnej z góry.
+
+Zrób:
+1. Ustal, czy przerwa dotyczy tylko radar_provider, wszystkich procesów w kontenerze, czy całego WSL2 (np. prosty program w /tmp budzący się co 1 ms, uruchomiony na hoście i w kontenerze, z platformą i bez niej).
+2. Wskaż źródło na podstawie dowodu: zatrzymanie podejrzanego usuwa przerwy, a przywrócenie je przywraca. Jeśli nie da się go wskazać, napisz, co wykluczyłeś.
+3. Zmierz odchyłkę na wartościach timestamp_ns albo najbliższym dostępnym zapisie w 3 przebiegach po 60 s bez awarii. Podaj odsetek w tolerancji, liczbę spóźnień i największe.
+4. Zaproponuj rozwiązanie z alternatywą i kosztem. Niczego nie wdrażaj.
+
+Wyjście: logi i wyniki w ~/OpenBot/Shared/fcw_logs/f3/f3-01/, krótki raport w tym katalogu (report.md). Pliki pomiarowe poza repo.
+Kryteria akceptacji: wyniki 3 przebiegów po 60 s z surowych danych; punkt 1 rozstrzygnięty pomiarem; przyczyna z dowodem albo lista wykluczonych; `git status --short` bez Twoich zmian; platforma zatrzymana.
+Dozwolone: kontener przez flock build/container.lock, scripts/fcw_*.sh, programy pomiarowe w /tmp. Nie wolno: zmieniać repo, źródeł CAPI, ustawień WSL2 i hosta, odtwarzać kontenera, zatrzymywać cudzych procesów poza naszą platformą, commitować, pisać do ludzi. Jeśli próba wymaga zmiany na hoście, opisz ją i zapytaj mnie.
+W odpowiedzi: przyczyna i pewność, wyniki 3 przebiegów, propozycja.
+```
+
+## M-067 · 2026-12-16 · Orkiestrator → Tester · F3-02 plan testów integracyjnych i odbiorca testowy
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-02: plan testów integracyjnych i niezależny odbiorca testowy.
+
+Cel: mieć klienta, który sam odbiera ObjectList i DriverWarning, żeby w F3 zaliczyć to, czego nie dają logi aplikacji: REQ-13, 15, 19, 20, 21, 22, 24, 27.
+
+Wejście: docs/requirements.md i docs/architecture.md v1.1 (weryfikacja każdego REQ, uwaga dla odbiorców w REQ-24, sekcje 3 i 4), model/ (ARXML, scenario_format.md sekcja 6), data/scenarios/ z *.expected.csv, docs/test-traceability.md („Do zrobienia w F3”), config/README.md (wzorzec celu z CAPI), skill capi-integration. Kodu apps/radar_provider i apps/fcw_consumer nie czytasz: testujesz wymagania.
+
+Zrób:
+1. tests/integration/README.md: plan. Dla każdego z tych REQ i każdego punktu REQ-28 z tabeli „Do sprawdzenia”: przypadek, scenariusz, stan grupy, co mierzymy, próg z wymagania, warunek PASS. Osobno przypadki pod obciążeniem: wynik informacyjny, bo REQ-28 go nie obejmuje, a dla pozostałych wymagania obciążenia nie określają.
+2. tests/integration/: aplikacja odbiorcy z CAPI (C++14, zasady AGENTS.md). Subskrybuje ObjectList i DriverWarning (field: po Subscribe raz Get()), przyjmuje opóźnienie startu jako argument (późny subskrybent), zapisuje każdą próbkę do CSV pod podaną ścieżką: czas odbioru z ara::core::SteadyClock i wszystkie pola, liczby rzeczywiste bez straty bitów. Nie ocenia wyników. Po SIGTERM kończy się kodem 0.
+3. Skrypt oceny w Pythonie (biblioteka standardowa), który z CSV, scenariusza i wzorca liczy wynik każdego przypadku. Sprawdź go na spreparowanych danych: poprawne dają PASS, a zepsute (brakująca ramka, zły poziom, 189 publikacji, 98,9 % cykli, zmieniony bit) dają FAIL.
+4. Dla Integratora wypisz w README, czego potrzebujesz we wdrożeniu: nazwa procesu i celu, argumenty, stany grupy, uprawnienia do zapisu, kolejność startu.
+
+Pułapki: koniec pomiaru REQ-20 to powrót z Update() w Consumerze, którego odbiorca nie widzi. Czas odbioru DriverWarning minus source_timestamp_ns obejmuje też przesłanie. Wymaganie dopuszcza też znaczniki z logów obu aplikacji. Zaproponuj metodę i napisz, co dokładnie mierzy i z jakim błędem. Jeśli brakuje wpisu w logu, zgłoś to mnie. W REQ-21 tylko dolny próg 190. W REQ-14 i D-025 dozwolone są oba warianty kolejności. ProviderOnly i ConsumerOnly po awarii uruchamiają obie aplikacje (REQ-28).
+
+Kryteria akceptacji: `ci` i `sanitizers` → kod 0; odbiorca buduje się z CAPI i -Werror bez ostrzeżeń (jeśli bez zmian w katalogach Integratora albo Build & Quality się nie da, podaj dokładnie, jakiej zmiany trzeba); skrypt oceny przechodzi wszystkie próby z punktu 3; żaden próg nie jest inny niż w wymaganiach.
+Dozwolone: tests/ i docs/test-traceability.md; w kontenerze tylko build, przez flock build/container.lock (Integrator prowadzi równolegle F3-01 i mierzy czasy, więc build rób krótko i tylko pod blokadą). Nie wolno: zmieniać aplikacji, bibliotek, kontraktu, config/ i scripts/, uruchamiać platformy, commitować, pisać do ludzi.
+W odpowiedzi: lista plików, wyniki komend, metoda REQ-20, potrzeby wobec Integratora, rzeczy niesprawdzone.
+```
