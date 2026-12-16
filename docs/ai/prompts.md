@@ -1087,3 +1087,95 @@ Dozwolone katalogi: tools/scenario_gen/, data/scenarios/. Kontenera CAPI nie uż
 W odpowiedzi: lista scenariuszy z pokrytymi REQ-xx, REQ bez pokrycia scenariuszem i dlaczego, komendy z wynikami, źródła do docs/ai/sources.md, otwarte pytania.
 REQ: 01–15, 27.
 ```
+
+## M-038 · 2026-12-16 · Orkiestrator → Developer Consumer · F2-05 reszta logiki fcw_core
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md. Kontrakt v1.0 jest zamrożony (D-023). F2-03 jest przyjęte i zacommitowane, API w libs/fcw_core/include/ jest od teraz stałe.
+
+Zadanie F2-05: reszta logiki fcw_core.
+
+Cel: działająca walidacja obiektów i logika ostrzeżeń. Na to czekają testy jednostkowe Testera i aplikacja fcw_consumer.
+
+Wejście: docs/requirements.md v1.0 (REQ-04…12, 14, 15), docs/architecture.md v1.0 (2.1, 2.2, 4.3, 5), docs/decisions.md (D-018, D-022, D-025, D-026), Twoje nagłówki.
+
+Do zrobienia:
+1. src/object_validator.cc: ValidateObject.
+2. src/warning_logic.cc: ProcessList i CheckTimeout.
+3. Komentarz w warning_logic.h (D-025): do degradacji wprowadza tylko CheckTimeout. ProcessList wywołane po kDataTimeoutMs lub później, ale przed CheckTimeout, nie wchodzi samo w degradację: przyjęta lista korzysta z poprzedniego poziomu i histerezy, a exited_degradation jest false. Po CheckTimeout, które weszło w degradację, poziom poprzedni to kNone. Sygnatury i typy bez zmian.
+4. Dopisanie obu plików .cc w libs/fcw_core/CMakeLists.txt.
+
+Uwagi:
+- Wejście z czujnika może być dowolne: NaN, nieskończoności, 0 albo setki obiektów, powtórzone id.
+- Odejmowanie czasu na uint64_t i przeliczanie ms na ns ma być bezpieczne, także gdy now_ns jest mniejsze od czasu ostatniej przyjętej listy (wywołanie wbrew komentarzowi nie może dać fałszywego timeoutu przez przepełnienie).
+- Tester pisze testy równolegle, z samych wymagań. Nie czytaj tests/ i nie dopasowuj do nich kodu. Swoje próby trzymaj poza repo.
+- libs/fcw_error_domain i aplikację zlecę osobno, gdy będzie gotowy build z CAPI (F2-02).
+- Gdy build padnie przez cudze pliki, zgłoś mi to, nie poprawiaj ich. Niejasność w kontrakcie: pytanie do Architekta z kopią do mnie.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0 (PATH do narzędzi w AGENTS.md); clang-tidy i analyze obejmują 3 pliki .cc z fcw_core bez błędów; każda deklaracja z nagłówków ma definicję; w libs/fcw_core brak „ara::”, „throw” i std::optional; liczby progowe tylko przez stałe z constants.h.
+Dozwolone katalogi: libs/fcw_core/. Kontenera CAPI nie używasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, komendy z wynikami, sprawdzone przypadki graniczne, decyzje do zapisania, otwarte pytania.
+REQ: 04–12, 14, 15, 17, 18.
+```
+
+## M-039 · 2026-12-16 · Orkiestrator → Developer Provider · F2-06 scenario_reader
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md (tabela katalogów jest nadrzędna wobec profilu: libs/scenario_reader/ jest Twoje). Kontrakt v1.0 jest zamrożony (D-023). To Twoje pierwsze zadanie w F2.
+
+Zadanie F2-06: biblioteka libs/scenario_reader.
+
+Cel: odczyt i pełne sprawdzenie pliku scenariusza, bez ara::, testowalne na hoście. Użyje jej radar_provider, a Tester sprawdzi ją na plikach z data/scenarios/ (powstają w F2-04).
+
+Wejście: model/scenario_format.md v1.0 (sekcje 1–5), docs/architecture.md v1.0 (2.2: tabela ScenarioErrorCode, numery wierszy, kolejność błędów; 2.3: pliki), docs/requirements.md v1.0 (REQ-13, 17, 27), docs/decisions.md (D-018, D-021, D-026), libs/fcw_core/include/fcw_core/expected.h i libs/fcw_core/CMakeLists.txt jako wzór układu.
+
+Do zrobienia:
+1. Najpierw nagłówki: include/scenario_reader/scenario_error.h (ScenarioErrorCode i ScenarioError{code, line}, nazwy dokładnie z tabeli) oraz include/scenario_reader/scenario_reader.h (Scenario jako lista ramek i ReadScenario(ścieżka) zwracające Expected<Scenario, ScenarioError>). Przestrzeń nazw fcw::scenario_reader, jeśli architektura nie mówi inaczej. Komentarz przy każdym elemencie publicznym: wejście, wynik, jednostki, błędy, REQ-xx. Tester zobaczy tylko nagłówki.
+2. src/scenario_reader.cc: cały parser. Plik jest przyjęty w całości albo odrzucony w całości, z pierwszym błędem i jego wierszem.
+3. CMakeLists.txt: cel scenario_reader, alias fcw::scenario_reader, zależność PUBLIC od fcw::core, fcw_target_defaults(scenario_reader NO_EXCEPTIONS).
+
+Uwagi:
+- Parser nie ocenia wartości: NaN, −5 m, jakość 101, 250 m i 33 obiekty przechodzą bez zmian (REQ-13).
+- Bez std::stod, std::stoi i podobnych, bo rzucają wyjątki. Zapis liczby sprawdź przed konwersją (format, sekcja 4). Wynik nie może zależeć od ustawień językowych procesu (strtod zależy od LC_NUMERIC): rozwiąż to albo opisz założenie.
+- row_count z pliku jest niezaufany: nie rezerwuj pamięci według tej liczby. Pamiętaj o przepełnieniu time_ms i row_count oraz o ścieżce, która jest katalogiem.
+- std::make_unique zamiast surowego new (D-018). C++14.
+- Nie kopiuj expected.h. Gdy czegoś w nim brakuje, zgłoś mi to.
+- Tester napisze testy osobno. Swoje próby i pliki pomocnicze trzymaj poza repo.
+- Gdy tabela błędów nie rozstrzyga przypadku: pytanie do Architekta z kopią do mnie, nie wybieraj po cichu.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0 (PATH do narzędzi w AGENTS.md; gdy padnie przez cudze, trwające zmiany, podaj to, nie poprawiaj); każdy nagłówek kompiluje się samodzielnie z -std=c++14 -Wall -Wextra -Wpedantic -Werror; przykład z sekcji 1 formatu daje 6 ramek z właściwymi wartościami; każdy ScenarioErrorCode wywołany co najmniej raz z właściwym numerem wiersza (gdy kFileReadFailed nie da się wywołać, napisz dlaczego); w kodzie brak „ara::”, „throw”, std::optional.
+Dozwolone katalogi: libs/scenario_reader/. Kontenera CAPI nie używasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, sygnatury publicznego API, komendy z wynikami, tabela kod błędu → próba → wiersz, decyzje do zapisania, otwarte pytania.
+REQ: 13, 17, 27.
+```
+
+## M-040 · 2026-12-16 · Orkiestrator → Tester · F2-07 testy jednostkowe fcw_core
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md. Kontrakt v1.0 jest zamrożony (D-023). To Twoje pierwsze zadanie w F2.
+
+Zadanie F2-07: testy jednostkowe fcw_core.
+
+Cel: niezależne sprawdzenie logiki FCW z wymagań. Implementacja powstaje równolegle (F2-05, Developer Consumer).
+
+Wejście: docs/requirements.md v1.0 (REQ-01…12, 14, 15: treść i pole „Weryfikacja”), docs/architecture.md v1.0 (2.1, 2.2, 8), docs/decisions.md (D-022, D-025, D-026), publiczne nagłówki libs/fcw_core/include/fcw_core/*.h, reports/build.md (fcw_add_unit_test). Nie czytasz plików libs/fcw_core/src/*.cc. Oczekiwane wartości bierzesz z wymagań, nie z wyniku programu.
+
+Do zrobienia:
+1. Testy w tests/, osobny plik wykonywalny na moduł: ttc, object_validator, warning_logic, expected. Nazwa albo komentarz testu wskazuje REQ-xx.
+2. Wszystkie przypadki z pól „Weryfikacja” (unit) dla REQ-01…12, 14, 15 oraz granice progów z obu stron.
+3. D-025: obie kolejności wywołań 150 ms po ostatniej przyjętej liście, z poziomu kCollision i z TTC 3,4 s. ProcessList przed CheckTimeout: kCollision (histereza). CheckTimeout przed ProcessList: wejście w degradację, potem kPreliminary i exited_degradation.
+4. Lista odrzucona nie zmienia poziomu, znacznika czasu ani terminu timeoutu; sprawdź to następnym wywołaniem, bo stan jest prywatny. Pierwsza lista z timestamp_ns = 0 jest przyjęta. Pierwszeństwo błędów listy i obiektu. Liczniki w WarningDecision.
+5. Expected: wartość, błąd, przeniesienie typu tylko do przenoszenia (np. std::unique_ptr), odczyt bez sprawdzenia i odczyt złej strony kończą program (death test).
+6. tests/CMakeLists.txt i docs/test-traceability.md: REQ → test → rodzaj → stan; dla REQ poza tym zadaniem „planowane” z rodzajem z macierzy w architekturze, sekcja 8.
+
+Uwagi:
+- object_validator.cc i warning_logic.cc jeszcze nie istnieją, więc ich testy się nie zlinkują. Nie psuj wspólnego buildu: w CMake zarejestruj od razu ttc i expected, a pozostałe dwa pliki dopiero, gdy implementacja jest w libs/fcw_core/src/. Do tego czasu sprawdzaj je kompilacją bez linkowania. Nie twórz atrap. Jeśli skończysz wcześniej, oddaj wynik ze statusem „czeka na F2-05”; uruchomienie zlecę osobno.
+- Gdy test nie przechodzi, nie zmieniaj oczekiwanej wartości pod kod. Zgłoś mi: REQ, dane, oczekiwane, otrzymane.
+- Testy scenario_reader i integracyjny zlecę później. W REQ-21 będzie obowiązywał tylko dolny próg 190 publikacji.
+- Niejasne wymaganie: pytanie do Architekta z kopią do mnie.
+
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0 z niezerową liczbą uruchomionych testów (PATH do narzędzi w AGENTS.md); każdy REQ z zakresu ma co najmniej jeden test w tabeli; co najmniej jedna próba pokazuje, że testy wykrywają błąd (zmieniony próg lub warunek w kopii repo poza repo, test pada).
+Dozwolone katalogi: tests/, docs/test-traceability.md. Kontenera CAPI nie używasz. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: lista plików, liczba testów na REQ, komendy z wynikami, co czeka na F2-05, znalezione błędy, otwarte pytania.
+REQ: 01–12, 14, 15, 17.
+```
