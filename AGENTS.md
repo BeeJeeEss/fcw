@@ -27,7 +27,7 @@ Nowa faza zaczyna się dopiero po ukończeniu poprzedniej. Aktualny stan: `docs/
 
 | Co | Ścieżka |
 |---|---|
-| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` (remote: `git@github.com:BeeJeeEss/fcw.git`, **publiczne** do końca projektu, potem prywatne, D-016, D-049) |
+| Repo projektu (tu pracują wszyscy agenci) | `~/OpenBot/Shared/fcw` (remote: `git@github.com:BeeJeeEss/fcw.git`, **publiczne**, D-016; widoczność zmieniają tylko ludzie, D-050) |
 | Źródła CAPI (tylko do czytania, nie zmieniamy) | `~/merit/capi` |
 | Skille projektu | `~/OpenBot/Shared/fcw/.claude/skills/<nazwa>/SKILL.md` (czytaj po pełnej ścieżce) |
 | Surowe dane (poza repo) | `~/OpenBot/Shared/fcw_data/` |
@@ -66,7 +66,7 @@ Ta tabela jest nadrzędna wobec profili agentów: gdy profil wymienia mniej kata
 ## Zasady
 
 - **Styl:** Google C++ Style Guide. Pliki `snake_case.h` / `snake_case.cc`, typy i funkcje `PascalCase`, zmienne `snake_case`, pola klas z `_` na końcu, stałe `kNazwa`, jednostki w nazwach (`distance_m`, `rel_speed_mps`), bez `using namespace`.
-- **Repo jest publiczne** (D-016) do końca projektu; po przyjęciu audytu końcowego i ostatnim pushu Orkiestrator zmienia je na prywatne (D-049). Do tego czasu wszystko, co trafia do repo, widzi każdy. Bez haseł, kluczy i tokenów, bez danych osobowych, bez surowych danych Open ACC i logów z uruchomień (te leżą w `~/OpenBot/Shared/fcw_data/` i `fcw_logs/`).
+- **Repo jest publiczne** (D-016). Widoczność zmieniają sami ludzie, agenci jej nie zmieniają (D-050). Wszystko, co trafia do repo, widzi każdy. Bez haseł, kluczy i tokenów, bez danych osobowych, bez surowych danych Open ACC i logów z uruchomień (te leżą w `~/OpenBot/Shared/fcw_data/` i `fcw_logs/`).
 - **Copyright** (D-012): pierwsza linia każdego pliku źródłowego (`.h`, `.cc`, `.py`, `.sh`, `CMakeLists.txt`, `*.cmake`): `// Copyright 2026 Borys Strzeboński, Konrad Sawina` (w plikach z komentarzem `#` – `# Copyright …`; w skryptach z shebangiem linia zaraz po nim). Wymaga tego cpplint (`legal/copyright`).
 - **Bez wyjątków.** Aplikacje zwracają błędy przez `ara::core::Result` z domeną błędów FCW. `fcw_core` i `scenario_reader` nie zależą od `ara::` i zwracają własny typ „wynik albo błąd” (DEC-14); zamiana jest na granicy aplikacji.
 - **Nie zgadujemy API `ara::`.** Sprawdzamy w nagłówkach CAPI (`~/merit/capi`) i w `.claude/skills/capi-integration/SKILL.md`. Niepewne rzeczy oznaczamy wprost: **[NIEPEWNE]**.
