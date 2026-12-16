@@ -62,21 +62,30 @@ ANALYZER_NON_BLOCKING = ("analyzer-use-of-uninitialized-value",)
 # bez tej flagi (próba F0-13). Nie wyłącza żadnej reguły, ale nieużyte
 # szablony nie są wtedy w pełni sprawdzane – dlatego tylko dla CAPI.
 CAPI_TIDY_EXTRA_ARGS = ("-fdelayed-template-parsing",)
-# -fanalyzer (GCC 13) na main.cc z ara::com z domyślnym budżetem zajął > 8 GB
-# RAM i > 60 min (zabity przez OOM, próba F2-02). Mniejszy budżet grafu
-# (domyślnie 5) kończy plik z samym skeletonem w ~20 s. Wartość 1 gubiła
-# błędy w prostych plikach, 3 nie (próba F2-02). Tylko dla jednostek z CAPI.
-CAPI_ANALYZER_PARAMS = ("--param=analyzer-bb-explosion-factor=3",)
+# Flagi -fanalyzer dla każdej jednostki (próby F2-10b):
+#  - budżet grafu całego pliku (domyślnie 5 stanów na węzeł). Po przekroczeniu
+#    GCC kończy analizę, a ostrzeżenie o tym ginie, gdy wypada w nagłówku
+#    systemowym. Kod z std::vector i Result potrzebuje więcej niż 5.
+#  - domyślnie GCC porzuca ścieżkę po pierwszym zgłoszeniu, także po fałszywym
+#    use-of-uninitialized-value, i nie widzi błędów dalej w funkcji.
+ANALYZER_FLAGS = ("--param=analyzer-bb-explosion-factor=20",
+                  "-fno-analyzer-suppress-followups")
 # Bezpiecznik hosta dla analyze: limit pamięci i czasu na jednostkę.
 # Przekroczenie = analiza jednostki nieskuteczna (jawnie w logu).
 ANALYZE_MEM_LIMIT = 4 * 1024 ** 3
-RESOURCE_ABORT = ("cc1plus: out of memory", "Killed signal terminated")
-ANALYZE_TIMEOUT_S = 900
+# GCC zgłasza brak pamięci na trzy sposoby, zależnie od miejsca alokacji. Inny
+# wewnętrzny błąd kompilatora nadal zatrzymuje bramkę.
+RESOURCE_ABORT = ("cc1plus: out of memory", "Killed signal terminated",
+                  "terminate called after throwing an instance of "
+                  "'std::bad_alloc'")
+# Najdłuższa jednostka, która kończy się sama, trwa ok. 90 s bez obciążenia.
+ANALYZE_TIMEOUT_S = 300
 # Kanarek: do każdej jednostki dołączamy (-include) funkcję ze znanym
-# wyciekiem. Jeśli -fanalyzer go nie zgłosi, analiza tej jednostki nie
-# zadziałała (GCC 13 przerywa ją po cichu, np. przy nagłówkach ara::com,
-# ara/core/initialization.h – D-017) i wynik OK nic nie znaczy. Zgłoszenie
-# kanarka to ostrzeżenie (pragma), nie błąd; z logu je wycinamy.
+# wyciekiem. GCC analizuje go na końcu, więc brak zgłoszenia znaczy, że
+# przerwał analizę pliku przed czasem (D-017) i wynik OK nic nie znaczy.
+# Kanarek wykryty nie znaczy, że analiza jest pełna: GCC pomija część ścieżek
+# (reports/static-analysis.md). Zgłoszenie kanarka to ostrzeżenie (pragma),
+# nie błąd; z logu je wycinamy.
 CANARY_NAME = "fcw_analyzer_canary.h"
 CANARY_SOURCE = """\
 // Plik tymczasowy bramki analyze (cmake/fcw_quality.py). Nie edytować.
@@ -561,7 +570,6 @@ def cmd_analyze(args):
         f.write(CANARY_SOURCE)
     cmds = []
     unit_of = {}
-    capi_paths = {path for path, _ in cunits}
     for path, entry in units + cunits:
         argv = compiler_args(entry)
         major = gcc_major(argv[0])
@@ -586,8 +594,7 @@ def cmd_analyze(args):
             out.append(a)
         out += ["-O0", "-fanalyzer", "-o", os.devnull]
         out += [f"-Wno-error={w}" for w in ANALYZER_NON_BLOCKING]
-        if path in capi_paths:
-            out += list(CAPI_ANALYZER_PARAMS)
+        out += list(ANALYZER_FLAGS)
         out += ["-include", canary]
         cmd = ["sh", "-c", f"cd {shlex.quote(entry['directory'])} && "
                + " ".join(shlex.quote(a) for a in out)]
@@ -603,9 +610,12 @@ def cmd_analyze(args):
             if not seen:
                 blind.append(unit)
             return text, False
-        # Limit pamięci lub czasu: analiza przerwana, błędów z niej nie ma.
-        # To ta sama sytuacja co brak kanarka (jawnie w logu), nie wada kodu.
-        if res.returncode == 124 or any(m in text for m in RESOURCE_ABORT):
+        # Limit pamięci lub czasu: analiza przerwana. To ta sama sytuacja co
+        # brak kanarka (jawnie w logu), nie wada kodu. Błąd wypisany przed
+        # przerwaniem nadal zatrzymuje bramkę.
+        aborted = (res.returncode == 124
+                   or any(m in text for m in RESOURCE_ABORT))
+        if aborted and ": error:" not in text:
             blind.append(unit + " (limit pamięci/czasu)")
             return text, False
         return text, True
@@ -614,8 +624,8 @@ def cmd_analyze(args):
                           timeout=ANALYZE_TIMEOUT_S, post=post)
     if blind:
         log(f"analyze: UWAGA: analiza NIESKUTECZNA w {len(blind)} "
-            "jednostkach (-fanalyzer nie zgłosił kanarka, więc nie zgłosiłby "
-            "też błędów; D-017, reports/static-analysis.md): "
+            "jednostkach (-fanalyzer nie zgłosił kanarka, więc nie sprawdził "
+            "całego pliku; D-017, reports/static-analysis.md): "
             + ", ".join(sorted(blind)))
     log(f"analyze: {len(units) + len(cunits)} jednostek "
         f"(host: {len(units)}, CAPI: {len(cunits)}), nieudanych: {failed}, "

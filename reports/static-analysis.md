@@ -1,11 +1,11 @@
 # Analiza statyczna FCW
 
 Właściciel: Build & Quality. Wymagany artefakt projektu.
-Stan: F2-10a (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
+Stan: F2-10b (2026-12-16). Bramka sprawdza kod hosta (`libs/fcw_core`,
 `libs/scenario_reader`, `tests/`) oraz kod z CAPI (`apps/radar_provider`,
 `apps/fcw_consumer`, `libs/fcw_error_domain`) na bazie z buildu w
-kontenerze. Aplikacji FCW jeszcze nie ma; bramkę sprawdzono na kodzie próbnym
-(sekcja 4). Od F2-10 bramka pilnuje też braku wyjątków (REQ-17) i pominiętych
+kontenerze. `-fanalyzer` sprawdza skutecznie 10 z 16 jednostek, a skuteczna nie
+znaczy pełna (sekcja 4, F2-10b). Od F2-10 bramka pilnuje też braku wyjątków (REQ-17) i pominiętych
 wyników `Result`/`Expected` (REQ-16).
 
 ## 1. Narzędzia i wersje
@@ -42,7 +42,7 @@ działa na hoście. Kontener CAPI nie ma tych narzędzi, a GCC 9.4 nie ma
 | Pominięty wynik (REQ-16) | `.clang-tidy` | `bugprone-unused-return-value`: do domyślnych typów dodane `ara::core::Result` i `fcw::core::Expected`, `AllowCastToVoid: true`; `bugprone-unused-local-non-trivial-variable`: te same 2 typy |
 | Wyjątki (REQ-17) | `cmake/fcw_quality.py` (`no-exceptions`) | zabronione `throw`, `try`, `catch`, `ValueOrThrow`, rzucające funkcje standardowe (`std::stoi` i rodzina, `std::rethrow_exception`, `std::throw_with_nested`) oraz wywołania `.at(` i `->at(` w `libs/` i `apps/`, poza komentarzami i literałami |
 | GCC | `cmake/FcwCompilerSettings.cmake` | `-Wall -Wextra -Wpedantic -Werror` + zestaw z `apcommon_defaults()` CAPI: `-Wdeprecated -Wfloat-equal -Wshadow -Wuninitialized -Wunused -Wctor-dtor-privacy -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual -Wsign-promo`; tylko nasze cele (PRIVATE) |
-| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/`; kanarek w każdej jednostce (sekcja 4) |
+| GCC analyzer | `cmake/fcw_quality.py` (`analyze`) | `-fanalyzer -O0` + flagi z `compile_commands.json` bez `-O*`, `-fsanitize*` i `-fno-sanitize*`, więc wynik nie zależy od presetu; jednostki z `libs/`, `apps/`; `--param=analyzer-bb-explosion-factor=20` i `-fno-analyzer-suppress-followups` (F2-10b); kanarek w każdej jednostce (sekcja 4) |
 | Kod z CAPI na hoście | `cmake/fcw_quality.py`, opcje `FCW_CAPI_*` (`cmake/FcwOptions.cmake`) | baza z kontenera przepisana do `build/<preset>/capi/compile_commands.json`: ścieżki kontenera na hosta, `-I` sysrootu na `-isystem`, `g++` na GCC 13 hosta (sekcja „Bramka kodu z CAPI”) |
 | Sanitizery | `cmake/FcwSanitizers.cmake` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` |
 
@@ -157,14 +157,13 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
   flagi clang 19 nie parsuje nagłówków rapidjson z SDK. Nieużyte szablony
   nie są wtedy w pełni sprawdzane, więc flaga dotyczy tylko jednostek z CAPI,
   nie `libs/fcw_core`.
-- Kod z CAPI, `-fanalyzer`: `--param=analyzer-bb-explosion-factor=3`. Z
-  domyślnym budżetem GCC 13 na `main.cc` z ara::com zużywa ponad 8 GB i
-  ponad 60 minut (przerwane przez brak pamięci), a z ograniczeniem 5 GB
-  kończy się „out of memory” po 31 s (`f2-02_trial_oom_analyze.log`).
-  Wartość 1 gubiła wykrycia nawet w prostych plikach; 3 je zachowuje.
-- Każda jednostka `analyze`: limit pamięci 4 GiB i czasu 900 s. Przekroczenie
-  nie jest błędem bramki, ale jednostka trafia na listę „analiza
-  NIESKUTECZNA (limit pamięci/czasu)” w logu.
+- Każda jednostka `analyze`: limit pamięci 4 GiB i czasu 300 s (do F2-10b
+  900 s). Przekroczenie nie jest błędem bramki, ale jednostka trafia na listę
+  „analiza NIESKUTECZNA (limit pamięci/czasu)” w logu.
+- Do F2-10b kod z CAPI miał budżet grafu 3. Teraz każda jednostka ma 20.
+  Pliki z ara::com kończą się wtedy limitem pamięci zamiast cichym
+  przerwaniem. W obu wariantach są nieskuteczne, ale teraz przepada też wynik
+  częściowy, który GCC mógł podać przed przerwaniem.
 - `-Wold-style-cast` w aplikacjach z CAPI nie działa: cel SDK `isoft-ara-fsh`
   dokleja `-Wno-old-style-cast` po naszych flagach
   (`isoft-ara-fsh-targets.cmake:57`). Zastępuje go clang-tidy
@@ -180,7 +179,105 @@ Inne odstępstwa od pełnej analizy (nie są wyłączeniami reguł):
 
 ## 4. Wyniki
 
-### Aktualny: F2-10a (2026-12-16, HEAD `3ddc2a2` + zmiany F2-10a)
+### Aktualny: F2-10b (2026-12-16), skuteczność `-fanalyzer`
+
+Logi: `~/OpenBot/Shared/fcw_logs/f2/f2-10b_*`. Repo: HEAD `0a0f6eb` + zmiany
+F2-10b.
+
+**Wynik w repo** (przez `flock build/container.lock`): `ci` → rc=0 w 103,8 s,
+testy 66/66, `analyze`: 16 jednostek, 10 skutecznych, 6 nieskutecznych,
+nieudanych 0 (`f2-10b_repo_ci.log`). `sanitizers` → rc=0, testy 66/66, budowa
+przyrostowa (`f2-10b_repo_sanitizers.log`).
+
+**Rozpoznawanie braku pamięci.** Pierwszy przebieg `ci` z nowymi opcjami dał
+rc=1 bez błędu w kodzie: GCC zakończył jedną jednostkę ara::com komunikatem
+`std::bad_alloc` zamiast `out of memory`, a bramka znała tylko drugi. Postać
+komunikatu zmienia się między przebiegami. Teraz oba znaczą „NIESKUTECZNA
+(limit pamięci/czasu)”. Inny wewnętrzny błąd GCC oraz błąd wypisany przed
+przerwaniem nadal dają rc=1. Sprawdzone atrapą kompilatora, 4 przypadki
+(`f2-10b_limit_pamieci.log`).
+
+**Przyczyna.** Kanarek był dodany dobrze. Winne były dwa ustawienia GCC 13:
+
+1. **Budżet grafu całego pliku.** GCC liczy stany wszystkich funkcji razem,
+   także z `std::vector` i `ara::core::Result`. Po przekroczeniu budżetu kończy
+   pracę i nie sprawdza reszty funkcji. Komunikat „analysis bailed out early”
+   (`-Wanalyzer-too-complex`) ma położenie w nagłówku systemowym, więc GCC go
+   ukrywa. Widać go z `-Wsystem-headers`: w `frame_conversion.cc`
+   `stl_vector.h:495`, w `provider_app.cc` `ara/core/result.h:146`.
+   Wykrycie kanarka wraca przy budżecie 10 w `frame_conversion.cc` i 20 w
+   `provider_app.cc`.
+2. **Porzucanie ścieżki po zgłoszeniu.** Fałszywe
+   `use-of-uninitialized-value` (sekcja 3) kończyło analizę ścieżki. W
+   `frame_conversion.cc` sam większy budżet przywracał kanarka, ale z 11
+   podłożonych użyć po zwolnieniu GCC widział 1. Z
+   `-fno-analyzer-suppress-followups` widzi 11.
+
+**Jednostki przed i po** (pełny cel `analyze`, ta sama kopia repo):
+
+| Jednostka | Przed | Po |
+|---|---|---|
+| `libs/fcw_core/src/object_validator.cc`, `ttc.cc` | skuteczna | skuteczna |
+| `libs/fcw_error_domain/src/fcw_error_domain.cc` | skuteczna | skuteczna |
+| `apps/radar_provider/error_conversion.cc` | skuteczna | skuteczna |
+| `apps/radar_provider/frame_conversion.cc`, `provider_app.cc` | nieskuteczna | **skuteczna** |
+| `libs/fcw_core/src/warning_logic.cc` | nieskuteczna | **skuteczna** |
+| `apps/fcw_consumer/consumer_app.cc`, `rate_limited_log.cc`, `type_conversion.cc` | nieskuteczna | **skuteczna** |
+| `libs/scenario_reader/src/scenario_reader.cc` | nieskuteczna | nieskuteczna (budżet 20 nie wystarcza) |
+| `apps/radar_provider/object_list_host.cc`, `main.cc` (ara::com) | nieskuteczna | nieskuteczna (limit pamięci) |
+| `apps/fcw_consumer/object_list_receiver.cc`, `warning_publisher.cc` (ara::com) | nieskuteczna | nieskuteczna (limit pamięci) |
+| `apps/fcw_consumer/main.cc` | nieskuteczna | nieskuteczna |
+| **Razem skutecznych** | **4 z 16** | **10 z 16** |
+
+| Koszt `analyze` | Przed | Po | Limit |
+|---|---|---|---|
+| czas całego celu | 51 s | 88 s | – |
+| największy proces | 3,94 GiB | 3,97 GiB | 4 GiB |
+
+Limit czasu na jednostkę zmniejszony z 900 s do 300 s. Najdłuższa jednostka,
+która kończy się sama (`scenario_reader.cc`), trwa ok. 84 s bez obciążenia.
+Pliki z ara::com kończą się po ok. 35 s limitem pamięci; przy braku wolnej
+pamięci na hoście trwało to ponad 5 minut. Na mocno obciążonym hoście
+jednostka może przez to trafić na listę nieskutecznych; log to pokaże.
+
+**„Skuteczna” nie znaczy pełna.** Kanarek dowodzi, że GCC doszedł do końca
+pliku, nie że sprawdził każdą ścieżkę. Podłożony błąd wstawiano kolejno po
+instrukcjach w treści pliku, po jednym na kompilację
+(`f2-10b_miejsca.log`; kanarek wykryty we wszystkich przypadkach):
+
+| Plik | Użycie po zwolnieniu | Wyciek |
+|---|---|---|
+| `frame_conversion.cc` | 11 z 11 | 11 z 11 |
+| `provider_app.cc` (co drugie miejsce) | 46 z 46 | **43 z 46** |
+| `warning_logic.cc` | 62 z 62 | **52 z 62** |
+
+Dlaczego wycieki giną mimo kanarka:
+
+- `warning_logic.cc` i 1 miejsce w `provider_app.cc`: GCC trzyma najwyżej 8
+  stanów na punkt programu i dalsze porzuca. W `warning_logic.cc` wszystkie 10
+  miejsc leży w pętli po obiektach.
+- 2 miejsca w `provider_app.cc`: GCC znajduje wyciek, ale podaje położenie w
+  nagłówku SDK (`ara/core/result.h:864`), więc zgłoszenie jest ukryte.
+
+Wycieki na ścieżkach wykonywanych w testach jednostkowych łapie preset
+`sanitizers` (ASan).
+
+**Próba końcowa na bramce** (kopia repo, po jednym wycieku w
+`frame_conversion.cc` i `provider_app.cc`): stara bramka exit 0, nowa exit 1
+z oboma zgłoszeniami (`f2-10b_podlozone_*.log`).
+
+Nie sprawdzono:
+
+- miejsc podłożenia błędu w `apps/fcw_consumer` (wiadomo tylko, że kanarek
+  jest wykryty) i innych rodzajów błędów;
+- czy stary budżet 3 dawał w plikach z ara::com użyteczny wynik częściowy;
+- czy podział `scenario_reader.cc` na mniejsze pliki pomógłby. To zmiana w
+  kodzie, poza zakresem zadania.
+
+Skutek uboczny: log `analyze` urósł z ok. 300 do ok. 3700 wierszy, bo
+fałszywych `use-of-uninitialized-value` jest więcej. Nadal nie blokują.
+
+### Historyczny: F2-10a (2026-12-16, HEAD `3ddc2a2` + zmiany F2-10a)
 
 Logi: `~/OpenBot/Shared/fcw_logs/f2/f2-10a_*`.
 
@@ -267,7 +364,10 @@ zgłoszenia kanarka, log podaje ją jako „analiza NIESKUTECZNA”. Kod wyjści
 zostaje 0 (nieskuteczność to ograniczenie narzędzia, nie błąd w kodzie), ale
 lista jest jawna, nie „OK”.
 
-Gdzie kanarek nie jest wykrywany (GCC 13.3, także z domyślnym budżetem):
+Gdzie kanarek nie był wykrywany w F2-02 (GCC 13.3, budżet 3 dla CAPI i 5 dla
+hosta). **Pierwszy wiersz okazał się zbyt ogólny**: dotyczył małych plików
+próbnych, a w prawdziwym kodzie z loggerem i typami ara-gen budżet się kończył.
+Aktualna lista jest w F2-10b:
 
 | Jednostka | Kanarek |
 |---|---|
@@ -276,7 +376,7 @@ Gdzie kanarek nie jest wykrywany (GCC 13.3, także z domyślnym budżetem):
 | `libs/fcw_core/src/warning_logic.cc` | **niewykryty** (`-Wanalyzer-too-complex`: analiza przerwana na `Expected`) |
 | `libs/scenario_reader/src/scenario_reader.cc` | **niewykryty** (bez komunikatu) |
 
-Wniosek: logikę aplikacji trzymać w `.cc` bez nagłówków ara::com i
+Wniosek (nadal aktualny): logikę aplikacji trzymać w `.cc` bez nagłówków ara::com i
 `initialization.h` (D-017). `main.cc` z ara::com sprawdza w praktyce tylko
 clang-tidy i `-Werror` w kontenerze.
 
@@ -329,14 +429,15 @@ audytu, AUD-07) z 4 plikami `main.cc`.
 Do F1-03 przy 0 jednostkach obie bramki wypisywały „OK”. Teraz wypisują
 „POMINIĘTE: 0 jednostek”; kod wyjścia zostaje 0.
 
-### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10a)
+### Czego clang-tidy i `-fanalyzer` dziś nie sprawdzają (stan F2-10b)
 
 - **Ograniczenia kontroli REQ-16 i REQ-17**: lista w sekcji 2.
 - **Kodu z CAPI poza `FCW_CAPI_DIRS`**: `apps/f0_smoke`,
   `apps/f1_contract_probe` (próby, nie produkt). Można je dodać do
   `FCW_CAPI_DIRS` jednorazowo.
-- **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela wyżej).
+- **Jednostek, w których `-fanalyzer` jest nieskuteczny** (tabela w F2-10b).
   Log je wymienia; kod wyjścia 0.
+- **Części ścieżek w jednostkach skutecznych** (F2-10b).
 - **`tests/` w `-fanalyzer`** (celowo, sekcja 3).
 - Analiza kodu z CAPI używa GCC 13 i clang 19, a produkt buduje GCC 9.4.
   Nie zastępuje buildu z `-Werror` w kontenerze.
@@ -459,8 +560,8 @@ test), brak w celach GoogleTest; nagłówki GoogleTest jako `-isystem`;
   - `apps/f1_contract_probe/fcw_stubs/fcw_consumer/main.cc` 77:24, 77:60,
     150:59: `performance-unnecessary-value-param`. Jeśli atrapy staną się
     wzorem dla Developerów, te uwagi przejdą do `apps/fcw_consumer`.
-- **`-fanalyzer` nieskuteczny** w `warning_logic.cc` i `scenario_reader.cc`
-  (host) oraz w `.cc` z ara::com. Rozstrzygnięte w D-030: nie blokuje, log
+- **`-fanalyzer` nieskuteczny** w `scenario_reader.cc` (host), w `.cc` z
+  ara::com i w obu `main.cc` (F2-10b). Rozstrzygnięte w D-030: nie blokuje, log
   wymienia takie pliki, logika zostaje poza plikami z ara::com.
 - **Kolejność kroków przed `ci`**, gdy Developerzy dodadzą `.cc` w `apps/`:
   najpierw build w kontenerze (`scripts/fcw_deploy.sh fcw` albo główny
