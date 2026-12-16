@@ -538,3 +538,211 @@ Krótkie odpowiedzi z kodu F2 i z logów Machine1. To jest materiał na rozmowę
 14. **Co chroni przed pętlą restartów przy złym pliku?** Platforma czeka 1 s (`kRestartDelayMs`) i próbuje bez limitu, aż ktoś wyśle `Off` (D-039, D-040). W logu złego pliku kolejne starty są co około 1,0–1,1 s i każdy kończy się kodem 1, zanim aplikacja zgłosi `kRunning`.
 15. **Który wątek liczy TTC?** Wątek `main`. Handler CAPI tylko budzi pętlę (`object_list_receiver.cc:195-201`). Dzięki temu logika nie dzieli mutexa z poziomem ostrzeżenia, a timeout działa także wtedy, gdy Provider milczy i handler w ogóle nie przyjdzie.
 
+---
+
+# Audyt F3 (końcowy)
+
+Data przeglądu: 2026-12-16. Gałąź `master`, commit `87cdcb9`, drzewo czyste przed przeglądem. Logi: `~/OpenBot/Shared/fcw_logs/f3/`. Zlecenie: M-081 (`docs/ai/prompts.md:2119-2148`).
+
+Co uruchomiono (zgodnie z prośbą o oszczędzanie procesora):
+
+- Raz `export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH; flock build/container.lock cmake --workflow --preset ci`. Wynik: **exit 0**, `100% tests passed, 0 tests failed out of 68`, `no-skipped-tests: 68 testów, nieudanych: 0, pominiętych: 0`, `format-check` i `cpplint` 55 plików OK, `no-exceptions` 49 plików OK, clang-tidy 22 jednostki (9 hosta, 13 z CAPI, w tym `tests/integration/receiver.cc`), 0 nieudanych, `-fanalyzer` 16 jednostek, 10 skutecznych, 6 nieskutecznych, 76 wierszy `warning:`.
+- Skrypty oceny z repo i z katalogów `analysis/` na istniejących logach F3-06, F3-08, F3-09 i F3-15. Wyniki szły do `/tmp`. `eval28.sh` kasuje swój katalog `extract/`, więc uruchomiłem kopię z innym katalogiem roboczym. Katalogów z dowodami nie zmieniałem.
+- Nie uruchamiano: Machine1, kontenera CAPI, presetu `sanitizers`, przebiegów na żywo.
+
+## Podsumowanie
+
+Fazę F3 i projekt można **zamknąć z uwagami**. Wszystkie 28 wymagań jest zaliczonych, a każdy wynik integracyjny, który sprawdziłem, wychodzi tak samo z zapisanych logów i opisanych komend. Liczby w README, architekturze i macierzy zgadzają się z tymi wynikami. `ci` przechodzi 68/68.
+
+Nie ma ustaleń blokujących. Trzy są ważne:
+
+1. **Zawieszony odbiorca testowy (AUD-20).** Odbiorca stoi w `StopFindService`, gdy dwie usługi zgłoszą się w odstępie kilku milisekund. Nie fałszuje wyników, bo przebieg kończy się wtedy kodem 1 i nie trafia do dowodów. Nie jest jednak opisany jako znane ograniczenie, a może zepsuć pokaz podglądu na obronie.
+2. **Zakres F3-15 za wąski (AUD-21).** Ten sam skrypt i ta sama reguła z F3-15, użyte na `config/` i `tests/integration/model/`, dają 8 plików ARXML, które są przeróbkami przykładów CAPI. Żaden z nich nie ma nagłówka AUTOSAR, a `LICENSE` mówi o 40 plikach tylko w `apps/f0_smoke/` i `apps/f1_contract_probe/`.
+3. **Luki w `docs/ai/prompts.md` (AUD-22).** Brakuje zleceń F3-11a, F3-11b, F3-14 i F3-15 oraz wiadomości ludzi z decyzjami F3 (D-046–D-052).
+
+Dwa ustalenia są drobne: nagłówek macierzy (AUD-18) i nieaktualna liczba skryptów w raporcie analizy (AUD-19).
+
+**Zamrożony kontrakt:** żadna poprawka go nie wymaga. Pliki ARXML z AUD-21 nie należą do tagu `contract-v1.0` (`git ls-tree -r contract-v1.0`). Pliki kontraktu `config/someip/fcw_someip_deployments.arxml`, `config/machine1/fcw_someip_instances.arxml`, `model/fcw_service_interfaces.arxml` i `model/fcw_types.arxml` są według reguły F3-15 poniżej progu przeróbki.
+
+## Werdykt
+
+**Zamknąć z uwagami.**
+
+## 1. Test integracyjny: dowody i powtarzalność
+
+Ocena: **spełniony.** Każde z REQ-01–REQ-28 ma w `docs/test-traceability.md:34-69` stan „zaliczone w F2” albo „zaliczone w F3”. Żaden wiersz tabeli nie ma innego stanu. Wyniki F3 powtórzyłem z zapisanych logów:
+
+| Dowód | Komenda (z macierzy albo `analysis/`) | Wynik powtórzenia |
+|---|---|---|
+| F3-06: REQ-19, 20, 21, 14, 24 i inne | wszystkie wywołania `evaluate.py` z `f3-06/analysis/results.txt`, skrypty z bieżącego repo | każde rc 0, wiersze PASS/FAIL identyczne z zapisanymi |
+| F3-06: REQ-25 | `measure.py repeated_invalid …/20261216T134411Z-Running`, `measure.py every_third_invalid …/20261216T134821Z-Running` | identyczne: INCONCLUSIVE ze znacznika logu i PASS. Macierz tak to opisuje |
+| F3-08: REQ-25 | `f3-08/analysis/warn_rate.py` na obu `ara_loader.log` | najmniejszy odstęp 1000,053963 ms i 1048,803360 ms, PASS |
+| F3-08: obiekt poza zasięgiem | `out_of_range.py f3-08/20261216T135834Z-Running` | 200/200 list przyjętych, 0 Warn dla 380 obiektów poza zasięgiem, kontrola NaN 1, PASS |
+| F3-09: REQ-28, 24, 13, 27 | `bash ../fcw_logs/f3/f3-09/analysis/eval28.sh` (kopia z innym katalogiem `extract/`) | 33 wiersze. Extract taki sam jak zapisany, wszystkie rc 0, PASS, sondy kod 0. Kolumny 1–3 i 5–7 identyczne z `eval28.txt`. Wznowienia 688,204–1248 ms |
+| F3-09: późny odbiorca, odrzucone listy, obciążenie | `late.py`, `rejected_rate.py`, `load_period.py` | `kCollision` PASS; 1049,132–1050,905 ms PASS; 449 list, 47,157–52,730 ms, 0 poza 40–60 ms |
+
+Liczby się zgadzają:
+
+- `README.md:134-140`: REQ-19 47,976/52,015 ms, REQ-20 2,644 ms, REQ-21 199, REQ-14 150,108–150,431 ms, REQ-28 33 wznowienia w 688–1248 ms.
+- Architektura 4.6: te same 33 wznowienia. 57–98 ms do pierwszej listy jest w `f2-16/*/ana.txt`.
+- `README.md:146` (D-045): 47,157–52,730 ms, tak samo jak `load_period.py`.
+
+Uwaga bez wagi: `f3-06/analysis/revision.txt` mówi, że pomiar F3-06 zrobiono na `543a8e3` ze zmienionymi, niezacommitowanymi wersjami `evaluate.py` i `extract_logs.py`. Wersje z `87cdcb9` dają te same wyniki, więc dowód jest powtarzalny.
+
+Drobna niezgodność: nagłówek macierzy wymienia zadania „F2-07, F2-08, F2-20, F3-06 i F3-08” (`docs/test-traceability.md:3`). Brakuje F3-09, a z niego pochodzą zaliczenia REQ-13, 24, 27 i 28 (`:213`). To AUD-18.
+
+## 2. Analiza statyczna (F3-12)
+
+Ocena: **spełniona.** Liczby w `reports/static-analysis.md:8-12`, `:227-233` i `:297-302` są takie same jak w `fcw_logs/f3/f3-12/ci.log` i w moim przebiegu `ci`:
+
+- 68 testów;
+- 55 plików dla `format-check` i `cpplint`;
+- 49 dla `no-exceptions`;
+- 22 jednostki clang-tidy, 0 nieudanych;
+- `-fanalyzer`: 16 jednostek, 10 skutecznych, 6 nieskutecznych;
+- 76 ostrzeżeń.
+
+`sanitizers.log` z F3-12 ma 68/68 i 0 pominiętych.
+
+Pominięcia mają uzasadnienie:
+
+- **6 nieskutecznych jednostek `-fanalyzer`.** Uzasadnia je D-017 i D-030. Lista z przyczynami jest w `:307-316`, a log wymienia te pliki z nazwy.
+- **76 ostrzeżeń `use-of-uninitialized-value`.** Uzasadnia je D-018. Raport mówi uczciwie, że to ocena z czytania kodu, bez MSan ani Valgrind (`:335-342`).
+- **`receiver.cc` bez `-fanalyzer`.** Pada na limicie pamięci; clang-tidy go sprawdza (D-043).
+- **Skrypty bez analizy.** Tak przyjęto w D-043.
+
+Nieaktualne jest jedno zdanie: `:364` mówi o 16 plikach `.py` i 17 `.sh`. Dziś `git ls-files` daje 22 i 22: F3-06–F3-13 dodały m.in. `fcw_live_view.py`, `fcw_clock.py`, `fcw_live.sh`, `fcw_probe_run.sh`. Do tego 21 testów `scripts/lib/fcw_live_view_test.py` nie jest w CTest (`tests/CMakeLists.txt` ma tylko `evaluate_test.py` i `extract_logs_test.py`). To AUD-19.
+
+## 3. Dokumentacja
+
+Ocena: **spełniona, z jedną luką w znanych ograniczeniach (AUD-20).**
+
+- **README, komendy.** Każdy skrypt wymieniony w `README.md`, `config/README.md`, architekturze i macierzy istnieje. Presety `debug`, `sanitizers` i `ci` są w `CMakePresets.json`. Wymagania wstępne (`:33-34`) rozdzielają host i CAPI, a `CAPI_ROOT_HOST` jest opisany.
+- **README, znane ograniczenia** (`:146-153`) mają D-045 z liczbami zgodnymi z logiem, D-038, D-039, mylenie usług przez FindService, IAM, D-042 i D-017/D-030. D-051 (5–10 s) jest w `:111`. Brakuje zawieszania odbiorcy testowego (punkt 4).
+- **Architektura 1.1.1 a kod.**
+  - Tabela plików 2.3 odpowiada `apps/` i `libs/`.
+  - Schemat zamykania 4.5 zgadza się z `object_list_receiver.cc:136-155` (zdjęcie handlera, 150 ms `kUnsubscribeGraceMs` z `:38`, `Unsubscribe`) i z `consumer_app.cc:259-266`.
+  - Start w 4.1 zgadza się z `consumer_app.cc:239-256`: `Publish(kUnavailable)`, `Offer`, `kRunning`.
+  - Odwołania API z sekcji 9 sprawdziłem w nagłówkach `~/merit/capi`: `execution_client.h:173`, `proxy.h:311/496/521`, `event.h:209/221/254/296/418`, `field.h:436/762`, `skeleton.h:348/407/432`, `skeleton/event.h:342`, `skeleton/field.h:658`, `logger_api.h:88`, `initialization.h:67/165`. Wszystkie wskazują właściwe deklaracje.
+- **`config/README.md`.** Ma poprawiony wzorzec `SOURCES` z `object_list_host.cc`, opcję `--stop-file`, odbiorcę testowego po F3-09 i sekcję „Podgląd na żywo”, zgodne ze skryptami.
+- **Cytaty kodu w macierzy** (`apps/radar_provider/main.cc:87-97`, `apps/fcw_consumer/main.cc:45-54`, `consumer_app.cc:124-142`) wskazują opisane miejsca.
+
+## 4. Podgląd na żywo (F3-13) i zawieszony odbiorca
+
+Ocena: **D-046 dotrzymane. Objaw nie podważa wiarygodności testów integracyjnych, ale nie jest opisany (AUD-20).**
+
+**D-046.** Commit `d630340` zmienia tylko te pliki:
+
+- `scripts/fcw_live.sh`, `fcw_log_color.sh`, `lib/fcw_live_common.sh`, `lib/fcw_live_view.py`, `lib/fcw_live_view_test.py`;
+- `scripts/fcw_probe_run.sh`: nowa, opcjonalna `--stop-file`. Bez niej zostaje dawne `sleep_until`;
+- `config/README.md`, skill i `docs/status.md`.
+
+Nie zmienia `apps/`, `libs/`, `model/` ani żadnego ARXML. Zwykłe wdrożenie jest bez odbiorcy: odbiorca dochodzi tylko z `--test-receiver` (`scripts/fcw_deploy.sh:38`, `:198`). Przebieg zaliczeniowy `f3-13/20261216T151805Z-Running-live/` ma `screen.txt`, `live.log`, `steps.txt` i `cpu_sigint.txt`. `checks/replay_dump.txt` ma 242 identyczne wiersze, a `checks/unit_tests.txt` 21 OK.
+
+**Objaw** `f3-13/proby/20261216T150940Z-Running-live-odbiorca-zawieszony/`:
+
+- `capture.csv` ma tylko nagłówek i `capture_start`.
+- `ara_loader.log:2469`: odbiorca zgłosił `kRunning` o 15:09:05.177.
+- `:2972`: usługa 3102 (DriverWarning) dostępna o 05.359. `:3067`: usługa 3101 (ObjectList) o 05.363, czyli w odwrotnej kolejności niż w udanych próbach.
+- Po tym nie ma już żadnego wpisu FCWT: ani `nsi_service_release`, ani `request … version(1, 0)`, ani `subscribe`. Dla porównania w `…151053Z-Running-live/ara_loader.log:2992`, `:3062` i `:3133` jest 3101, potem 3102, a potem `release`, czyli `StopFindService`.
+- `:6762`: EMD zgłasza Exit Timeout, `:6771`: SIGKILL.
+- `probe_stop.txt`: `force_kill=yes`. `stop.txt`: Provider i Consumer kończą kodem 0. `steps.txt:11-13`: kod przebiegu 1.
+
+**Mechanizm, z dużym prawdopodobieństwem.** Odbiorca czeka po zgłoszeniu usługi tylko jedno okrążenie pętli, czyli `kPollPeriod` 2 ms (`tests/integration/receiver.cc:39`, `:150-158`), i woła `StopFindService` (`:195-197`). Wyszukiwanie DriverWarning widzi też ObjectList, bo CAPI porównuje tylko wersję (`:159-161`). Drugie zgłoszenie przyszło po 4 ms. `StopFindService` wołany w trakcie obsługi zgłoszenia przez wątek CAPI to znane zakleszczenie z F1-09. Consumer chroni się przed nim przerwą 50 ms (`kFindSettleNs`, `apps/fcw_consumer/object_list_receiver.cc:34-37`, `:96-99`). Odbiorca takiej przerwy nie ma. Nie sprawdzałem tego debuggerem: to wniosek z braku wpisu `release` i z kolejności w logu.
+
+**Wpływ na wiarygodność testów:**
+
+- **Brak fałszywego PASS.** Zawieszenie widać od razu: pusty `capture.csv`, Exit Timeout i kod przebiegu 1. Po F3-09 kod odbiorcy różny od 0 to błąd przebiegu (`config/README.md`, „Odbiorca testowy po F3-09”). Taki przebieg nie może dać PASS.
+- **Żaden przebieg dowodowy nie jest dotknięty.** W 91 plikach `probe_stop.txt` w `fcw_logs/f3/` jest jeden `force_kill=yes`, właśnie ten. Wcześniejsze nieczyste wyjścia odbiorcy (F3-06, F3-07) to znany błąd sprzed F3-09, opisany w macierzy (`:178`). Wszystkie 33 przebiegi `eval28` mają sondy z kodem 0.
+- **Para FCW działała poprawnie** (`stop.txt`: kody 0, 96 ms i 260 ms).
+
+Skutek dotyczy więc powtarzalności: mniej więcej 1 na 7 prób trzeba powtórzyć. Dotyczy też pokazu: podgląd przez cały przebieg pokaże „brak danych”. Tego nie ma w README, `tests/integration/README.md` ani w `config/README.md`.
+
+## 5. Licencje (D-048, D-052)
+
+Ocena: **spełnione dla zakresu F3-15. Zakres był za wąski (AUD-21).**
+
+- **`LICENSE`.** MIT z linią `Copyright (c) 2026 Borys Strzeboński, Konrad Sawina` (`:3`). Sekcja „Material not covered by the MIT License” obejmuje pliki CAPI (`:24-34`) i Open ACC na CC BY 4.0 (`:36-40`).
+- **40 przeróbek z `fcw_logs/f3/f3-15/klasyfikacja.md`.** Wszystkie mają w pierwszych 25 wierszach oryginalny „Disclaimer” AUTOSAR (sprawdzone skryptem, 40/40). Żaden plik „własny” go nie ma. Jedyne inne trafienie „AUTOSAR” w `f0_iam_grants.arxml` to znacznik główny XML.
+- **Copyright.** Każdy `.h`, `.cc`, `.py`, `.sh`, `.cmake` i `CMakeLists.txt` w repo ma linię D-012 albo nagłówek AUTOSAR.
+- **CC BY 4.0.** Każdy z 4 plików `data/scenarios/open_acc_*.csv` ma w wierszach 4–6 źródło z DOI 10.2905/JRC.KMH3D00, licencję z linkiem i opis przekształceń. To samo jest w `data/scenarios/README.md:57-60`, `README.md:157` i `docs/ai/sources.md:13`.
+- **Luka.** Skrypt F3-15 (`fcw_logs/f3/f3-15/f3-15_compare.py`) z tą samą regułą (≥ 50 % naszego kodu albo ≥ 50 % kodu wzorca), uruchomiony na `config/`, `model/`, `tests/integration/model/`, `apps/radar_provider/` i `apps/fcw_consumer/`, daje 8 przeróbek spoza zakresu F3-15. Pięć jest bez żadnego nagłówka licencyjnego, trzy mają linię copyright MIT. Szczegóły w AUD-21.
+- **Ryzyko formalne D-052 zostaje.** Warunki CAPI pozwalają powielać materiał tylko bez zmian. To decyzja ludzi, nie ustalenie audytu.
+
+## 6. Repo publiczne (D-016, D-050)
+
+Ocena: **spełniona.**
+
+- **Sekrety.** `git log --all -p` dla dodanych wierszy z wzorcami kluczy PEM, `AKIA…`, `ghp_`, `github_pat_`, `sk-…`, `xox[bp]-` i `api_key = "…"`: jedyne trafienie to zdanie w tym raporcie (F2). `password|token|secret` z przypisaniem: tylko nazwy parametrów `token` w Pythonie.
+- **Dane osobowe.** W całej historii (106 commitów) autor i committer to jedno konto `BeeJeeEss`. Jedyne adresy e-mail w treści to adres autora commitów i `git@github.com`. Poza tym w repo są tylko nazwiska autorów w linii copyright (D-012).
+- **Surowe Open ACC i logi.** W 294 ścieżkach z całej historii (`git log --all --name-only`) nie ma `.log`, `.dlt`, archiwów, `capture.csv` ani `fcw_logs`. Pliki z danymi w historii to tylko `data/scenarios/` (syntetyczne i 4 wyprowadzone `open_acc_*`, najwyżej 1206 wierszy) oraz `stub_scenario.csv`. Logi przebiegów są poza repo (`~/OpenBot/Shared/fcw_logs`).
+
+## 7. Uwagi z audytów F0–F2
+
+Ocena: **AUD-01–AUD-17 zamknięte.** AUD-01–AUD-14 były zamknięte w F2-19 (sekcja 7 audytu F2) i nic w F3 ich nie otwiera.
+
+| ID | Stan | Dowód |
+|---|---|---|
+| AUD-15 | zamknięte | Macierz ma kontrakt v1.1 (`docs/test-traceability.md:3`), wiersz REQ-28 i stan każdego wiersza. F2-20 przyjęte (`docs/status.md:65`) |
+| AUD-16 | zamknięte | `config/fcw/cmake/FcwCapiApp.cmake:1` ma linię copyright. F2-21 przyjęte (`docs/status.md:66`) |
+| AUD-17 | zamknięte | Tabela w `docs/status.md` ma tytuł „wykonane” i notkę o F2-01. Wiersz F2 w `:31` wymienia AUD-15, 16 i 17 jako poprawione |
+
+## 8. Dokumentacja użycia AI
+
+Ocena: **w większości spełniona. Luki w zapisie zleceń i decyzji ludzi z F3 (AUD-22).**
+
+- **Zlecenia.** `docs/ai/prompts.md` ma zlecenia F3 jako M-066–M-081 (`:1781-2148`): F3-01, 02, 02a, 03, 04, 05, 05a, 06, 07, 08, 09, 10, 11, 12, 13 i 16. Plik deklaruje „pełną treść każdej wiadomości wysłanej przez Orkiestratora” i wiadomości ludzi (`:3`), a README linkuje go jako „Wszystkie zlecenia” (`README.md:168`). Mimo to:
+  - nie ma wpisów M- dla F3-11a, F3-11b, F3-14 i F3-15, choć są w `docs/status.md:24-26` i w commitach `c154bd2`, `0b15c55`, `bb67781`, `eec203a`;
+  - F3-11b nie ma nawet wiersza w tabeli statusu;
+  - ostatni wpis ludzi to P-014 (`:1680`), a decyzje D-046–D-052 są decyzjami ludzi.
+- **Decyzje.** D-041–D-052 są w `docs/decisions.md:47-58`, z alternatywą, uzasadnieniem i zatwierdzającym. D-049 jest jawnie odwołane przez D-050.
+- **Źródła.** `docs/ai/sources.md` ma Open ACC z DOI, licencją i opisem przekształceń (`:13`). F3 nie dodało nowych źródeł.
+- **Profile.** Profile agentów są w `docs/ai/agents/`.
+- `docs/learning.md`, sekcja F3: zgodnie z M-081 nie oceniano.
+
+## Ustalenia
+
+| ID | Waga | Dowód | Właściciel | Proponowana poprawka | Zamrożony kontrakt |
+|---|---|---|---|---|---|
+| AUD-18 | drobne | `docs/test-traceability.md:3` wymienia zadania „F2-07, F2-08, F2-20, F3-06 i F3-08”. Sekcja `:213` „Wyniki F3-09” zalicza REQ-13, 24, 27 i 28, a F3-14 zmieniło liczbę testów (`:22-23`) | Tester | Dopisać F3-09 i F3-14 do nagłówka | nie |
+| AUD-19 | drobne | `reports/static-analysis.md:364` mówi o 16 `.py` i 17 `.sh`. `git ls-files '*.py'` daje 22, `'*.sh'` 22. `scripts/lib/fcw_live_view_test.py` (21 testów, `fcw_logs/f3/f3-13/checks/unit_tests.txt`) nie jest w `tests/CMakeLists.txt`, więc `ci` go nie uruchamia | Build & Quality | Zaktualizować liczby i napisać wprost, że test podglądu jest ręczny. Ewentualnie dodać go do CTest z etykietą `unit`, jak `evaluate_test.py` | nie |
+| AUD-20 | ważne | `fcw_logs/f3/f3-13/proby/20261216T150940Z-Running-live-odbiorca-zawieszony/`: `capture.csv:2` tylko `capture_start`. `ara_loader.log:2972` (3102 o 05.359) i `:3067` (3101 o 05.363), potem żadnego `release` ani `subscribe` FCWT. `:6762` Exit Timeout, `:6771` SIGKILL, `probe_stop.txt` `force_kill=yes`. Kod: `tests/integration/receiver.cc:39` (`kPollPeriod` 2 ms), `:150-158` (`StopFindService` po jednym okrążeniu), wobec `apps/fcw_consumer/object_list_receiver.cc:34-37` (50 ms przeciw zakleszczeniu F1-09). Brak opisu w `README.md:142-153`, `tests/integration/README.md` i `config/README.md` | Tester (kod i `tests/integration/README.md`), Architekt (README) | Teraz: opisać objaw w znanych ograniczeniach i w opisie prób, z zasadą „kod 1 i pusty `capture.csv` → powtórzyć przebieg”. Przed pokazem na obronie mieć zapisany przebieg do `--replay`. Później, z próbami na Machine1: w `Discovery::Connect` czekać jak Consumer, co najmniej 50 ms od ostatniej zmiany listy uchwytów, zanim padnie `StopFindService` | nie |
+| AUD-21 | ważne | Kopia `fcw_logs/f3/f3-15/f3-15_compare.py` z listą `git ls-files config model tests/integration/model apps/radar_provider apps/fcw_consumer`, reguła z `klasyfikacja.md:75` (wspólne/nasze, % naszego, % wzorca). Bez nagłówka: `config/fcw/model/app/fcw_consumer_design.arxml` 38/55 (69 %, 60 %), `radar_provider_design.arxml` 38/50 (76 %, 60 %), `config/fcw/model/machine1/fcw_distribution.arxml` 36/48 (75 %, 58 %), `fcw_function_group.arxml` 34/49 (69 %, 57 %), `fcw_machine_extension.arxml` 89/127 (70 %, 74 %). Z linią copyright MIT: `config/fcw/test_receiver/model/fcw_test_receiver_cluster.arxml` 36/87 (41 %, 58 %), `fcw_test_receiver_machine.arxml` 83/232 (36 %, 69 %), `tests/integration/model/fcw_test_receiver_design.arxml` 36/50 (72 %, 57 %). Dla porównania `f0_provider_design.arxml` 36/45 jest w F3-15 przeróbką. `LICENSE:31-32` mówi „40 files, all under apps/f0_smoke/ and apps/f1_contract_probe/”, tak samo D-052 (`docs/decisions.md:58`) i `README.md:160` | Integrator CAPI (klasyfikacja i nagłówki), ludzie (rozszerzenie D-052), Orkiestrator (`LICENSE`, README przez Architekta) | Powtórzyć klasyfikację F3-15 dla wszystkich ARXML w repo. Przeróbkom dać nagłówek AUTOSAR i notkę o źródle jak w F3-15, zdjąć linię MIT z trzech plików odbiorcy, poprawić liczbę i ścieżki w `LICENSE` i README. Zmiana dotyczy tylko komentarzy. Alternatywa do decyzji ludzi: uznać szkielet ARXML wymagany przez schemat za niechroniony i zapisać to w D-052 | nie: żaden z 8 plików nie jest w tagu `contract-v1.0`, a pliki ARXML kontraktu są według tej reguły własne |
+| AUD-22 | ważne | `docs/ai/prompts.md:3` („pełną treść każdej wiadomości”) i `README.md:168` („Wszystkie zlecenia”). Nagłówki M- w `:1781-2119` nie mają F3-11a, F3-11b, F3-14 ani F3-15, choć są w `docs/status.md:24-26` i w commitach `c154bd2`, `0b15c55`, `bb67781`, `eec203a`. F3-11b nie ma też wiersza w `docs/status.md`. Ostatni wpis ludzi to P-014 (`:1680`), a D-046–D-052 (`docs/decisions.md:52-58`) to decyzje ludzi z F3 | Orkiestrator | Dopisać M-wpisy z pełną treścią czterech zleceń i P-wpisy z wiadomościami ludzi, z których wynikają D-046–D-052. Dodać wiersz F3-11b w statusie | nie |
+
+## Czego nie sprawdzono
+
+- Machine1, kontener i `sanitizers` nie były uruchamiane. Build w kontenerze i preset `sanitizers` są wzięte z logów F3-12 i F3-13.
+- Mechanizm zawieszenia odbiorcy (AUD-20) to wniosek z logu i kodu. Nie było debuggera, zrzutu wątków ani próby powtórzenia. Nie wiem, czy to samo może spotkać `fcw_consumer`. Ma on 50 ms przerwy i w żadnym przebiegu F3 się nie zawiesił.
+- Nie przeliczałem pomiarów F3-06, F3-08 i F3-09 z surowego `ara_loader.log` własnym kodem. Użyłem skryptów projektu i porównałem wyniki z zapisanymi.
+- Podgląd na żywo: nie uruchamiałem go ani `--replay`. Ocena opiera się na `f3-13/report.md`, `checks/` i diffie `d630340`.
+- Klasyfikacja AUD-21 używa skryptu F3-15 bez zmian w regule. Nie oceniałem prawnie, czy szkielet ARXML narzucony przez schemat jest chroniony.
+- Historia git: skan wzorcami. Narzędzi typu gitleaks ani trufflehog nie było.
+- Sekcja F3 w `docs/learning.md`: wyłączona z zakresu przez M-081.
+
+## Ryzyka na obronę
+
+- **Pokaz podglądu na żywo** może trafić na zawieszonego odbiorcę (AUD-20, 1 z 7 prób). Ekran pokaże wtedy „brak danych”. Warto mieć gotowy `scripts/fcw_live.sh --replay …/capture.csv` z `f3-13/20261216T151805Z-Running-live/`.
+- **Opóźnienie podglądu 5–10 s (D-051).** Trzeba umieć powiedzieć, że to bufor pliku odbiorcy, a nie opóźnienie FCW. REQ-20 mierzy 2,644 ms od listy do `Update`.
+- **Licencje.** D-052 zostawia formalną sprzeczność z warunkami CAPI („tylko bez zmian”). AUD-21 pokazuje, że przeróbek jest więcej niż 40.
+- **Obciążenie (D-045).** Serii zamknięć pod pełnym obciążeniem nie ma. Jest jeden przebieg informacyjny.
+- **Zależność od CAPI.** Trzy obejścia są czasowe albo strukturalne: 150 ms przed `Unsubscribe` (D-038), 50 ms przed `StopFindService` (F1-09) i rozróżnianie usług przez `IsSubscribed`. Inne CAPI albo inne obciążenie może je złamać.
+- **`-fanalyzer`** nie sprawdził 6 z 16 plików, w tym obu plików z `ara::com`. Ten kod chronią tylko clang-tidy, `-Werror` i przebiegi na Machine1.
+
+## Pytania na obronę
+
+1. **Skąd wiadomo, że REQ-20 (20 ms) jest spełnione?** Wpis Debug „Publikacja” po powrocie z `Update` (D-041, `apps/fcw_consumer/consumer_app.cc:171`) daje koniec pomiaru, a początkiem jest przyjęcie listy. Trzy przebiegi po 60 s w F3-06: 100 % cykli, najdłużej 2,644 ms (`docs/test-traceability.md`, „Wyniki F3-06”, `README.md:137`).
+2. **Jak powtórzyć wynik REQ-28?** `bash ../fcw_logs/f3/f3-09/analysis/eval28.sh`, opis w `docs/test-traceability.md:213`. Wychodzą 33 wznowienia w 688–1248 ms, przy progu 2000 ms.
+3. **Po co odbiorca testowy, skoro jest Consumer?** Tylko zewnętrzny odbiorca widzi `DriverWarning` tak jak klient: notyfikacje, `Get`, czas odbioru. Jest w osobnym klastrze FcwTest i wdraża się tylko z `--test-receiver` (`scripts/fcw_deploy.sh:198`, `docs/architecture.md` 2.4).
+4. **Czy zawieszony odbiorca w F3-13 podważa wyniki?** Nie. Taki przebieg kończy się kodem 1 i pustym `capture.csv`, więc nie może dać PASS. W 91 przebiegach F3 zdarzył się raz, w próbie strojenia podglądu. Para skończyła wtedy kodem 0. Przyczyna to najpewniej `StopFindService` 2 ms po zgłoszeniu usługi (`tests/integration/receiver.cc:150-158`). Consumer czeka 50 ms (`object_list_receiver.cc:34-37`).
+5. **Dlaczego Consumer nie woła `StopFindService` przy zamykaniu?** Usługa często znika w tej samej chwili, a zatrzymanie wyszukiwania w trakcie obsługi zgłoszenia może się zakleszczyć (F1-09). Kod: `object_list_receiver.cc:136-155`, architektura 4.5.
+6. **Co robi 150 ms przed `Unsubscribe`?** To obejście D-038: CAPI zdąży obsłużyć odpowiedź na `StopOffer` Providera, zanim zniknie subskrypcja. Wcześniej Consumer padał sygnałem 11 (`object_list_receiver.cc:38`, `:150-153`).
+7. **Jak liczona jest częstość Warn dla REQ-25?** Od `przyjeto_ns` w logu Consumera, a nie od znacznika ramki (D-044, `consumer_app.cc:124-142`). Najmniejszy odstęp to 1000,054 ms (F3-08, `warn_rate.py`).
+8. **Czy podgląd na żywo zmienia aplikację?** Nie. Commit `d630340` dotyka tylko `scripts/`, `config/README.md`, skilla i statusu. Źródłem obrazu jest `capture.csv` odbiorcy (D-046, `config/README.md`, „Podgląd na żywo”). TTC na ekranie liczy się osobno i nie wpływa na poziom.
+9. **Dlaczego część plików nie jest na MIT?** Są przeróbkami przykładów CAPI i mają nagłówek AUTOSAR (D-048, D-052, `LICENSE:24-34`, `fcw_logs/f3/f3-15/klasyfikacja.md`). Scenariusze `open_acc_*` są na CC BY 4.0 z opisem zmian w nagłówku CSV. Uczciwa odpowiedź: według tej samej reguły 8 plików ARXML w `config/` też jest przeróbką (AUD-21).
+10. **Co z obciążonym procesorem?** Pod obciążeniem zmierzono tylko okres nadawania: 449 list, 47,157–52,730 ms. Serii zamknięć i wznowień pod obciążeniem nie robiono, to świadome ograniczenie D-045 (`README.md:146`).
+11. **Czy analiza statyczna sprawdza cały kod?** clang-tidy tak: 22 jednostki, łącznie z odbiorcą. `-fanalyzer` jest nieskuteczny w 6 z 16 plików, co D-030 przyjmuje. 76 ostrzeżeń to fałszywe zgłoszenia GCC 13 według D-018, ocenione czytaniem kodu (`reports/static-analysis.md:307-342`).
+12. **Czy w repo są logi albo surowe dane?** Nie, także w historii: 294 ścieżki z `git log --all --name-only` bez `.log`, archiwów i `capture.csv`. Open ACC to 4 wyprowadzone scenariusze. Logi leżą poza repo, w `~/OpenBot/Shared/fcw_logs/`.
+13. **Jak FCW wraca po awarii procesu?** Platforma czeka 1 s (Sleep FcwSM), uruchamia `Running` i wraca do `Initial` przed `Sync`. Robi to łatka manifestu `scripts/lib/fcw_sm_patch.py`, bo `ara-gen` jej nie przenosi. `Off` w czasie tej 1 s ginie i trzeba je powtórzyć (D-039, `README.md:148`).
+14. **Dlaczego FindService myli usługi?** CAPI przy wyszukiwaniu porównuje instancję i wersję, a nie ID usługi (3101 i 3102 mają tę samą instancję i wersję, `config/README.md:15`). Odbiorca sprawdza, czy uchwyty są jednakowe (`receiver.cc:159-167`), a stan ObjectList rozpoznaje przez `IsSubscribed` (`:236-241`).
+

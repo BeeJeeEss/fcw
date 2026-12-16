@@ -2146,3 +2146,234 @@ Ograniczenia: piszesz tylko w reports/audit.md. Bez commitów. Ludzie proszą o 
 W odpowiedzi: werdykt, liczba ustaleń według wagi, po jednym zdaniu na ustalenia blokujące i ważne, wynik ci.
 REQ: wszystkie.
 ```
+
+---
+
+## Uzupełnienie F3 (AUD-22)
+
+Wpisy dopisane po audycie końcowym F3: wiadomości ludzi z F3 (P-015…P-021) i wiadomości Orkiestratora, których wcześniej tu brakowało (M-080a…M-080j), w kolejności wysłania. Pełne zlecenia M-077…M-081 są wyżej.
+
+## P-015 · 2026-12-16 · Ludzie → Orkiestrator · Znane ograniczenie zamiast obciążania procesora
+
+```text
+Opisz jako znane ograniczenie, nie obciążaj mi procka bo już dużo przeszedł
+```
+
+Wynik: D-045.
+
+## P-016 · 2026-12-16 · Ludzie → Orkiestrator · Podgląd na żywo i kolory
+
+```text
+Dodaj ten prosty podgląd ostrzeżeń na żywo w terminalu. Jeśli to możliwe użyj kolorów do logów - np. czerwony
+```
+
+Wynik: D-046.
+
+## P-017 · 2026-12-16 · Ludzie → Orkiestrator · Architektura 1.1.1 i licencja
+
+```text
+Odpowiedzi na dwa pytania Orkiestratora: architektura 1.1.1 „Zatwierdzam (Recommended)”; licencja „MIT na nasz kod (Recommended)”.
+```
+
+Wynik: D-047, D-048.
+
+## P-018 · 2026-12-16 · Ludzie → Orkiestrator · Repo prywatne po projekcie (przekazane przez Architekta)
+
+```text
+Chyba nikt się nie obrazi. Po skończonym projekcie, ukryj repozytorium na "Prywatne"
+```
+
+Wynik: D-049.
+
+## P-019 · 2026-12-16 · Ludzie → Orkiestrator · Repo zostaje publiczne
+
+```text
+a to zostaw publiczne. ukryjemy sobie sami, kiedy będziemy chcieli
+```
+
+Wynik: D-050.
+
+## P-020 · 2026-12-16 · Ludzie → Orkiestrator · Opóźnienie podglądu na żywo
+
+```text
+Odpowiedź na pytanie Orkiestratora, czy poprawić opóźnienie podglądu 5–9 s (zapis po każdym wierszu w odbiorcy i jeden przebieg 30 s): „Zostaw tak”.
+```
+
+Wynik: D-051.
+
+## P-021 · 2026-12-16 · Ludzie → Orkiestrator · Pliki przerobione z przykładów CAPI
+
+```text
+Odpowiedź na pytanie Orkiestratora o 40 przeróbek w apps/f0_smoke i apps/f1_contract_probe (zostawić z nagłówkiem / usunąć / zapytać prowadzącego): „Zostaw z nagłówkiem (Recommended)”.
+```
+
+Wynik: D-052.
+
+## M-080a · 2026-12-16 · Orkiestrator → Architekt · uzupełnienie F3-11, sekcja podglądu w README
+
+```text
+Uzupełnienie do F3-11 (M-078): ludzie zamówili podgląd na żywo w terminalu i kolorowe logi (D-046 w docs/decisions.md, zlecenie F3-13 u Integratora, jeszcze w toku). W README zostaw krótką sekcję „Podgląd na żywo”: jedno zdanie o tym, co pokazuje (duży kolorowy poziom DriverWarning; odległość, prędkość i TTC najbliższego obiektu, TTC tylko do podglądu), i link do config/README.md, sekcja „Podgląd na żywo”. Nie wpisuj nazw komend, dopóki ich nie ma w repo. Jeśli skończysz wcześniej, oznacz sekcję jako „w przygotowaniu (F3-13)”; komendy uzupełnię po przyjęciu F3-13.
+```
+
+## M-080b · 2026-12-16 · Orkiestrator → Integrator CAPI · uzupełnienie F3-13, wzorzec SOURCES
+
+```text
+Uzupełnienie do F3-13 (M-080), bo i tak zmieniasz config/README.md. Architekt zauważył przy F3-11, że wzorzec SOURCES dla radar_provider w config/README.md nie ma object_list_host.cc. W kodzie Skeleton i kRunning są w apps/radar_provider/object_list_host.{h,cc}. Popraw wzorzec zgodnie z apps/radar_provider/CMakeLists.txt i wymień tę zmianę w odpowiedzi. Nowa sekcja „Podgląd na żywo” ma mieć nagłówek dokładnie „## Podgląd na żywo”, bo README.md będzie do niej linkować kotwicą.
+```
+
+## M-080c · 2026-12-16 · Orkiestrator → Tester · F3-14 liczba testów i opis Update w śledzeniu wymagań
+
+```text
+Zlecenie F3-14 (krótkie, tylko dokumentacja). Projekt FCW, repo ~/OpenBot/Shared/fcw.
+
+Cel: dwie niezgodności znalezione przez Architekta przy F3-11.
+1. docs/test-traceability.md podaje gdzieś 66 testów (stan F2). Raport F3-12 (reports/static-analysis.md) i `ci` dają 68, w tym 0 pominiętych. Zaktualizuj liczby, które opisują stan obecny. Historycznych wyników F2 nie zmieniaj, najwyżej dopisz, że dotyczą F2.
+2. tests/integration/README.md opisuje wpis Debug „Publikacja” (D-041) jako obecny po każdej publikacji. W kodzie pierwsze Update przed OfferService (wartość początkowa kUnavailable/0, REQ-24) nie ma tego wpisu. Sprawdź w apps/fcw_consumer/ i opisz stan zgodnie z kodem. Jeśli któraś ocena w evaluate.py zakłada wpis przy pierwszym Update, napisz mi to, nie zmieniaj oceny.
+
+Kryteria: `git diff --check` czysty; w odpowiedzi podaj wiersze przed zmianą i po niej oraz plik i wiersz kodu, na którym opierasz punkt 2.
+Dozwolone: docs/test-traceability.md, tests/integration/README.md.
+Nie wolno: buildów, Machine1 (ludzie nie chcą obciążać komputera), zmian w innych plikach, commitów, pisania do ludzi.
+```
+
+## M-080d · 2026-12-16 · Orkiestrator → Architekt · F3-11a zgoda D-047 i licencja w README
+
+```text
+F3-11 przyjęte (commit bb67781). Ludzie zatwierdzili architekturę 1.1.1 (D-047) i wybrali licencję MIT (D-048, plik LICENSE w katalogu głównym). Proszę o dwie drobne poprawki, F3-11a:
+1. docs/architecture.md: w nagłówku, w polu „Zatwierdzenia”, dopisz wersję 1.1.1 (tylko opisy, D-047), a w historii zmian przy 1.1.1 zaznacz zgodę ludzi.
+2. README.md, sekcja „Dane i licencje”: zamiast „repo nie ma jeszcze pliku z licencją” wpisz, że własny kod i dokumentacja są na licencji MIT (link do LICENSE). Pliki skopiowane albo przerobione z przykładów CAPI (samples/helloworld-cm, m.in. aragen-helper.cmake w apps/f0_smoke/ i apps/f1_contract_probe/) zostają na warunkach AUTOSAR/CAPI, a scenariusze open_acc_* na CC BY 4.0 (D-048). CAPI i kod z ara-gen nie są częścią repo.
+Dozwolone: README.md, docs/architecture.md. Nie wolno: buildów, innych plików, commitów, pisania do ludzi. W odpowiedzi podaj zmienione wiersze i wynik sprawdzenia linków.
+```
+
+## M-080e · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-15 nagłówek AUTOSAR w przeróbkach CAPI
+
+```text
+Kolejne zadanie, F3-15. Zacznij je dopiero po wysłaniu odpowiedzi na F3-13; to osobne zlecenie z osobną odpowiedzią.
+
+Kontekst: ludzie wybrali licencję MIT (D-048, plik LICENSE). Warunki CAPI (~/merit/capi/LICENSE, nagłówek „Disclaimer” w samples/helloworld-cm) pozwalają powielać materiał tylko bez zmian i w celach informacyjnych. W repo kilka plików skopiowano z samples/helloworld-cm i usunięto z nich nagłówek AUTOSAR, a w jego miejscu jest nasz „Copyright 2026 …”.
+
+Cel:
+1. W każdym pliku w apps/f0_smoke/, apps/f1_contract_probe/ i config/fcw/cmake/FcwCapiApp.cmake ustal, czy to kopia albo przeróbka pliku z samples/helloworld-cm (porównaj z ~/merit/capi/samples/helloworld-cm), czy własny plik napisany według wzorca.
+2. W kopiach i przeróbkach przywróć oryginalny nagłówek AUTOSAR bez zmian. Pod nim zostaw krótką informację, że plik przerobiono na potrzeby FCW i co zmieniono. Naszego „Copyright” nie stawiaj nad nagłówkiem AUTOSAR.
+3. Plików własnych nie ruszaj.
+
+Kryteria akceptacji:
+- lista plików z oceną kopia / przeróbka / własny i krótkim uzasadnieniem (np. liczba wspólnych wierszy z oryginałem);
+- `ci` → exit 0, a w config/fcw zmieniły się tylko komentarze.
+Nie uruchamiaj Machine1, ludzie nie chcą obciążać komputera.
+
+Dozwolone: apps/f0_smoke/, apps/f1_contract_probe/, config/fcw/cmake/.
+Nie wolno: zmieniać kodu ani logiki (tylko komentarze nagłówków), commitować, pisać do ludzi.
+
+W odpowiedzi: lista plików z oceną, zmienione pliki, wynik ci.
+```
+
+## M-080f · 2026-12-16 · Orkiestrator → Architekt · odpowiedź na przekazanie D-049
+
+```text
+Status: done
+Result: Krok jest w planie jako ostatni (docs/status.md, „ostatni krok”, czeka na audyt końcowy). Decyzja D-049 zmienia D-016, z zakresem zgody tylko na zmianę widoczności. AGENTS.md (wiersze 30 i 69) mówi teraz „publiczne do końca projektu, potem prywatne”. Widoczność zmienię po przyjęciu audytu i ostatnim pushu, potem sprawdzę PRIVATE i dam znać ludziom.
+Evidence: commit 8266dd5 (AGENTS.md, docs/decisions.md D-049, docs/status.md)
+```
+
+## M-080g · 2026-12-16 · Orkiestrator → Architekt · informacja: D-050 odwołuje D-049
+
+```text
+Informacja do Twojego przekazania z D-049: ludzie zmienili zdanie. Repo BeeJeeEss/fcw zostaje publiczne, a widoczność zmienią sami, kiedy zechcą. Agenci jej nie zmieniają (D-050, odwołuje D-049, commit 08d1a42). Krok z ukryciem usunąłem z planu.
+```
+
+## M-080h · 2026-12-16 · Orkiestrator → Architekt · F3-11b README, sekcja podglądu na żywo
+
+```text
+F3-11b (Orkiestrator → Architekt): uzupełnij w README.md sekcję „### Podgląd na żywo”, bo F3-13 jest już przyjęte (commit d630340).
+- Usuń „W przygotowaniu (F3-13)” i zostaw zdanie o TTC tylko do podglądu (D-046).
+- Dopisz komendy z config/README.md, sekcja „## Podgląd na żywo”:
+  - `scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv` (Ctrl+C kończy);
+  - `--log N`;
+  - `scripts/fcw_live.sh --replay capture.csv [--speed X]` (bez platformy);
+  - `scripts/fcw_log_color.sh [PLIK|-]` (kolorowy log).
+  Sprawdź je z `scripts/fcw_live.sh --help`, niczego nie uruchamiaj na żywo.
+- Dopisz uczciwie: podgląd na żywo jest dziś opóźniony o ok. 5–9 s, bo odbiorca testowy zapisuje dane porcjami. To może się zmienić, więc ujmij to krótko.
+- Link do sekcji w config/README.md ma działać (kotwica).
+Pisz tylko w README.md. Nie rób commita, zrobię go sam. Na koniec odeślij diff i wynik sprawdzenia linków.
+```
+
+## M-080i · 2026-12-16 · Orkiestrator → Integrator CAPI · przyjęcie F3-13, start F3-15
+
+```text
+F3-13 jest przyjęte i wypchnięte (d630340). Sprawdziłem: replay --dump daje 242 wiersze identyczne z capture.csv, 21 testów OK, fcw_deploy.sh bez zmian. Zawieszenie odbiorcy (1 z 7) zapisałem jako uwagę do audytu.
+Przechodź do F3-15 według zlecenia. Ludzie prosili, żeby oszczędzać procesor, więc w F3-15 nie uruchamiaj żadnych przebiegów na Machine1, wystarczy jeden ci. Zlecenie mówiło o jednym przebiegu na żywo, a było siedem. Następnym razem, zanim zrobisz więcej przebiegów niż w zleceniu, zapytaj mnie.
+```
+
+## M-080j · 2026-12-16 · Orkiestrator → Audytor · F3-16 krótka wiadomość ze zleceniem M-081
+
+```text
+Zadanie F3-16 (Orkiestrator → Audytor): audyt końcowy F3. Pełne zlecenie: M-081 w ~/OpenBot/Shared/fcw/docs/ai/prompts.md (na końcu pliku, commit 87cdcb9). Najpierw przeczytaj AGENTS.md.
+
+W skrócie:
+- Ocena punktów 1–8: dowody testu integracyjnego, analiza statyczna, dokumentacja, podgląd na żywo (w tym objaw zawieszonego odbiorcy w fcw_logs/f3/f3-13/proby/), licencje (D-048, D-052), repo publiczne, uwagi z F0–F2, dokumentacja użycia AI.
+- Wynik: nowa sekcja F3 w reports/audit.md, w tym werdykt i ustalenia z dowodem.
+- Piszesz tylko w reports/audit.md, bez commitów.
+- Ludzie proszą o oszczędzanie procesora. Nie uruchamiaj Machine1, kontenera, sanitizers ani przebiegów na żywo. Najwyżej jeden `ci`.
+
+W odpowiedzi podaj: werdykt, liczbę ustaleń według wagi, po jednym zdaniu na ustalenia blokujące i ważne oraz wynik ci.
+```
+
+## M-082 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-15a nagłówki AUTOSAR w pozostałych ARXML (AUD-21, AUD-20)
+
+```text
+Zlecenie F3-15a (M-082), projekt FCW, repo ~/OpenBot/Shared/fcw (main, 87cdcb9). Źródło: audyt F3, AUD-21 i AUD-20 (reports/audit.md, sekcja „Audyt F3 (końcowy)”, jeszcze bez commita).
+
+Cel: reguła z F3-15 ma objąć wszystkie pliki ARXML w repo, nie tylko próby F0/F1. Ludzie zdecydowali, że przeróbki przykładów CAPI zostają z nagłówkiem AUTOSAR (D-052), a ta sama zasada obowiązuje dalej.
+
+Zrób:
+1. Klasyfikacja: powtórz skrypty i regułę F3-15 (fcw_logs/f3/f3-15/) dla `git ls-files '*.arxml'` poza apps/f0_smoke i apps/f1_contract_probe, czyli config/, tests/integration/model/, model/, apps/radar_provider, apps/fcw_consumer. Audytor wskazał 8 przeróbek:
+   - config/fcw/model/app/fcw_consumer_design.arxml i radar_provider_design.arxml;
+   - config/fcw/model/machine1/fcw_distribution.arxml, fcw_function_group.arxml, fcw_machine_extension.arxml;
+   - config/fcw/test_receiver/model/fcw_test_receiver_cluster.arxml i fcw_test_receiver_machine.arxml;
+   - tests/integration/model/fcw_test_receiver_design.arxml.
+   Potwierdź albo popraw tę listę liczbami.
+2. Przeróbkom w config/ i tests/integration/model/ daj oryginalny nagłówek AUTOSAR i notkę o źródle, tak jak w F3-15. Usuń linię copyright MIT z tych plików.
+   Wyjątek od podziału katalogów: w tests/integration/model/fcw_test_receiver_design.arxml (katalog Testera) wolno Ci zmienić tylko komentarze, za zgodą Orkiestratora.
+   W model/ niczego nie zmieniasz. To zamrożony kontrakt Architekta, więc jeśli wyjdzie tam przeróbka, tylko ją zgłoś.
+3. AUD-20, w config/README.md, w sekcji „## Podgląd na żywo”, krótko opisz znany objaw: odbiorca testowy czasem zawiesza się na starcie, gdy obie usługi pojawią się w odstępie kilku ms. Wtedy capture.csv ma tylko capture_start, przebieg kończy się kodem 1 i Exit Timeout/SIGKILL. Zasada: kod 1 i pusty capture.csv → powtórzyć przebieg. Na pokaz warto mieć zapisany przebieg do `--replay`.
+4. Sprawdzenie:
+   - kod poza komentarzami bez zmian w każdym pliku;
+   - ARXML parsują się, w komentarzach nie ma „--”;
+   - `git diff --check`;
+   - jeden raz ci (export PATH=~/OpenBot/Shared/fcw_tools/venv/bin:$PATH; flock build/container.lock cmake --workflow --preset ci).
+   Nie uruchamiaj Machine1, kontenera ani przebiegów na żywo, bo ludzie proszą o oszczędzanie procesora.
+
+Wyjście: zmienione pliki bez commita, klasyfikacja w fcw_logs/f3/f3-15a/. W odpowiedzi: liczba przeróbek i ich ścieżki, ewentualne przeróbki w model/, łączna liczba plików z nagłówkiem AUTOSAR w repo (do LICENSE i README), wynik ci.
+REQ: brak (licencje, D-048, D-052).
+```
+
+## M-083 · 2026-12-16 · Orkiestrator → Tester · F3-17 poprawki opisu testów (AUD-18, AUD-20)
+
+```text
+Zlecenie F3-17 (M-083), projekt FCW, repo ~/OpenBot/Shared/fcw (main, 87cdcb9). Źródło: audyt F3, AUD-18 i AUD-20 (reports/audit.md, sekcja „Audyt F3 (końcowy)”, jeszcze bez commita). Tylko dokumentacja, bez zmian w kodzie.
+
+1. AUD-18: docs/test-traceability.md:3 wymienia zadania „F2-07, F2-08, F2-20, F3-06 i F3-08”. Dopisz F3-09, które zaliczyło REQ-13, 24, 27 i 28, oraz F3-14, które zmieniło liczbę testów.
+2. AUD-20: w tests/integration/README.md opisz znany objaw.
+   - Dowód: fcw_logs/f3/f3-13/proby/20261216T150940Z-Running-live-odbiorca-zawieszony/.
+   - Objaw: gdy DriverWarning i ObjectList zgłoszą się w odstępie kilku ms, odbiorca zawiesza się w StopFindService. Odbiorca czeka 2 ms (receiver.cc:39, :150-158), a Consumer 50 ms. capture.csv ma wtedy tylko capture_start, a przebieg kończy się kodem 1 po Exit Timeout i SIGKILL.
+   - Skala: 1 na 91 przebiegów F3 i żaden dowodowy.
+   - Zasada: kod 1 i pusty capture.csv → powtórzyć przebieg.
+   - Możliwa poprawka na później (czekać jak Consumer, co najmniej 50 ms od ostatniej zmiany listy uchwytów) zapisz jako nie zrobioną. Ludzie proszą o oszczędzanie procesora, a poprawka wymaga prób na Machine1 (D-053).
+
+Nie uruchamiaj ci ani Machine1, to zmiany w samych opisach. Sprawdź `git diff --check`. Bez commita. W odpowiedzi podaj diff.
+REQ: brak (dokumentacja testów).
+```
+
+## M-084 · 2026-12-16 · Orkiestrator → Build & Quality · F3-18 liczby plików w raporcie analizy (AUD-19)
+
+```text
+Zlecenie F3-18 (M-084), projekt FCW, repo ~/OpenBot/Shared/fcw (main, 87cdcb9). Źródło: audyt F3, AUD-19 (reports/audit.md, sekcja „Audyt F3 (końcowy)”, jeszcze bez commita). Tylko raport.
+
+reports/static-analysis.md:364 podaje 16 plików `.py` i 17 `.sh`. `git ls-files '*.py'` daje 22, a `'*.sh'` też 22, bo doszły pliki z F3-13 (scripts/fcw_live.sh, fcw_log_color.sh, scripts/lib/fcw_live_*).
+1. Zaktualizuj liczby i listę z bieżącego HEAD.
+2. Jeśli raport opisuje sprawdzanie tych plików (np. shellcheck albo składnię), uruchom tylko te lekkie narzędzia na nowych plikach i wpisz wynik.
+3. Napisz wprost, że scripts/lib/fcw_live_view_test.py (21 testów podglądu, D-046) jest testem ręcznym poza CTest i że `ci` go nie uruchamia. Podaj komendę: python3 scripts/lib/fcw_live_view_test.py.
+
+Nie uruchamiaj ci, sanitizers ani Machine1, bo ludzie proszą o oszczędzanie procesora. Sprawdź `git diff --check`. Bez commita. W odpowiedzi podaj diff i wyniki lekkich narzędzi.
+REQ: brak (jakość).
+```
