@@ -1440,3 +1440,31 @@ Odpowiedź na pytanie z F2-12, zapisana jako D-031 i D-032 (docs/decisions.md). 
 5. Osobny plik na kod zależny od ara::com albo na samą logikę, potrzebny przez D-030, możesz dodać w apps/fcw_consumer/ bez pytania. Wymień go w odpowiedzi.
 Powrót nadawcy sprawdzono w F1-09 tylko raz. Powtórzę to w przebiegu prawdziwej pary, więc w twoim zadaniu nie jest to kryterium.
 ```
+
+## M-052 · 2026-12-16 · Orkiestrator → Architekt · F2-14 kontrakt v1.0.1
+
+```text
+Ludzie zgodzili się na poprawkę v1.0.1 (wariant A na Q-009, 2026-12-16, zapis D-033). To zgoda tylko na zakres poniżej.
+
+Zadanie F2-14: kontrakt v1.0.1, tylko opisy. Żaden próg, liczba, typ, interfejs ani reguła formatu się nie zmienia.
+
+Wejście: D-023, D-030, D-031, D-032, D-033 (docs/decisions.md), AUD-11 (reports/audit.md, tabela ustaleń i sekcja o znaczniku), twoja lista kandydatów do v1.0.1.
+
+Do zrobienia:
+1. Znacznik [PROPOZYCJA – poza DEC] (AUD-11): definicja i użycia w docs/requirements.md, docs/architecture.md, model/README.md i model/scenario_format.md mówią wprost „zatwierdzone przy zamrożeniu (D-023)”. Dotyczy też nagłówków „Zatwierdzenia”, sekcji 10 architektury (czas teraźniejszy „Do decyzji ludzi”) i zdania o sekcjach 2–7 formatu. Historii zmian nie przepisuj: opisuje stan z tamtego dnia. Zwykłego słowa „propozycja” w innym znaczeniu (np. propozycje Integratora w model/README.md) nie zamieniaj mechanicznie.
+2. docs/architecture.md, sekcja 7: nieudane Initialize i Deinitialize to EXIT_FAILURE bez wpisu w logu (D-031), reszta wiersza bez zmian. Po nieudanym Initialize aplikacja nie woła Deinitialize i nie tworzy loggera. Po błędzie Create proxy, SetReceiveHandler albo Subscribe: ponowne StartFindService zamiast czekania na następny uchwyt, ta sama reguła StopFindService co za pierwszym razem; nieudane ponowne StartFindService to Error i EXIT_FAILURE.
+3. docs/architecture.md, sekcja 5, „Zniknięcie usługi”: proxy zostaje, kUnavailable daje zwykły timeout (D-032). Powrót nadawcy do tego samego proxy widziano w F1-09 w jednym przebiegu; napisz to tak, nie jako rzecz potwierdzoną. Powtórzymy na prawdziwej parze.
+4. docs/architecture.md, sekcja 2.3: w katalogu aplikacji wolno dodać plik spoza listy, gdy wymaga tego D-030.
+5. docs/requirements.md: REQ-25, wyjątek od wpisu Error dla Initialize i Deinitialize (D-031). REQ-16 wymienia ara::core::Initialize i każe błąd zalogować, więc dopisz tam tylko odsyłacz do tego samego wyjątku. Sprawdzenie HasValue() obowiązuje nadal.
+6. Wersja 1.0.1 i wiersz w historii zmian w każdym zmienionym pliku, odsyłacze do wersji między dokumentami zgodne. Status ZAMROŻONE zostaje. Wersja formatu w pliku CSV nadal 1.
+
+Poza zakresem: pliki .arxml, numeracja REQ, reguła `any` z docs/status.md (osobna zgoda). Jeśli poprawka wymaga czegoś więcej, nie wpisuj tego, tylko opisz w odpowiedzi: zapytam ludzi.
+
+Kryteria akceptacji:
+- git diff pokazuje tylko zmiany z punktów 1–6, pliki .arxml bez zmian;
+- definicja „jeszcze nie potwierdzili” nie występuje poza historią zmian;
+- sekcje 2.3, 4.1, 5 i 7 architektury, diagramy oraz REQ-16, 23, 25, 26 nie przeczą sobie ani D-031 i D-032.
+Dozwolone: docs/requirements.md, docs/architecture.md, model/README.md, model/scenario_format.md. Bez commitów, zatwierdzam ja i stawiam tag. Do ludzi nie piszesz.
+W odpowiedzi: lista zmian (plik, sekcja, było → jest, jednym zdaniem), komendy kontrolne z wynikami, rzeczy pominięte i powód.
+REQ: 16, 23, 25, 26.
+```

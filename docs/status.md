@@ -10,7 +10,7 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 
 | ID | Agent | Zadanie | Status |
 |---|---|---|---|
-| F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 2 ważne, 2 drobne. AUD-12, 13, 14 poprawione przez Orkiestratora; AUD-11 czeka na ludzi (Q-009), do tego czasu obowiązuje reguła w AGENTS.md |
+| F1-12 | Audytor | Przegląd po F1 (reports/audit.md) | zrobione, przyjęte: „zamknąć z uwagami”, 0 blokujących, 2 ważne, 2 drobne. AUD-12, 13, 14 poprawione przez Orkiestratora; AUD-11: zgoda ludzi (D-033), poprawka w F2-14, do tego czasu obowiązuje reguła w AGENTS.md |
 | F2-01 | Integrator CAPI | Wspólne wdrożenie radar_provider + fcw_consumer (D-024), wzorzec celu dla Developerów | zrobione, przyjęte (na atrapach): `Running`, `ProviderOnly`, `ConsumerOnly` → kRunning, 53 z 53 list, kod 0 w 69–115 ms po SIGTERM, 0 ostrzeżeń w buildzie. Orkiestrator sprawdził logi i to, że ocena logów wykrywa zły kod wyjścia, za długi stop, pusty log i brak procesu. Wymaga `cmake/FcwCapi.cmake` z F2-02. Nie sprawdzono: prawdziwych aplikacji, wymuszonego kill po EXIT-TIMEOUT, pracy pod obciążeniem. Decyzja: D-028 |
 | F2-02 | Build & Quality | Build aplikacji z CAPI w `cmake/FcwCapi.cmake` (`-isystem`), bramka clang-tidy i `-fanalyzer` dla aplikacji z CAPI | zrobione, przyjęte: w czystej kopii `ci` i `sanitizers` → exit 0, 66 z 66; plik `.cc` w `apps/radar_provider` bez buildu w kontenerze zatrzymuje `ci`; główny projekt z `FCW_WITH_CAPI=ON` w kontenerze → exit 0, 0 ostrzeżeń (sprawdzone przez Orkiestratora). Ograniczenie: `-fanalyzer` nie działa w plikach z `ara::com` (D-030). Nie sprawdzono na prawdziwych aplikacjach. Brak kontroli REQ-16 i REQ-17 → F2-10 |
 | F2-03 | Developer Consumer | `fcw_core`: wszystkie nagłówki publiczne, CMake, `ttc` (M-036) | zrobione, przyjęte: `ci` → exit 0, 6 z 6 nagłówków kompiluje się osobno, stałe zgodne z wymaganiami (sprawdzone przez Orkiestratora). Testów jednostkowych jeszcze nie ma (F2-07). Decyzja: D-026 |
@@ -27,6 +27,7 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-10a | Build & Quality | Rzucające funkcje standardowe (`std::stoi`, `.at()`) w tej samej kontroli (M-048) | zrobione, przyjęte: w czystej kopii (bez niegotowych plików aplikacji) `ci` i `sanitizers` → exit 0; Orkiestrator podłożył `std::stoi`, `stod`, `stoul`, `.at(`, `->at(` i `rethrow_exception` w `libs/` i `apps/`: wszystkie zatrzymują `no-exceptions`, te same nazwy w komentarzu i napisie oraz `format_at(` nie. Niewykrywane, do przeglądu kodu: m.in. `substr`, `future::get`, `bad_alloc` (`reports/static-analysis.md`, sekcja 2) |
 | F2-11 | Developer Provider | Aplikacja `apps/radar_provider`, próba z atrapą Consumera (M-049) | zlecone |
 | F2-12 | Developer Consumer | Aplikacja `apps/fcw_consumer`, próba z atrapą Providera (M-050) | zlecone |
+| F2-14 | Architekt | Kontrakt v1.0.1: same opisy (D-033, M-052) | zlecone |
 | dalej | Integrator CAPI | Wspólny przebieg prawdziwej pary na Machine1 (po F2-11 i F2-12), w tym restart Providera przy działającym Consumerze (D-032) | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)
@@ -133,7 +134,7 @@ Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
 ## Otwarte pytania do ludzi
 
-- Q-009 (AUD-11): zgoda na poprawkę redakcyjną zamrożonych plików (v1.0.1): znacznik „propozycja” na „zatwierdzone przy zamrożeniu (D-023)”. Reguły i liczby bez zmian. Nie blokuje F2. Osobna zgoda (2026-12-16), w tej samej wersji: wyjątki z D-031 i D-032, potwierdzone przez Architekta: `docs/architecture.md` sekcja 7 (`Initialize` i `Deinitialize` bez wpisu; po błędzie proxy ponowne `StartFindService` zamiast czekania na uchwyt), sekcja 5 („Zniknięcie usługi”: proxy zostaje), sekcja 2.3 (dodatkowe pliki wg D-030); `docs/requirements.md` REQ-25 (wyjątek od wpisu Error). ARXML i format scenariusza bez zmian.
+- Brak.
 
 
-Rozstrzygnięte: Q-008 → D-023, Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
+Rozstrzygnięte: Q-009 → D-033, Q-008 → D-023, Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
