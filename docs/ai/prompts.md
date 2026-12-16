@@ -2055,3 +2055,18 @@ Jeśli część A się przeciąga, odeślij ją osobno.
 Dozwolone: tests/, docs/test-traceability.md, build z CAPI, scripts/fcw_*.sh; każde użycie Machine1 i każdy build przez flock build/container.lock. Logi: ~/OpenBot/Shared/fcw_logs/f3/f3-09/ (--log-task f3-09). Nie wolno: zmieniać aplikacji, bibliotek, config/, scripts/, kontraktu i źródeł CAPI, odtwarzać kontenera, commitować, pisać do ludzi, zapisywać logów w repo.
 W odpowiedzi: przyczyny obu usterek, tabela punktów REQ-28 z liczbą i katalogiem, wyniki pozostałych punktów, zmienione pliki, rzeczy niesprawdzone.
 ```
+
+## M-077 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-10 sprzątanie po poprawce odbiorcy
+
+```
+Cel: usunąć obejście znanego błędu odbiorcy testowego, bo Tester go naprawił w F3-09 (tests/integration/receiver.cc; commit z F3-09 jest na main).
+Wejście: Twój raport F3-07, docs/test-traceability.md sekcja „Wyniki F3-09”, ~/OpenBot/Shared/fcw_logs/f3/f3-09/analysis/.
+Wyjście:
+1. scripts/: usuń gałąź „ZNANY BLAD” (SIGABRT sondy przy zamykaniu traktowany jako znany). SIGABRT albo kod różny od 0 sondy ma znów dawać błąd przebiegu.
+2. config/README.md i .claude/skills/capi-integration/SKILL.md: usuń albo popraw akapit „Znany błąd odbiorcy” i uwagę o późnym odbiorcy; opisz krótko obecny stan (późny odbiorca działa, przyczyna w CAPI: wyszukiwanie porównuje wersję, nie ID usługi; odbiorca przyjmuje powtórzenia tej samej instancji).
+3. Popraw nieaktualną ścieżkę CSV sond, jeśli gdzieś w Twoich plikach nadal jest /tmp/fcw_test zamiast /dev/shm/fcw_test (D-042).
+Kryteria akceptacji: grep „ZNANY BLAD” w scripts/ i config/ pusty; jeden przebieg z błędnym plikiem (--scenario data/scenarios/invalid/invalid_header.csv --expect-fail --request Off --request-after 17 --request-retry --observe 20) i jeden późny odbiorca (--probes 2 --probe2-at 20 --observe 40) kończą się kodem 0 skryptu i sond; `ci` -> exit 0.
+REQ: REQ-13, REQ-24, REQ-27 (tylko narzędzia testowe, bez zmiany ocen).
+Dozwolone: scripts/, config/README.md, .claude/skills/capi-integration/; każde użycie Machine1 i build przez flock build/container.lock; logi w ~/OpenBot/Shared/fcw_logs/f3/f3-10/. Nie wolno: zmieniać tests/, aplikacji, bibliotek, modelu ARXML, kontraktu, źródeł CAPI; commitować; pisać do ludzi.
+W odpowiedzi: zmienione pliki, katalogi obu przebiegów z kodami, wynik ci, rzeczy niesprawdzone.
+```

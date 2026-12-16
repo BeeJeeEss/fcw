@@ -2,6 +2,7 @@
 
 #include <signal.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -155,7 +156,13 @@ class Discovery {
       return true;
     }
     Stop();
-    if (handles.size() != 1) {
+    // A search started after both services are offered returns one handle per
+    // service: CAPI matches the version and instance ID, but not the service
+    // ID. Each handle still leads to the service of this Proxy.
+    if (!std::all_of(handles.begin(), handles.end(),
+                     [&handles](const auto& handle) {
+                       return handle == handles.front();
+                     })) {
       std::fprintf(stderr, "fcw_test_receiver: ambiguous service discovery\n");
       return false;
     }
@@ -167,23 +174,15 @@ class Discovery {
     return true;
   }
 
-  bool RecordAvailability(std::ostream& csv, const char* port) {
-    const auto specifier = ara::core::InstanceSpecifier::Create(port);
-    if (!Check(specifier, port)) {
-      return false;
-    }
-    const auto found = Proxy::FindService(specifier.Value());
-    if (!Check(found, port)) {
-      return false;
-    }
-    Marker(csv,
-           found.Value().empty() ? "object_unavailable" : "object_available");
-    return true;
-  }
-
   bool EverOffered() const {
     const std::lock_guard<std::mutex> lock{state_->mutex};
     return state_->ever_offered;
+  }
+
+  // Stopping a search can deadlock while an offered service disappears. Once
+  // connected, the search is already stopped.
+  bool FoundButNotConnected() const {
+    return find_handle_ != nullptr && EverOffered();
   }
 
   void StopIfUnseen() {
@@ -234,10 +233,16 @@ class Receiver {
         Marker(csv_, "capture_stop");
       }
       if (ok && object_started_) {
-        ok = objects_.RecordAvailability(csv_, kObjectPort);
+        // FindService cannot tell ObjectList from DriverWarning here, while
+        // the subscription ends when the Provider withdraws its service.
+        Marker(csv_, object_proxy_->object_list.IsSubscribed()
+                         ? "object_available"
+                         : "object_unavailable");
       }
       const bool handlers_removed = RemoveHandlers();
-      if (!warnings_.EverOffered() && !objects_.EverOffered()) {
+      // A search left running aborts the process in Deinitialize().
+      if (!warnings_.FoundButNotConnected() &&
+          !objects_.FoundButNotConnected()) {
         warnings_.StopIfUnseen();
         objects_.StopIfUnseen();
       }
@@ -315,8 +320,15 @@ class Receiver {
       get_ = field.Get();
       warning_started_ = true;
     }
+    const bool was_subscribed = warning_subscribed_;
     RecordState(field.IsSubscribed(), &warning_subscribed_,
                 "warning_subscribed", "warning_unsubscribed");
+    if (!was_subscribed && warning_subscribed_ && get_.valid() &&
+        !get_.is_ready()) {
+      // The first request may have gone to a Consumer that had just been
+      // killed but was still offered. Such a request is never answered.
+      get_ = field.Get();
+    }
     if (get_.valid() && get_.is_ready()) {
       const auto warning = get_.GetResult();
       if (!Check(warning, "Get DriverWarning")) {

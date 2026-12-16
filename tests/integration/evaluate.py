@@ -552,6 +552,11 @@ def evaluate_eof(args):
     check(availability, "REQ-27: brak oferty ObjectList przy zamknięciu odbiorcy")
     inside([eof], lower_bound, max(availability),
            "REQ-27: sprawdzenie usługi nastąpiło przed Info o końcu")
+    # Captures from before F3-09 took object_available from FindService, which
+    # also reports ObjectList when only DriverWarning is offered.
+    check(not any(ns > last.received
+                  for ns in capture.marks.get("object_unsubscribed", [])),
+          "REQ-27: oferta ObjectList wycofana po ostatniej liście")
     warnings_after_eof = [warning for warning in capture.warnings
                           if warning.ns > last.received]
     first_degraded = next((index for index, warning in enumerate(warnings_after_eof)

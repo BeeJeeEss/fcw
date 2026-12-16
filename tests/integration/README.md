@@ -158,9 +158,11 @@ czasu wpisu końca. `--event-clock steady` wybieramy tylko wtedy, gdy
   końca scenariusza zatrzymujemy sondę, gdy Provider nadal oferuje usługę.
   Dla kontroli po `Off` zatrzymujemy sondę dopiero po oknie obserwacji.
 - Po SIGTERM `capture_stop` kończy przedział odczytu próbek. Sonda
-  sprawdza ofertę ObjectList, jeśli wcześniej nawiązała subskrypcję,
-  usuwa oba handlery, czeka 150 ms i wypisuje się z usług. Przy zamykaniu
-  wywołuje `StopFindService` tylko gdy żadna usługa nie była zgłoszona.
+  zapisuje `object_available` albo `object_unavailable` według stanu
+  subskrypcji ObjectList, jeśli ją wcześniej nawiązała, usuwa oba handlery,
+  czeka 150 ms i wypisuje się z usług. Przy zamykaniu zatrzymuje szukanie
+  każdej usługi, której nikt nie zgłosił. Wyszukiwania zgłoszonej usługi
+  nie zatrzymuje (może się zakleszczyć).
   `capture_end` oznacza domknięcie zapisu po poprawnym czyszczeniu
   subskrypcji. Kod wyjścia 0 i brak wymuszonego kill nadal potwierdzamy z EMD.
 - Build bez wdrażania, z C++14 i `-Werror`:
@@ -200,8 +202,10 @@ spoza zakresu. Dla HMI taki poziom oznacza `kUnavailable`. Raport
 `late` podaje tę interpretację przy rozbieżności, a zgodność publikacji
 Consumera weryfikuje po surowym poziomie. `receive_ns` to początek odczytu danej próbki
 z bufora Proxy, przed zapisem do pliku. Zmiany stanu subskrypcji są osobnymi
-wierszami, podobnie początek i koniec zapisu oraz końcowa kontrola oferty
-ObjectList przez `FindService`.
+wierszami, podobnie początek i koniec zapisu oraz końcowy stan
+subskrypcji ObjectList. Jeśli `Get()` nie ma odpowiedzi w chwili nawiązania
+subskrypcji, sonda wysyła je ponownie, bo pierwsze mogło trafić do
+właśnie zabitego procesu. W pliku jest zawsze najwyżej jedno `get`.
 
 Konwerter zapisuje pliki do istniejącego katalogu przebiegu, poza repo.
 Przekaż rzeczywisty offset strefy logu i ciągły log od startu pary. Nie

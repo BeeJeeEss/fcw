@@ -210,6 +210,9 @@ class EvaluatorTest(unittest.TestCase):
         self.run_case(1, "brak oferty", "eof",
                       self.capture([row for row in data if row[0] != "object_available"]),
                       scenario, events, "--event-clock", "steady")
+        self.run_case(1, "oferta ObjectList wycofana", "eof",
+                      self.capture([*data, ("object_unsubscribed", final + 400 * MS)]),
+                      scenario, events, "--event-clock", "steady")
 
     def test_eof_requires_clock_map_and_resolves_order_outside_its_bounds(self):
         scenario, _ = self.scenario(2)

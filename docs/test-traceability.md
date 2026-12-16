@@ -40,7 +40,7 @@ Test locale zaliczono w osobnym przebiegu F2-08 opisanym poniżej.
 | REQ-12 | `FirstTimestampMayBeZeroAndUsesNoneAsPreviousLevel`, `AcceptsExactlyThirtyTwoObjectsIncludingOutOfRange`, `RejectionsPreserveLevelTimestampAndTimeoutDeadline`, `ReportsFirstListErrorInDocumentedOrder`, `AcceptsOutOfRangeListsAndRefreshesTimeout`, `AcceptsMixedInvalidAndOutOfRangeList`, `StartsDegradedUntilFirstAcceptedList`, `TimeoutDoesNotResetTimestampOrdering` | unit | 8 | zaliczone w F2 |
 | REQ-12 | Ciąg niepoprawnych list. W `20261216T084717Z-Running/ara_loader.log` po zaakceptowaniu ramki 1 wystąpiło odrzucenie listy z samymi błędnymi obiektami i przejście z `kCollision` do `kUnavailable` po 150 ms, podczas gdy Provider nadal wysyłał ramki. Późniejsze poprawki dotyczyły wznawiania i zamykania, a ten przebieg dotyczy walidacji podczas pracy. | integration | | zaliczone w F2 |
 | REQ-13 | [Testy czytnika scenariuszy](#testy-czytnika-scenariuszy) | unit | 24 | zaliczone w F2 |
-| REQ-13 | F3-06: cztery przebiegi `sequence` potwierdziły wszystkie obiekty i ich kolejność, bity pól skończonych i ±∞ oraz odebranie NaN. W F2 w `20261216T111540Z-Running/ara_loader.log` błędny nagłówek dał Error w wierszu 2 i kod 1 przed `kRunning`. Niezależny pomiar braku eventów dla odrzuconego pliku pozostaje otwarty. | integration | | częściowo, F3-06 PASS dla poprawnych plików |
+| REQ-13 | F3-06: cztery przebiegi `sequence` potwierdziły wszystkie obiekty i ich kolejność, bity pól skończonych i ±∞ oraz odebranie NaN. W F2 w `20261216T111540Z-Running/ara_loader.log` błędny nagłówek dał Error w wierszu 2 i kod 1 przed `kRunning`. [F3-09](#wyniki-f3-09): przy odrzuconym i przy nieistniejącym pliku niezależna sonda odebrała zero list, a każda z 18 prób dała Error i kod 1. | integration | | zaliczone w F3 |
 | REQ-14 | `UsesLocalReceiveTimeAndEntersDegradationOnlyOnce`, `RejectionsPreserveLevelTimestampAndTimeoutDeadline`, `AcceptsOutOfRangeListsAndRefreshesTimeout`, `ProcessingAtDeadlineBeforeTimeoutKeepsCollision`, `TimeoutAtDeadlineBeforeProcessingResetsHysteresis`, `EarlierLocalTimePreservesCollisionWarning` | unit | 6 | zaliczone w F2 |
 | REQ-14 | F3-06: od przyjęcia ostatniej poprawnej listy do `Update(kUnavailable)` 150,227–150,431 ms po końcu `ccrs` i 150,108–150,324 ms po przejściu w `ConsumerOnly`. Sonda odebrała degradację z czasem ostatniej listy w obu próbach (limit 200 ms). | integration | | zaliczone w F3 |
 | REQ-15 | `StartsDegradedUntilFirstAcceptedList`, `FirstTimestampMayBeZeroAndUsesNoneAsPreviousLevel`, `UsesLocalReceiveTimeAndEntersDegradationOnlyOnce`, `ProcessingAtDeadlineBeforeTimeoutKeepsCollision`, `TimeoutAtDeadlineBeforeProcessingResetsHysteresis`, `TimeoutDoesNotResetTimestampOrdering` | unit | 6 | zaliczone w F2 |
@@ -55,13 +55,13 @@ Test locale zaliczono w osobnym przebiegu F2-08 opisanym poniżej.
 | REQ-21 | F3-06, powiadomienia odebrane przez sondę przy stałym poziomie. Najmniej w dowolnym oknie 10 s: 199 w każdym z trzech przebiegów normalnych i 199 w każdym z trzech w degradacji (próg 190). `sequence --updates` potwierdza publikację po każdej liście, także odrzuconej. | integration | | zaliczone w F3 |
 | REQ-22 | F3-06: niezależny Proxy odebrał 12/12 list z czterech scenariuszy, z polami zgodnymi z plikami. `f2-16/20261216T111358Z-kill/build.log` pokazuje cele generowania obu aplikacji, a `git ls-files -- ':(glob)**/gen/**'` nie zwraca wersjonowanych artefaktów. | integration, review | | zaliczone w F3 |
 | REQ-23 | 3/3 ocen dla każdej kolejności startu w `f2-16/20261216T110734Z-provider-first/summary.txt` i `f2-16/20261216T111443Z-consumer-first/summary.txt`. Ocena dotyczy odebranych ramek. `ara_loader.log` w drugim katalogu pokazuje `StartFindService` i `Subscribe`. Zatrzymanie Consumera oczekującego bez Providera po D-038 dało kod 0 w 109 ms (`20261216T102434Z-ConsumerOnly/stop.txt`). Odczyt stanu w oczekiwaniu u niezależnego odbiorcy pozostaje w REQ-15 i REQ-24. | integration | | zaliczone w F2 |
-| REQ-24 | F3-06: pierwsza notyfikacja i `Get()` dały `kUnavailable/0` w `startup` i trzech przebiegach w degradacji. Poziomy odebrane przez sondę są zgodne ze wzorcem w każdej próbie `sequence`. Audyt F2 §2 potwierdza pierwsze `Update(kUnavailable)` przed `OfferService`. Odbiorca dołączający przy innym poziomie niż początkowy pozostaje otwarty. | integration | | częściowo, F3-06 PASS bez późnego odbiorcy |
-| REQ-25 | F3-06: jedna eskalacja, jeden timeout i zero wpisów Info, Error lub Fatal od ramki 2 do końca odtwarzania (80 ramek). Częstość Warn liczona od decyzji o wpisie, czyli `przyjeto_ns` z tego samego cyklu (D-044): przy błędzie w każdej ramce najmniejszy odstęp 1000,054 ms, przy błędzie co trzecią ramkę 1048,803 ms. Sam znacznik czasu w logu nie rozstrzyga progu przy błędzie w każdej ramce (dolne granice 999,818 i 999,866 ms). [F3-08](#wyniki-f3-08): 190 przyjętych list z 380 obiektami poza zasięgiem i zero Warn o obiektach, kontrolny obiekt NaN w tym samym przebiegu dał Warn. Przegląd F3-08: nieudane `Initialize()` i `Deinitialize()` dają `EXIT_FAILURE` bez wpisu (D-031), w `apps/` i `libs/` nie ma `std::cout`, `std::cerr` ani `printf`. Z F2: `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2. | integration, review | | zaliczone w F3 |
+| REQ-24 | F3-06: pierwsza notyfikacja i `Get()` dały `kUnavailable/0` w `startup` i trzech przebiegach w degradacji. Poziomy odebrane przez sondę są zgodne ze wzorcem w każdej próbie `sequence`. Audyt F2 §2 potwierdza pierwsze `Update(kUnavailable)` przed `OfferService`. [F3-09](#wyniki-f3-09): odbiorca dołączający po 20 s dostał z `Get()` i w pierwszej notyfikacji bieżący poziom `kCollision`. | integration | | zaliczone w F3 |
+| REQ-25 | F3-06: jedna eskalacja, jeden timeout i zero wpisów Info, Error lub Fatal od ramki 2 do końca odtwarzania (80 ramek). Częstość Warn liczona od decyzji o wpisie, czyli `przyjeto_ns` z tego samego cyklu (D-044): przy błędzie w każdej ramce najmniejszy odstęp 1000,054 ms, przy błędzie co trzecią ramkę 1048,803 ms. Sam znacznik czasu w logu nie rozstrzyga progu przy błędzie w każdej ramce (dolne granice 999,818 i 999,866 ms). [F3-08](#wyniki-f3-08): 190 przyjętych list z 380 obiektami poza zasięgiem i zero Warn o obiektach, kontrolny obiekt NaN w tym samym przebiegu dał Warn. [F3-09](#wyniki-f3-09): przy odrzuconej co trzeciej liście odstęp Warn co najmniej 1049,132 ms. Przegląd F3-08: nieudane `Initialize()` i `Deinitialize()` dają `EXIT_FAILURE` bez wpisu (D-031), w `apps/` i `libs/` nie ma `std::cout`, `std::cerr` ani `printf`. Z F2: `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2. | integration, review | | zaliczone w F3 |
 | REQ-26 | Na konfiguracji z F2-16 obie aplikacje zgłosiły `kRunning`, a po SIGTERM zakończyły się kodem 0 w 83 ms (Provider) i 223 ms (Consumer), bez SIGKILL (`ara_loader.log` i `stop.txt` w `f2-16/20261216T111443Z-consumer-first/`). Próby po D-038 w `f2-18/20261216T102252Z-term/summary.txt`: 40/40, maks. 267 ms dla Consumera. | integration | | zaliczone w F2 |
 | REQ-27 | [Testy czytnika scenariuszy](#testy-czytnika-scenariuszy) | unit | 24 | zaliczone w F2 |
-| REQ-27 | F3-06: `ccrs.csv` dał 80/80 list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info i zachowaną ofertę ObjectList. Sonda odebrała `kUnavailable` z czasem ostatniej listy. Błędny plik w F2 dał Error w wierszu 2 i kod 1 (`20261216T111540Z-Running/ara_loader.log`). Niezależna próba odrzuconego i nieistniejącego pliku pozostaje otwarta. | integration | | częściowo, F3-06 PASS dla odtwarzania i EOF |
-| REQ-28 | [Próby wznawiania na Machine1](#próby-wznawiania-na-machine1) z rozpisaniem punktów 1–7 kontraktu | integration | | częściowo w F2, reszta w F3 |
-| REQ-28 | Audyt F2 §2 i §5 potwierdza wznawianie przez konfigurację platformy. Wyszukanie `ara/sm/` oraz wywołań tworzenia i uruchamiania procesów w obu aplikacjach nie dało trafień. `f2-16/b-a-v5b-20261216T104831Z/steps.txt` pokazuje wdrożenie przerwy 1 s w automacie platformy. | review | | zaliczone w F2 |
+| REQ-27 | F3-06: `ccrs.csv` dał 80/80 list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info i zachowaną ofertę ObjectList. Sonda odebrała `kUnavailable` z czasem ostatniej listy. Błędny plik w F2 dał Error w wierszu 2 i kod 1 (`20261216T111540Z-Running/ara_loader.log`). [F3-09](#wyniki-f3-09): zero list przy odrzuconym i nieistniejącym pliku; zachowanie oferty po EOF potwierdzone ponownie stanem subskrypcji, bo `FindService` nie był wiarygodny. | integration | | zaliczone w F3 |
+| REQ-28 | [Próby wznawiania na Machine1](#próby-wznawiania-na-machine1) z rozpisaniem punktów 1–7 kontraktu. [F3-09](#wyniki-f3-09): PASS dla wszystkich punktów, 33 wznowienia w 688–1248 ms od sygnału (limit 2000 ms). | integration | | zaliczone w F3 |
+| REQ-28 | Audyt F2 §2 i §5 potwierdza wznawianie przez konfigurację platformy. Wyszukanie `ara/sm/` oraz wywołań tworzenia i uruchamiania procesów w obu aplikacjach nie dało trafień, w F3-09 powtórzone z tym samym wynikiem. `f2-16/b-a-v5b-20261216T104831Z/steps.txt` pokazuje wdrożenie przerwy 1 s w automacie platformy. | review | | zaliczone w F2 |
 
 ## Próby wznawiania na Machine1
 
@@ -71,30 +71,25 @@ po ręcznym żądaniu `Running`, więc przebieg opisuje stan sprzed F2-16.
 zamykania z sygnałem 11, którą objęło F2-18. Oba wyniki służą
 porównaniu przed poprawkami.
 
-| Punkt REQ-28 | Dowód z F2 | Do sprawdzenia |
+| Punkt REQ-28 | Dowód z F2 | Wynik F3 |
 |---|---|---|
-| 1. Awaria pojedynczego procesu | `f2-16/odbior-20261216T111010Z/` (`steps.txt`, `ara_loader.log`): sześć wznowień po sygnałach 6, 9, 11 i zewnętrznym SIGTERM. Od wpisu EMD o końcu do `kRunning` mija 1021–1024 ms. Przy awariach pojedynczych partner zachował PID. `f2-16/20261216T111358Z-kill/summary.txt` mierzy 1023 ms od SIGKILL Providera. `f2-16/20261216T105808Z-term-direct/summary.txt` wykazuje 32/32 wznowienia Consumera po zewnętrznym SIGTERM. | Brakuje próby SIGABRT Providera oraz pomiaru od wysłania sygnału dla pełnej macierzy aplikacja × sygnał. |
-| 2. Degradacja, powrót i stan po wznowieniu | `f2-16/20261216T111358Z-kill/`: ten sam Consumer wszedł w degradację po 150 ms, a po pierwszej ramce nowego Providera przeszedł z `kUnavailable` do `kPreliminary` ok. 2 ms po wpisie cyklu tej ramki (`summary.txt`, `ara_loader.log`). `f2-16/b-b-v5b-20261216T105808Z/ana.txt`: pierwsze listy dla wznawianego Consumera 57–85 ms po `kRunning`. | Odbiorca DriverWarning ma potwierdzić wartość początkową po wznowieniu Consumera i odbiór od nowego procesu przez wcześniej działające proxy (architektura §4.6). |
-| 3. Serie awarii | `f2-16/b-a-v5b-20261216T104831Z/ana.txt` i `f2-16/b-b-v5b-20261216T105808Z/ana.txt`: po 5 kolejnych SIGKILL tej samej aplikacji, od końca do `kRunning` 1021–1024 ms dla Providera i 1018–1022 ms dla Consumera. W mieszanej serii z punktu 1 również wznowiono wszystkie procesy. | Powtórzyć osobną serię 5 awarii ściśle na zmianę z pomiarem od sygnału. |
-| 4. Awarie nakładające się | `f2-16/b-d-v5b-20261216T105109Z/` (`steps.txt`, `ana.txt`, `ara_loader.log`): przy jednoczesnym SIGKILL oba procesy wróciły do `kRunning` po 1023–1024 ms od wpisów końca. Gdy drugi proces zakończył się 4 ms po pierwszym, oba zgłosiły `kRunning` po 1020–1024 ms od swoich końców. | Powtórzyć z wymuszonym trafieniem w fazę wznawiania pierwszej aplikacji i mierzyć od każdego sygnału. |
-| 5. Zły plik, zwłoka i koniec pętli | Log `20261216T111540Z-Running/ara_loader.log` pokazuje 31 startów w ciągu 32,411 s od pierwszego do ostatniego, 31 wpisów Error z wierszem 2 i 31 wyjść z kodem 1 przed `kRunning`. Odstępy między startami wynoszą 1051–1103 ms, od końca do następnego startu 996–1024 ms. Ostatni start nastąpił po przejściu grupy do `Off`. Żądanie `Off` odnotowano 437 ms po poprzednim końcu, w oknie wznowienia. W osobnej próbie `f2-16/b-e2-v5b-20261216T105322Z/steps.txt` nie było procesów 5 s po `Off`, po próbie ze złym plikiem trwającej ok. 10 s. | Jeden pełny protokół z pętlą dłuższą niż 15 s, ewentualnym ponowieniem `Off` i obserwacją braku startów przez 5 s. |
-| 6. Zatrzymanie na żądanie po oknie wznawiania | `f2-16/b-f-v5b-20261216T105959Z/`: po awariach potwierdzono `Off`, oba kody 0 i brak obu procesów po 6 s (`steps.txt`, `ana.txt`). `f2-16/b-g-v5b-20261216T110215Z/`: przejścia do `ProviderOnly` i `ConsumerOnly` zakończyły zatrzymany proces kodem 0, lecz następny celowy sygnał nastąpił przed upływem 5 s. | Potwierdzić brak wznowienia przez 5 s po osobnym zatrzymaniu każdej aplikacji. |
-| 7. Zatrzymanie w oknie wznawiania | `f2-16/b-o-20261216T105557Z/steps.txt`: pierwsze `Off` nadpisane, po drugim poleceniu brak obu procesów po 3 s. `f2-16/odbior-20261216T111010Z/`: przy natychmiastowym `fcw_stop` para wróciła, skrypt miał kod 1, a potem procesy i EMD zniknęły. Brak osobnego drugiego `fcw_stop` w krokach tego przebiegu. | Sprawdzić całe FCW i każdą aplikację osobno w pierwszej sekundzie po awarii, ponowić żądanie po wznowieniu, jeżeli zostało nadpisane, i obserwować 5 s. Zatrzymanie jednej aplikacji w tym oknie ma status [NIEPEWNE] w architekturze §4.6. |
+| 1. Awaria pojedynczego procesu | `f2-16/odbior-20261216T111010Z/` (`steps.txt`, `ara_loader.log`): sześć wznowień po sygnałach 6, 9, 11 i zewnętrznym SIGTERM. Od wpisu EMD o końcu do `kRunning` mija 1021–1024 ms. Przy awariach pojedynczych partner zachował PID. `f2-16/20261216T111358Z-kill/summary.txt` mierzy 1023 ms od SIGKILL Providera. `f2-16/20261216T105808Z-term-direct/summary.txt` wykazuje 32/32 wznowienia Consumera po zewnętrznym SIGTERM. | PASS, 8 z 8 (aplikacja × sygnał), 1091–1248 ms od sygnału. Partner zachował PID, bez wpisu końca ani startu. |
+| 2. Degradacja, powrót i stan po wznowieniu | `f2-16/20261216T111358Z-kill/`: ten sam Consumer wszedł w degradację po 150 ms, a po pierwszej ramce nowego Providera przeszedł z `kUnavailable` do `kPreliminary` ok. 2 ms po wpisie cyklu tej ramki (`summary.txt`, `ara_loader.log`). `f2-16/b-b-v5b-20261216T105808Z/ana.txt`: pierwsze listy dla wznawianego Consumera 57–85 ms po `kRunning`. | PASS. Provider: 4 z 4, degradacja w przerwie, powrót po ramce 0. Consumer: `Get()` nowego procesu dał `kUnavailable/0`, a działająca wcześniej sonda znów odbierała. |
+| 3. Serie awarii | `f2-16/b-a-v5b-20261216T104831Z/ana.txt` i `f2-16/b-b-v5b-20261216T105808Z/ana.txt`: po 5 kolejnych SIGKILL tej samej aplikacji, od końca do `kRunning` 1021–1024 ms dla Providera i 1018–1022 ms dla Consumera. W mieszanej serii z punktu 1 również wznowiono wszystkie procesy. | PASS, 5 awarii Providera, 5 Consumera i dwie serie po 5 na zmianę, 1071–1164 ms. |
+| 4. Awarie nakładające się | `f2-16/b-d-v5b-20261216T105109Z/` (`steps.txt`, `ana.txt`, `ara_loader.log`): przy jednoczesnym SIGKILL oba procesy wróciły do `kRunning` po 1023–1024 ms od wpisów końca. Gdy drugi proces zakończył się 4 ms po pierwszym, oba zgłosiły `kRunning` po 1020–1024 ms od swoich końców. | PASS, obie naraz 1091–1110 ms, druga awaria w czasie wznawiania pierwszej 688–1117 ms. |
+| 5. Zły plik, zwłoka i koniec pętli | Log `20261216T111540Z-Running/ara_loader.log` pokazuje 31 startów w ciągu 32,411 s od pierwszego do ostatniego, 31 wpisów Error z wierszem 2 i 31 wyjść z kodem 1 przed `kRunning`. Odstępy między startami wynoszą 1051–1103 ms, od końca do następnego startu 996–1024 ms. Ostatni start nastąpił po przejściu grupy do `Off`. Żądanie `Off` odnotowano 437 ms po poprzednim końcu, w oknie wznowienia. W osobnej próbie `f2-16/b-e2-v5b-20261216T105322Z/steps.txt` nie było procesów 5 s po `Off`, po próbie ze złym plikiem trwającej ok. 10 s. | PASS, 18 prób przy złym nagłówku i 18 przy braku pliku, zero list, po `Off` 5 s bez startu. |
+| 6. Zatrzymanie na żądanie po oknie wznawiania | `f2-16/b-f-v5b-20261216T105959Z/`: po awariach potwierdzono `Off`, oba kody 0 i brak obu procesów po 6 s (`steps.txt`, `ana.txt`). `f2-16/b-g-v5b-20261216T110215Z/`: przejścia do `ProviderOnly` i `ConsumerOnly` zakończyły zatrzymany proces kodem 0, lecz następny celowy sygnał nastąpił przed upływem 5 s. | PASS, `Off`, `ProviderOnly` i `ConsumerOnly`, bez awarii i ponad 1000 ms po awarii. Kody 0, 5 s bez startu. |
+| 7. Zatrzymanie w oknie wznawiania | `f2-16/b-o-20261216T105557Z/steps.txt`: pierwsze `Off` nadpisane, po drugim poleceniu brak obu procesów po 3 s. `f2-16/odbior-20261216T111010Z/`: przy natychmiastowym `fcw_stop` para wróciła, skrypt miał kod 1, a potem procesy i EMD zniknęły. Brak osobnego drugiego `fcw_stop` w krokach tego przebiegu. | PASS, `Off`, `ProviderOnly` i `ConsumerOnly` 300 ms po awarii. Pierwsze żądanie nadpisane, drugie zadziałało, 5 s bez startu. |
 
 ## Do zrobienia w F3
 
 Plan prób Machine1, kod niezależnego odbiorcy i ocena CSV są w
 [tests/integration/README.md](../tests/integration/README.md).
 
-- Odrzucony i nieistniejący plik u Providera z kontrolą zera list przez
-  sondę (REQ-13, REQ-27) oraz późny odbiorca z `Get()` (REQ-24), po
-  rozszerzeniu skryptu uruchamiającego (F3-07).
-- Powtórzyć pomiary i wspólne zamykanie pod obciążeniem, w tym sprawdzić
-  obejście D-038.
-- Domknąć punkty REQ-28 z tabeli, zwłaszcza próbę pętli dłuższej niż 15 s
-  z kontrolą przez 5 s po zatrzymaniu oraz `Off`, `ProviderOnly`
-  i `ConsumerOnly` w pierwszej sekundzie po awarii. Próba wznawiania pod
-  obciążeniem uzupełnia dowody, bo ten warunek jest poza zakresem REQ-28.
+- REQ-13, 24, 27 i 28 domknięte w [F3-09](#wyniki-f3-09).
+- Pod obciążeniem wykonano jeden krótki przebieg informacyjny (F3-09).
+  Serii zamknięć pod obciążeniem (obejście D-038) nie sprawdzono, REQ-28
+  jej nie obejmuje.
 
 ## Testy czytnika scenariuszy
 
@@ -209,3 +204,67 @@ w `analysis/out_of_range.log`. Ocenę odtwarzają, z katalogu repo:
   na starcie i wejście w nią po końcu pliku.
 - Nie wymuszono błędu `Initialize()` ani `Deinitialize()` w działającym
   procesie. Dowodem jest przegląd kodu, zgodnie z REQ-25.
+
+## Wyniki F3-09
+
+Ścieżki są względne wobec `~/OpenBot/Shared/fcw_logs/f3/`. Wyniki
+i skrypty ocen są w `f3-09/analysis/`. Ocenę REQ-28 z surowych logów
+odtwarza `bash ../fcw_logs/f3/f3-09/analysis/eval28.sh`, uruchomione
+z katalogu repo, a pozostałe oceny `late.py`, `rejected_rate.py`
+i `load_period.py` z tego samego katalogu. We wszystkich przebiegach
+z tabeli każda sonda zakończyła się kodem 0.
+
+| Punkt REQ-28 | Przypadek | Przebieg | Wynik |
+|---|---|---|---|
+| 1 | Provider SIGKILL | `f3-07/20261216T141116Z-Running-radar_provider-SIGKILL` | PASS, 1129 ms |
+| 1 | Provider SIGSEGV | `f3-07/20261216T140250Z-Running-radar_provider-SIGSEGV` | PASS, 1164 ms |
+| 1 | Provider SIGABRT | `f3-07/20261216T140315Z-Running-radar_provider-SIGABRT` | PASS, 1145 ms |
+| 1 | Provider SIGTERM | `f3-07/20261216T140340Z-Running-radar_provider-SIGTERM` | PASS, 1143 ms |
+| 1 | Consumer SIGKILL | `f3-09/20261216T143204Z-Running-fcw_consumer-SIGKILL` | PASS, 1091 ms |
+| 1 | Consumer SIGSEGV | `f3-07/20261216T140405Z-Running-fcw_consumer-SIGSEGV` | PASS, 1157 ms |
+| 1 | Consumer SIGABRT | `f3-07/20261216T140431Z-Running-fcw_consumer-SIGABRT` | PASS, 1136 ms |
+| 1 | Consumer SIGTERM | `f3-07/20261216T140457Z-Running-fcw_consumer-SIGTERM` | PASS, 1248 ms |
+| 2 | Awaria Providera | cztery przebiegi Providera z punktu 1 | PASS |
+| 2 | Awaria Consumera, druga sonda | `f3-09/20261216T143749Z-Running-fcw_consumer-SIGKILL` | PASS, 1093 ms |
+| 3 | 5 × Provider | `f3-07/20261216T134002Z-Running-series5-radar_provider` | PASS, 1096–1125 ms |
+| 3 | 5 × Consumer | `f3-07/20261216T134159Z-Running-series5-fcw_consumer` | PASS, 1071–1094 ms |
+| 3 | 5 na zmianę | `f3-07/20261216T134356Z-Running-series5-mixed` | PASS, 1074–1126 ms |
+| 3 | 5 na zmianę | `f3-07-odbior/20261216T142108Z-Running-series5-mixed` | PASS, 1094–1164 ms |
+| 4 | Obie naraz | `f3-07/20261216T134445Z-Running-both2` | PASS, 1091–1110 ms |
+| 4 | Druga w czasie wznawiania | `f3-07/20261216T134538Z-Running-overlap2` | PASS, 688–1117 ms |
+| 5 | Zły nagłówek (wiersz 2) | `f3-09/20261216T142920Z-Running-fail-reqOff` | PASS, 18 prób, 0 list |
+| 5 | Brak pliku (wiersz 0) | `f3-09/20261216T142953Z-Running-missing-reqOff` | PASS, 18 prób, 0 list |
+| 6 | `Off` bez awarii | `f3-09/20261216T143049Z-Running-reqOff` | PASS |
+| 6 | `ProviderOnly` bez awarii | `f3-09/20261216T143114Z-Running-reqProviderOnly` | PASS |
+| 6 | `ConsumerOnly` bez awarii | `f3-09/20261216T143139Z-Running-reqConsumerOnly` | PASS |
+| 6 | `Off` 3 s po awarii | `f3-07/20261216T135606Z-Running-radar_provider-SIGKILL-reqOff3000ms`, `f3-07/20261216T141149Z-Running-radar_provider-SIGKILL-reqOff3000ms` | PASS |
+| 6 | `ProviderOnly` 3 s po awarii | `f3-07/20261216T135636Z-Running-fcw_consumer-SIGKILL-reqProviderOnly3000ms` | PASS |
+| 6 | `ConsumerOnly` 3 s po awarii | `f3-07/20261216T135706Z-Running-radar_provider-SIGKILL-reqConsumerOnly3000ms` | PASS |
+| 7 | `Off` 300 ms po awarii | `f3-07/20261216T140119Z-Running-radar_provider-SIGKILL-reqOff300ms`, `f3-07-odbior/20261216T142022Z-Running-radar_provider-SIGKILL-reqOff300ms` | PASS |
+| 7 | `ProviderOnly` 300 ms po awarii | `f3-07/20261216T140149Z-Running-fcw_consumer-SIGKILL-reqProviderOnly300ms` | PASS |
+| 7 | `ConsumerOnly` 300 ms po awarii | `f3-07/20261216T140219Z-Running-radar_provider-SIGKILL-reqConsumerOnly300ms` | PASS |
+
+| Wymaganie | Przebieg | Wynik |
+|---|---|---|
+| REQ-13, REQ-27, zły i brakujący plik | przebiegi z punktu 5 | PASS |
+| REQ-27, koniec pliku | `f3-06/20261216T133538Z-Running`, `f3-09/20261216T143442Z-Running` | PASS, po 80 list, oferta ObjectList zachowana |
+| REQ-24, późny odbiorca | `f3-09/20261216T142848Z-Running-late20s`, `f3-09/20261216T143825Z-Running-late20s` | PASS, `kCollision` z `Get()` i z pierwszej notyfikacji, poziom stały od 17 s |
+| REQ-25, co trzecia lista odrzucona | `f3-09/20261216T143442Z-Running` | PASS, odstępy w granicach 1049,132–1050,905 ms |
+| Obciążenie (informacyjnie) | `f3-09/20261216T143515Z-Running` | okresy 47,157–52,730 ms, kody 0 |
+
+- Log nie podaje czasu decyzji o odrzuconej liście. Leży on między
+  wysłaniem listy (`lista_ns`) a początkiem publikacji (`przed_ns`), czyli
+  w oknie do 0,84 ms, i z tych granic liczony jest odstęp.
+- `f3-09/20261216T143024Z-Running` nie jest dowodem dla tego przypadku:
+  listy z jednym błędnym obiektem były przyjmowane, a nie odrzucane.
+- Obciążenie: 16 pętli na 16 rdzeniach (zajętość 99–100%) przez cały
+  przebieg. Ocena `sequence` kończy się oczekiwanym FAIL, bo przebieg jest
+  krótszy niż scenariusz (449 list). Po przycięciu wzorca do odebranych
+  list wynik to PASS. `period` wymaga 60 s, więc okresy podano bez oceny.
+- `f3-09/20261216T143638Z-Running-fcw_consumer-SIGKILL` nie jest dowodem
+  dla punktu 2. Druga sonda połączyła się 62 ms po SIGKILL z ofertą już
+  zabitego procesu i jej `Get()` nie dostał odpowiedzi (`recovery` FAIL).
+  Sonda ponawia teraz takie `Get()`, a próbę powtórzono.
+- Wcześniejszy zapis `object_available` pochodził z `FindService`, które
+  w tej wersji CAPI myli ObjectList z DriverWarning. Dlatego `eof`
+  sprawdza też, czy subskrypcja ObjectList nie zniknęła po ostatniej liście.
