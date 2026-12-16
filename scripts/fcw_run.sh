@@ -125,6 +125,24 @@ run_sudo true || die "sudo wymaga hasla; skrypt potrzebuje sudo -n"
 if emd_running; then
   die "emd juz dziala; najpierw scripts/fcw_stop.sh"
 fi
+# Od tego miejsca blad sprzata ${fcw_scenario_dir} (F2-13a).
+platform_started=0
+stop_on_exit=1
+keep_scenario=0
+cleanup() {
+  local rc=$?
+  if [[ "${platform_started}" -eq 1 && "${stop_on_exit}" -eq 1 ]]; then
+    log "zatrzymuje platforme po bledzie"
+    bash "${FCW_SCRIPTS_DIR}/fcw_stop.sh" --state "${state}" \
+      || warn "fcw_stop.sh nieudany"
+  fi
+  # Platforma dzialajaca po wyjsciu potrzebuje pliku scenariusza (start
+  # Providera); wtedy usuwa go scripts/fcw_stop.sh.
+  [[ "${keep_scenario}" -eq 1 ]] || rm -rf "${fcw_scenario_dir}"
+  exit "${rc}"
+}
+trap cleanup EXIT
+
 # Stare logi nie moga udawac nowych.
 rm -rf "${fcw_run_dir}"
 mkdir -p "${fcw_run_dir}"
@@ -160,19 +178,6 @@ fi
 mkdir -p "${fcw_scenario_dir}"
 cp "${scenario_abs}" "${fcw_scenario_file}"
 chmod 0644 "${fcw_scenario_file}"
-
-platform_started=0
-stop_on_exit=1
-cleanup() {
-  local rc=$?
-  if [[ "${platform_started}" -eq 1 && "${stop_on_exit}" -eq 1 ]]; then
-    log "zatrzymuje platforme po bledzie"
-    bash "${FCW_SCRIPTS_DIR}/fcw_stop.sh" --state "${state}" \
-      || warn "fcw_stop.sh nieudany"
-  fi
-  exit "${rc}"
-}
-trap cleanup EXIT
 
 platform_started=1
 fcw_start_platform "${boot_timeout}"
@@ -212,6 +217,7 @@ log "kRunning: ${procs}"
 
 if [[ -z "${duration}" ]]; then
   stop_on_exit=0
+  keep_scenario=1
   log "dziala; zatrzymanie: scripts/fcw_stop.sh"
   exit 0
 fi

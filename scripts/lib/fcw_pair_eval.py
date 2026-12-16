@@ -16,10 +16,13 @@ Zrodla czasu (jeden zegar maszyny, rozdzielczosc 1 ms):
 - EMD: Enter Starting/Running State, Terminate Process (SIGTERM),
   Terminated with exit code / by signal, Force to kill process,
 - RADP Debug "Cykl, ramka: N" = wyslanie ramki N (po Send),
-- FCWC: found, Degradation left/entered, Warning level changed.
+- FCWC: "Znaleziono usluge", "Koniec degradacji", "Wejscie w degradacje",
+  "Zmiana poziomu ostrzezenia" (teksty od F2-15).
 Consumer nie loguje kazdej przyjetej listy, wiec pierwsza przyjeta ramka to
-ostatnia ramka wyslana przed "Degradation left" (ramki co 50 ms), a jej
+ostatnia ramka wyslana przed "Koniec degradacji" (ramki co 50 ms), a jej
 poziom i TTC musza sie zgadzac z wierszem PLIK.expected.csv.
+Gdy ostatnia ramka wyszla przed znalezieniem uslugi (krotki scenariusz,
+Provider pierwszy z dluga przerwa), poprawne jest: brak list i zmian poziomu.
 """
 
 import argparse
@@ -53,13 +56,14 @@ PATTERNS = [
      r")"),
     ("frame", TS + r"RADP RADP Debug \[ Cykl, ramka: (\d+) "),
     ("p_end", TS + r"RADP RADP Info \[ Koniec scenariusza, ramek: (\d+)"),
-    ("found", TS + r"FCWC FCWC Info \[ ObjectList service found, subscribed"),
-    ("left", TS + r"FCWC FCWC Warn \[ Degradation left"),
-    ("deg", TS + r"FCWC FCWC Warn \[ Degradation entered, no valid "
-     r"ObjectList for ms: (\d+)"),
-    ("level", TS + r"FCWC FCWC Info \[ Warning level changed: (\w+) -> (\w+) "
-     r"(?:TTC \[s\]: ([-+0-9.eE]+) id: (\d+)|no TTC, no object id)"),
-    ("rejected", TS + r"FCWC FCWC Warn \[ ObjectList rejected: ([^\]]*)"),
+    ("found", TS + r"FCWC FCWC Info \[ Znaleziono usluge ObjectList, "
+     r"subskrypcja aktywna"),
+    ("left", TS + r"FCWC FCWC Warn \[ Koniec degradacji"),
+    ("deg", TS + r"FCWC FCWC Warn \[ Wejscie w degradacje, brak "
+     r"poprawnej ObjectList od ms: (\d+)"),
+    ("level", TS + r"FCWC FCWC Info \[ Zmiana poziomu ostrzezenia: (\w+) -> (\w+) "
+     r"(?:TTC \[s\]: ([-+0-9.eE]+) id: (\d+)|bez TTC i id obiektu)"),
+    ("rejected", TS + r"FCWC FCWC Warn \[ Lista ObjectList odrzucona: ([^\]]*)"),
     ("app_error", TS + r"(RADP RADP|FCWC FCWC) (Error|Fatal) \[ ([^\]]*)"),
     ("capi_error", TS + r"(RADP|FCWC) (#\w+) (Error|Fatal) \[ ([^\n]{0,100})"),
     ("capi_warn", TS + r"(RADP|FCWC) (#\w+) Warn \[ ([^\n]{0,100})"),
@@ -235,6 +239,7 @@ class Segment:
         self.found_ms = None
         self.level_at_stop = None
         self.transitions = 0
+        self.note = None
         start = prov.start
         window = [e for e in events if start <= e.t < until]
         frames = [(int(e.g[0]), e.t) for e in window if e.kind == "frame" and
@@ -250,10 +255,25 @@ class Segment:
         found = [e for e in window if e.kind == "found"]
         if found and prov.running is not None:
             self.found_ms = ms(prov.running, found[0].t)
+        if found and found[0].t > t_last:
+            # Krotki scenariusz (np. multi_object, 4 ramki) skonczyl sie,
+            # zanim Consumer znalazl usluge: zadna lista nie mogla dojsc,
+            # wiec poprawne jest tylko "brak list i brak zmian poziomu".
+            late = [e for e in window if e.kind in ("left", "level") and
+                    e.t >= found[0].t]
+            if late:
+                self._fail("ostatnia ramka {} ms przed znalezieniem uslugi, "
+                           "a Consumer zmienil poziom".format(
+                               ms(t_last, found[0].t)))
+            else:
+                self.note = ("scenariusz skonczony {} ms przed znalezieniem "
+                             "uslugi, brak list zgodnie z oczekiwaniem".format(
+                                 ms(t_last, found[0].t)))
+            return
         lefts = [e for e in window if e.kind == "left" and
                  e.t >= frames[0][1] - datetime.timedelta(milliseconds=5)]
         if not lefts:
-            self._fail("brak 'Degradation left' (Consumer nie przyjal listy)")
+            self._fail("brak 'Koniec degradacji' (Consumer nie przyjal listy)")
             return
         t_left = lefts[0].t
         if prov.running is not None:
@@ -261,7 +281,7 @@ class Segment:
         before = [(n, t) for n, t in frames
                   if t <= t_left + datetime.timedelta(milliseconds=5)]
         if not before:
-            self._fail("'Degradation left' przed pierwsza ramka")
+            self._fail("'Koniec degradacji' przed pierwsza ramka")
             return
         self.first = before[-1][0]
         if need_first_frame and self.first != 1:
@@ -324,6 +344,8 @@ class Segment:
         self.reasons.append(reason)
 
     def describe(self):
+        if self.note:
+            return "ostatnia ramka {}: {}".format(self.last, self.note)
         return ("ramki {}..{} (przepadlo {}), zmian poziomu {}, "
                 "kRunning->1. lista {} ms, degradacja {} ms (log {} ms), "
                 "poziom przy ostatniej ramce {}").format(

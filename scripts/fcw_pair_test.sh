@@ -41,21 +41,23 @@ Opcje:
   --scenario PLIK   scenariusz w repo (domyslnie data/scenarios/ccrs.csv);
                     obok musi lezec PLIK bez .csv + .expected.csv
   --repeat N        liczba cykli (domyslnie: provider-first 3,
-                    consumer-first 3, restart 5, kill 1, term 32,
+                    consumer-first 3, restart 5, kill 1, term 40,
                     term-direct 32)
   --gaps LISTA      przerwy G w s po przecinku, po kolei dla cykli
                     (domyslnie provider-first 1.5,4,5.5; consumer-first
                     1,3,5; restart 1)
   --stop-frame F    restart, kill: zatrzymanie po ramce F (domyslnie 40)
   --term-start-ms D term, term-direct: pierwsze D (domyslnie 0)
-  --term-step-ms K  term, term-direct: krok D (domyslnie 5)
+  --term-step-ms K  term, term-direct: krok D (domyslnie term 2,
+                    term-direct 5)
   --no-deploy       para jest juz wdrozona (bez builda)
   --clean           pelny build od zera
   --boot-timeout S  limit czekania na emd (domyslnie 60)
+  --log-task NAZWA  podkatalog kopii logow na hoscie (domyslnie f2-13)
   -h, --help        ta pomoc
 
 Logi: config/fcw/.run/ (ara_loader.log, fg.log, steps.txt, summary.txt),
-z hosta kopia w \${FCW_LOG_DIR:-fcw_logs}/f2/f2-13/<czas>-<PRZYPADEK>.
+z hosta kopia w \${FCW_LOG_DIR:-fcw_logs}/f2/NAZWA/<czas>-<PRZYPADEK>.
 Kod wyjscia: 0 = PASS kazdego cyklu i fcw_stop.sh, 1 = FAIL albo blad.
 EOF
 }
@@ -66,18 +68,20 @@ repeat=""
 gaps=""
 stop_frame=40
 term_start_ms=0
-term_step_ms=5
+term_step_ms=""
 deploy=1
 clean=0
 boot_timeout=60
+log_task="f2-13"
 args=("$@")
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --case | --scenario | --gaps)
+    --case | --scenario | --gaps | --log-task)
       [[ $# -ge 2 ]] || die "$1 wymaga wartosci"
       case "$1" in
         --case) case_name="$2" ;;
         --scenario) scenario="$2" ;;
+        --log-task) log_task="$2" ;;
         *) gaps="$2" ;;
       esac
       shift
@@ -116,9 +120,14 @@ case "${case_name}" in
   consumer-first) repeat="${repeat:-3}" gaps="${gaps:-1,3,5}" ;;
   restart) repeat="${repeat:-5}" gaps="${gaps:-1}" ;;
   kill) repeat=1 ;;
-  term | term-direct) repeat="${repeat:-32}" ;;
+  # term: EMD wysyla SIGTERM ok. 50 ms po D, wiec krok 2 ms trzyma 40 cykli
+  # w oknie oceny 0..150 ms (TERM_WINDOW_MS); krok 5 ms wychodzil poza nie.
+  term) repeat="${repeat:-40}" term_step_ms="${term_step_ms:-2}" ;;
+  term-direct) repeat="${repeat:-32}" term_step_ms="${term_step_ms:-5}" ;;
   *) die "--case: provider-first, consumer-first, restart, kill, term albo term-direct" ;;
 esac
+[[ "${log_task}" =~ ^[a-z0-9][a-z0-9.-]*$ ]] \
+  || die "--log-task: male litery, cyfry, kropka i minus, jest '${log_task}'"
 [[ -z "${gaps}" || "${gaps}" =~ ^[0-9]+(\.[0-9]+)?(,[0-9]+(\.[0-9]+)?)*$ ]] \
   || die "--gaps: liczby w s po przecinku, jest '${gaps}'"
 
@@ -144,7 +153,7 @@ if ! in_capi_container; then
   rc=0
   (reexec_in_container "${container_args[@]}") || rc=$?
   if [[ -d "${fcw_host_run_dir}" ]]; then
-    dest="${fcw_host_log_root}/f2-13/$(date -u +%Y%m%dT%H%M%SZ)-${case_name}"
+    dest="${fcw_host_log_root}/${log_task}/$(date -u +%Y%m%dT%H%M%SZ)-${case_name}"
     mkdir -p "${dest}"
     cp -r "${fcw_host_run_dir}/." "${dest}/"
     log "logi: ${dest}"
@@ -240,8 +249,13 @@ frames="$(grep -v '^#' "${scenario_abs}" | tail -n +2 | cut -d, -f1 \
 end_limit=$((3 + frames / 20 + 15))
 end_regex='RADP RADP Info \[ Koniec scenariusza'
 frame_regex="RADP RADP Debug \\[ Cykl, ramka: ${stop_frame} "
-[[ "${stop_frame}" -le "${frames}" ]] \
-  || die "--stop-frame ${stop_frame} > liczba ramek ${frames}"
+# --stop-frame uzywaja tylko restart i kill (F2-13a).
+case "${case_name}" in
+  restart | kill)
+    [[ "${stop_frame}" -le "${frames}" ]] \
+      || die "--stop-frame ${stop_frame} > liczba ramek ${frames}"
+    ;;
+esac
 
 # Koniec scenariusza N-ty raz i 0,5 s na degradacje (150 ms).
 wait_end() {
@@ -328,7 +342,7 @@ case "${case_name}" in
   term-direct)
     set_state ProviderOnly
     final_state="ProviderOnly"
-    found_regex='FCWC FCWC Info \[ ObjectList service found'
+    found_regex='FCWC FCWC Info \[ Znaleziono usluge ObjectList'
     sigterm_file="${fcw_run_dir}/sigterm.txt"
     : >"${sigterm_file}"
     # Pomocnik roota: czyta "D PID", czeka D ms, zapisuje czas

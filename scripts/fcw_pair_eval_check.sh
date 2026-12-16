@@ -3,7 +3,7 @@
 #
 # F2-13: czy ocena (scripts/lib/fcw_pair_eval.py) wykrywa bledy. Bierze log
 # przebiegu restart z PASS, robi zepsute kopie i sprawdza, ze kazda daje FAIL:
-#   no-recovery  po restarcie Providera brak "Degradation left",
+#   no-recovery  po restarcie Providera brak "Koniec degradacji",
 #   exit-code    Consumer konczy sie kodem 1 zamiast 0,
 #   empty-log    pusty ara_loader.log.
 # Kontrola: niezmieniona kopia ma dac PASS. Dziala na hoscie i w kontenerze.
@@ -65,7 +65,7 @@ control="$(make_copy control)"
 broken_recovery="$(make_copy no-recovery)"
 # Zostaje tylko pierwszy powrot (start), kolejne znikaja.
 edit "${broken_recovery}/ara_loader.log" \
-  '(lambda i: t[:i] + t[i:].replace("Degradation left", "Degradation kept"))(t.index("Degradation left") + 16)'
+  '(lambda i: t[:i] + t[i:].replace("Koniec degradacji", "Koniec bez zmian"))(t.index("Koniec degradacji") + 17)'
 
 broken_code="$(make_copy exit-code)"
 edit "${broken_code}/ara_loader.log" \

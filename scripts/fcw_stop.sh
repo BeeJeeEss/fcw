@@ -76,6 +76,8 @@ if ! in_capi_container; then
 fi
 require_container_env
 
+# Plik scenariusza (fcw_run.sh) nie jest potrzebny po zatrzymaniu (F2-13a).
+trap 'rm -rf "${fcw_scenario_dir}"' EXIT
 if ! emd_running; then
   log "emd nie dziala; nic do zatrzymania"
   exit 0
