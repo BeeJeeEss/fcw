@@ -2023,3 +2023,5 @@ Dozwolone: tests/, docs/test-traceability.md, uruchamianie scripts/fcw_*.sh. Nie
 Po F3-07 dostaniesz REQ-28, złe pliki i późnego odbiorcę.
 W odpowiedzi: wynik każdego punktu z liczbą i katalogiem, zmienione pliki, rzeczy niesprawdzone.
 ```
+
+Wynik F3-08 (M-075): przyjęte. Orkiestrator przeczytał `main.cc` i `ProcessList`, sprawdził surowy log i CSV próby zasięgu. Odstęp ostrzeżeń o odrzuconej liście dojdzie do następnego zlecenia Testera.

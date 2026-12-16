@@ -1,6 +1,6 @@
 # Macierz weryfikacji wymagań FCW
 
-Kontrakt v1.1 (D-040), zadania F2-07, F2-08, F2-20 i F3-06. Rodzaje
+Kontrakt v1.1 (D-040), zadania F2-07, F2-08, F2-20, F3-06 i F3-08. Rodzaje
 weryfikacji pochodzą z sekcji 8 [architektury](architecture.md).
 Każdy wiersz ocenia wskazany sposób weryfikacji. Wymaganie z kilkoma
 wierszami jest w pełni zaliczone, gdy zaliczono je wszystkie.
@@ -56,7 +56,7 @@ Test locale zaliczono w osobnym przebiegu F2-08 opisanym poniżej.
 | REQ-22 | F3-06: niezależny Proxy odebrał 12/12 list z czterech scenariuszy, z polami zgodnymi z plikami. `f2-16/20261216T111358Z-kill/build.log` pokazuje cele generowania obu aplikacji, a `git ls-files -- ':(glob)**/gen/**'` nie zwraca wersjonowanych artefaktów. | integration, review | | zaliczone w F3 |
 | REQ-23 | 3/3 ocen dla każdej kolejności startu w `f2-16/20261216T110734Z-provider-first/summary.txt` i `f2-16/20261216T111443Z-consumer-first/summary.txt`. Ocena dotyczy odebranych ramek. `ara_loader.log` w drugim katalogu pokazuje `StartFindService` i `Subscribe`. Zatrzymanie Consumera oczekującego bez Providera po D-038 dało kod 0 w 109 ms (`20261216T102434Z-ConsumerOnly/stop.txt`). Odczyt stanu w oczekiwaniu u niezależnego odbiorcy pozostaje w REQ-15 i REQ-24. | integration | | zaliczone w F2 |
 | REQ-24 | F3-06: pierwsza notyfikacja i `Get()` dały `kUnavailable/0` w `startup` i trzech przebiegach w degradacji. Poziomy odebrane przez sondę są zgodne ze wzorcem w każdej próbie `sequence`. Audyt F2 §2 potwierdza pierwsze `Update(kUnavailable)` przed `OfferService`. Odbiorca dołączający przy innym poziomie niż początkowy pozostaje otwarty. | integration | | częściowo, F3-06 PASS bez późnego odbiorcy |
-| REQ-25 | F3-06: jedna eskalacja, jeden timeout i zero wpisów Info, Error lub Fatal od ramki 2 do końca odtwarzania (80 ramek). Częstość Warn: PASS przy błędzie co trzecią ramkę (odstępy co najmniej 1048,340 ms), INCONCLUSIVE przy błędzie w każdej ramce (dolne granice 999,818 i 999,866 ms, rozdzielczość logu nie rozstrzyga progu 1 s). Z F2: `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2, audyt F2 §3 obejmuje błąd `Initialize()`, a w aplikacjach nie ma `std::cout` ani `printf`. Pozostaje sprawdzenie braku Warn dla obiektu poza zasięgiem i przegląd błędu `Deinitialize()` według D-031. | integration, review | | częściowo, F3-06 INCONCLUSIVE dla częstości przy błędzie w każdej ramce |
+| REQ-25 | F3-06: jedna eskalacja, jeden timeout i zero wpisów Info, Error lub Fatal od ramki 2 do końca odtwarzania (80 ramek). Częstość Warn liczona od decyzji o wpisie, czyli `przyjeto_ns` z tego samego cyklu (D-044): przy błędzie w każdej ramce najmniejszy odstęp 1000,054 ms, przy błędzie co trzecią ramkę 1048,803 ms. Sam znacznik czasu w logu nie rozstrzyga progu przy błędzie w każdej ramce (dolne granice 999,818 i 999,866 ms). [F3-08](#wyniki-f3-08): 190 przyjętych list z 380 obiektami poza zasięgiem i zero Warn o obiektach, kontrolny obiekt NaN w tym samym przebiegu dał Warn. Przegląd F3-08: nieudane `Initialize()` i `Deinitialize()` dają `EXIT_FAILURE` bez wpisu (D-031), w `apps/` i `libs/` nie ma `std::cout`, `std::cerr` ani `printf`. Z F2: `20261216T111540Z-Running/ara_loader.log` ma Error z wierszem 2. | integration, review | | zaliczone w F3 |
 | REQ-26 | Na konfiguracji z F2-16 obie aplikacje zgłosiły `kRunning`, a po SIGTERM zakończyły się kodem 0 w 83 ms (Provider) i 223 ms (Consumer), bez SIGKILL (`ara_loader.log` i `stop.txt` w `f2-16/20261216T111443Z-consumer-first/`). Próby po D-038 w `f2-18/20261216T102252Z-term/summary.txt`: 40/40, maks. 267 ms dla Consumera. | integration | | zaliczone w F2 |
 | REQ-27 | [Testy czytnika scenariuszy](#testy-czytnika-scenariuszy) | unit | 24 | zaliczone w F2 |
 | REQ-27 | F3-06: `ccrs.csv` dał 80/80 list w kolejności z pliku, zero następnych do końca obserwacji, jedno Info i zachowaną ofertę ObjectList. Sonda odebrała `kUnavailable` z czasem ostatniej listy. Błędny plik w F2 dał Error w wierszu 2 i kod 1 (`20261216T111540Z-Running/ara_loader.log`). Niezależna próba odrzuconego i nieistniejącego pliku pozostaje otwarta. | integration | | częściowo, F3-06 PASS dla odtwarzania i EOF |
@@ -90,9 +90,7 @@ Plan prób Machine1, kod niezależnego odbiorcy i ocena CSV są w
   sondę (REQ-13, REQ-27) oraz późny odbiorca z `Get()` (REQ-24), po
   rozszerzeniu skryptu uruchamiającego (F3-07).
 - Powtórzyć pomiary i wspólne zamykanie pod obciążeniem, w tym sprawdzić
-  obejście D-038. Domknąć REQ-25: brak Warn dla obiektu poza zasięgiem,
-  przegląd ścieżki `Deinitialize()` i częstość Warn przy błędzie w każdej
-  ramce, której log o rozdzielczości 1 ms nie rozstrzyga.
+  obejście D-038.
 - Domknąć punkty REQ-28 z tabeli, zwłaszcza próbę pętli dłuższej niż 15 s
   z kontrolą przez 5 s po zatrzymaniu oraz `Off`, `ProviderOnly`
   i `ConsumerOnly` w pierwszej sekundzie po awarii. Próba wznawiania pod
@@ -165,8 +163,8 @@ Ocenę odtwarza, uruchomione z katalogu repo,
 | `startup` | `20261216T133612Z-ConsumerOnly` | REQ-15, REQ-24 | PASS, najwyżej 1,089 ms |
 | `recovery` | `20261216T133625Z-Running` | REQ-15, REQ-24 | PASS, najwyżej 1,321 ms |
 | `hysteresis` | `20261216T133638Z-Running` | REQ-24 | PASS, 10/10 list |
-| `repeated_invalid` | `20261216T134411Z-Running` | REQ-25 | wpisy PASS, częstość INCONCLUSIVE |
-| `every_third_invalid` | `20261216T134821Z-Running` | REQ-25 | PASS |
+| `repeated_invalid` | `20261216T134411Z-Running` | REQ-25 | PASS, odstęp od decyzji najmniej 1000,054 ms (D-044); ze znacznika logu INCONCLUSIVE |
+| `every_third_invalid` | `20261216T134821Z-Running` | REQ-25 | PASS, odstęp od decyzji najmniej 1048,803 ms |
 | `normal1` | `20261216T133805Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 49,730–50,227 ms; maks. 1,683 ms; 199 |
 | `normal2` | `20261216T133916Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 47,976–52,015 ms; maks. 2,644 ms; 199 |
 | `normal3` | `20261216T134113Z-Running` | REQ-19, REQ-20, REQ-21 | PASS, 49,723–50,276 ms; maks. 1,910 ms; 199 |
@@ -180,3 +178,34 @@ Ocenę odtwarza, uruchomione z katalogu repo,
 - `20261216T133653Z-Running` nie jest dowodem dla REQ-25: w pliku próby
   brakowało metadanej `source` i Provider odrzucił go w wierszu 4.
   Poprawiony plik ma osobny przebieg `repeated_invalid`.
+
+## Wyniki F3-08
+
+Ścieżki są względne wobec `~/OpenBot/Shared/fcw_logs/f3/f3-08/`. Build
+aplikacji i sondy był ten sam co w F3-06 (`analysis/build_check.txt`).
+Wyniki są w `analysis/results.txt`, a polecenie przebiegu
+w `analysis/out_of_range.log`. Ocenę odtwarzają, z katalogu repo:
+
+- `python3 -B ../fcw_logs/f3/f3-08/analysis/warn_rate.py LOG...` (częstość),
+- `python3 -B ../fcw_logs/f3/f3-08/analysis/out_of_range.py KATALOG` (zasięg).
+
+| Część REQ-25 | Dowód | Wynik |
+|---|---|---|
+| Częstość Warn, błąd w każdej ramce | `../f3-06/20261216T134411Z-Running` | PASS, odstępy 1049,229, 1000,080 i 1000,054 ms |
+| Częstość Warn, błąd co trzecią ramkę | `../f3-06/20261216T134821Z-Running` | PASS, odstępy 1048,803, 1050,185 i 1050,276 ms |
+| Brak Warn dla obiektu poza zasięgiem | `20261216T135834Z-Running` | PASS, 0 wpisów w ramkach 0–189 |
+| Nieudane `Initialize()` i `Deinitialize()` | `apps/radar_provider/main.cc:87-97`, `apps/fcw_consumer/main.cc:45-54` | PASS (przegląd) |
+
+- `ProcessList` w `apps/fcw_consumer/consumer_app.cc:124-142` zapisuje ten
+  sam `now_ns` jako `accepted_at_ns_` (pole `przyjeto_ns`) i przekazuje go
+  do limitera. Dotyczy to tylko przyjętej listy. Przy odrzuconej
+  `przyjeto_ns` pozostaje z poprzedniej przyjętej, więc tą metodą nie da
+  się zmierzyć odstępów Warn o odrzuconych listach. Ten przypadek
+  ogranicza ten sam kod, ale nie ma osobnego pomiaru na Machine1.
+- W próbie zasięgu każda z 200 ramek ma obiekt poprawny (25 m) i dwa
+  obiekty poza zasięgiem (200,01 m i 5000 m). Ramki 190–199 mają też
+  obiekt z NaN. Dał on jeden Warn z liczbą 1, więc obiekty poza
+  zasięgiem nie są wliczane. Pozostałe dwa Warn to wyjście z degradacji
+  na starcie i wejście w nią po końcu pliku.
+- Nie wymuszono błędu `Initialize()` ani `Deinitialize()` w działającym
+  procesie. Dowodem jest przegląd kodu, zgodnie z REQ-25.
