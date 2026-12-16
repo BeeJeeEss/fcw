@@ -20,7 +20,8 @@ Kolejność: najpierw audyt F1 i infrastruktura (wdrożenie, build z CAPI, bramk
 | F2-06 | Developer Provider | `libs/scenario_reader` (M-039) | zrobione, przyjęte: `ci` i `sanitizers` → exit 0. Orkiestrator porównał czytnik C++ z Pythonem na 20 032 plikach (ASan/UBSan): wszystkie różnice to 2 przypadki nieopisane w kontrakcie, dopisane do D-027 (10, 11) i zlecone jako F2-04b. Do `ci` wchodzi z F2-02 (główny CMakeLists.txt). `-fanalyzer` nie analizuje skutecznie `scenario_reader.cc` i `warning_logic.cc`; clang-tidy przechodzi |
 | F2-07 | Tester | Testy jednostkowe `fcw_core`, `docs/test-traceability.md` (M-040) | zrobione, przyjęte: 41 testów, `ci` i `sanitizers` → exit 0, macierz zgodna z plikami testów. Próba Orkiestratora: 27 z 30 zepsutych wersji `fcw_core` wykrytych, 2 równoważne oryginałowi, 1 luka (cofnięty zegar w `CheckTimeout`) → F2-08 |
 | F2-04b | Data engineer | Dwie ostatnie różnice czytnika w Pythonie (M-042) | zrobione, przyjęte: 21 poprawnych, 12 odrzuconych zgodnie z indeksem. Orkiestrator powtórzył porównanie czytników C++ i Python na 30 035 plikach: 0 różnic |
-| F2-08 | Tester | Testy jednostkowe `scenario_reader`, test cofniętego zegara (M-043) | zlecone |
+| F2-08 | Tester | Testy jednostkowe `scenario_reader`, test cofniętego zegara (M-043) | zrobione, przyjęte: 66 testów (24 czytnika), `ci` i `sanitizers` → exit 0. Próba Orkiestratora: 28 z 36 zepsutych wersji wykrytych, luka z cofniętym zegarem zamknięta; 7 ocalałych to brakujące przypadki → F2-08a, 1 poza kontraktem. Test przecinka dziesiętnego jest pomijany, gdy w systemie nie ma takiego locale; z tymczasowym `pl_PL.UTF-8` przechodzi |
+| F2-08a | Tester | Brakujące przypadki w testach czytnika (M-045) | zlecone |
 | dalej | Developer Consumer, Developer Provider | `fcw_error_domain`, potem `radar_provider` i `fcw_consumer` (po F2-02) | zaplanowane |
 
 ## F1 – projekt i kontrakty: zamknięta 2026-12-16 (kontrakt v1.0, tag `contract-v1.0`; audyt F1-12: zamknąć z uwagami)

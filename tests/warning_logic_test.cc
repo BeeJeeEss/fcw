@@ -367,6 +367,24 @@ TEST(WarningLogicTest, UsesLocalReceiveTimeAndEntersDegradationOnlyOnce) {
   EXPECT_FALSE(after.entered_degradation);
 }
 
+// REQ-14
+TEST(WarningLogicTest, EarlierLocalTimePreservesCollisionWarning) {
+  WarningLogic logic;
+  const auto initial = logic.ProcessList(ListWithTtc(1, 2.0), kStartNs);
+  ASSERT_TRUE(initial.HasValue());
+  ASSERT_EQ(initial.Value().level, Level::kCollision);
+
+  const auto earlier = logic.CheckTimeout(kStartNs - 1);
+  EXPECT_FALSE(earlier.degraded);
+  EXPECT_FALSE(earlier.entered_degradation);
+
+  const auto next = logic.ProcessList(ListWithTtc(2, 3.4), kStartNs + kCycleNs);
+  ASSERT_TRUE(next.HasValue());
+  EXPECT_EQ(next.Value().previous_level, Level::kCollision);
+  EXPECT_EQ(next.Value().level, Level::kCollision);
+  EXPECT_FALSE(next.Value().exited_degradation);
+}
+
 // REQ-12, REQ-15
 TEST(WarningLogicTest, StartsDegradedUntilFirstAcceptedList) {
   WarningLogic logic;

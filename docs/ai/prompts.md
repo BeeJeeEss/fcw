@@ -1257,3 +1257,22 @@ Uzupełnienie do F2-02 (M-035) po odbiorze F2-01. Uwzględnij je w wyniku F2-02,
 3. compile_commands.json z buildu aplikacji leży w config/fcw/.build/ (ścieżki /workspaces/fcw). Bramka analizy musi go znajdować.
 4. Kontener jest wolny: Integrator skończył. Build: scripts/fcw_deploy.sh fcw --apps-dir apps/f1_contract_probe/fcw_stubs.
 ```
+
+## M-045 · 2026-12-16 · Orkiestrator → Tester · F2-08a
+
+```text
+F2-08 przyjęte i zacommitowane: ci i sanitizers rc=0, 66 z 66, także z tymczasowym locale pl_PL. Z 36 celowo zepsutych wersji testy wykryły 28, w tym cofnięty zegar. Siedem z ośmiu pozostałych przechodzi, bo w tablicach danych brakuje przypadków. Ósma (bajt NUL w ścieżce) jest poza kontraktem, pomiń ją.
+
+Zadanie F2-08a: dopisz te przypadki do istniejących testów w tests/scenario_reader_test.cc. Oczekiwane kody wynikają z docs/architecture.md 2.2 i D-027.
+
+1. Niepoprawny UTF-8 → kInvalidText w wierszu z bajtami: nadmiarowe E0 80 80, nadmiarowe F0 80 80 80, początek spoza zakresu F5 80 80 80.
+2. Powtórzony klucz cycle_period_ms i powtórzony klucz row_count, oba z poprawną wartością, po komplecie nagłówka → kInvalidHeader w wierszu powtórzenia.
+3. Wiersz danych "#0,1,40,-10,90" (pięć pól) → kInvalidRow, bo to komentarz między danymi, a nie zła liczba.
+4. Wiersz "0,1,40,-10," (puste tylko quality_pct) → kInvalidRow, a nie kInvalidNumber.
+
+Gdy któryś przypadek nie przechodzi, nie zmieniaj oczekiwanej wartości. Zgłoś: dane, oczekiwane, otrzymane.
+Kryteria akceptacji: `cmake --workflow --preset ci` i `--preset sanitizers` rc=0. W docs/test-traceability.md popraw liczby tylko, jeśli dodasz nowe testy; dopisz jeden wiersz o F2-08a w wynikach.
+Dozwolone: tests/scenario_reader_test.cc, docs/test-traceability.md. Nie czytasz libs/*/src/. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: dodane przypadki, komendy z wynikami, znalezione błędy.
+REQ: 13, 17, 27.
+```
