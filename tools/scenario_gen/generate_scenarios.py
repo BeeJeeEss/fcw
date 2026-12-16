@@ -278,6 +278,10 @@ def _invalid_files() -> dict[str, str]:
          good.replace("row_count: 1", f"row_count: {uint64_overflow}") + valid_row),
         ("time_ms_overflow", "kInvalidNumber", 6,
          good + f"{uint64_overflow},1,25.0,-10.0,100\n"),
+        ("leading_metadata_space", "kInvalidHeader", 4,
+         good.replace("# source: synthetic", "# source:  synthetic") + valid_row),
+        ("embedded_bom", "kInvalidText", 4,
+         good.replace("synthetic, test", "synthetic,\ufeff test") + valid_row),
     )
     files = {f"invalid/{name}.csv": content for name, _, _, content in cases}
     files["invalid/index.csv"] = "file,code,line\n" + "".join(

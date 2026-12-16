@@ -83,7 +83,7 @@ def _real(token: str) -> float:
 
 
 def _line_text(raw: bytes, line: int) -> str:
-    if not raw.endswith(b"\n") or b"\r" in raw or raw.startswith(b"\xef\xbb\xbf"):
+    if not raw.endswith(b"\n") or b"\r" in raw or b"\xef\xbb\xbf" in raw:
         raise ScenarioError("kInvalidText", line)
     try:
         return raw[:-1].decode("utf-8")
@@ -96,7 +96,8 @@ def _metadata(text: str, line: int, headers: dict[str, str]) -> str:
     if match is None:
         raise ScenarioError("kInvalidHeader", line)
     key, value = match.groups()
-    if (key in headers or key not in _REQUIRED | _OPTIONAL or not value.strip()
+    if (key in headers or key not in _REQUIRED | _OPTIONAL
+            or value.startswith((" ", "\t", "\v", "\f"))
             or (key == "fcw_scenario_version") != (line == 1)
             or (key == "fcw_scenario_version" and value != "1")
             or (key == "cycle_period_ms" and value != str(CYCLE_MS))):
