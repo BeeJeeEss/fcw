@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Borys Strzeboński, Konrad Sawina -->
+<!--
+  FCW F3-04: logi i uprawnienia IAM sond testowych na Machine1 (tylko z fcw_deploy.sh z opcja test-receiver).
+  Logi: APPLICATION-ID FCWT (fcw_test_receiver_process) i FCWU (fcw_test_receiver2_process), kanaly
+  jak w fcw_machine_extension.arxml, bez trybu FILE (D-042). Poziom INFO: wpisy Debug #COM i #NAI
+  sondy (ok. 19 tys. na minute, 2,5 MB) nie sluza ocenie, a zajmowaly /dev/shm i czas zapisu logu.
+  IAM: odczyt ObjectList (find, subscribe) i DriverWarning (find, GETTER) dla kazdej sondy; DESIGN-REF
+  wskazuje proces przez PROCESS-DESIGN (iam_builder.py:292-313). Machine1 IAM dzis nie egzekwuje.
+  [NIEPEWNE] Projekty grantow maja tylko PROCESS-DESIGN-REF (ara-gen czyta tylko to pole); wzorca
+  COM-EVENT-GRANT-DESIGN w CAPI brak.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <ELEMENTS>
+            <MACHINE>
+              <SHORT-NAME>Machine1</SHORT-NAME>
+              <MODULE-INSTANTIATIONS>
+                <LOG-AND-TRACE-INSTANTIATION>
+                  <SHORT-NAME>fcw_test_receiver_log</SHORT-NAME>
+                  <DLT-LOG-CHANNELS>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>default</SHORT-NAME>
+                      <APPLICATION-ID>FCWT</APPLICATION-ID>
+                      <CONTEXT-ID>#DFT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>com</SHORT-NAME>
+                      <APPLICATION-ID>FCWT</APPLICATION-ID>
+                      <CONTEXT-ID>#COM</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>nai</SHORT-NAME>
+                      <APPLICATION-ID>FCWT</APPLICATION-ID>
+                      <CONTEXT-ID>#NAI</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>app</SHORT-NAME>
+                      <APPLICATION-ID>FCWT</APPLICATION-ID>
+                      <CONTEXT-ID>FCWT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                  </DLT-LOG-CHANNELS>
+                </LOG-AND-TRACE-INSTANTIATION>
+                <LOG-AND-TRACE-INSTANTIATION>
+                  <SHORT-NAME>fcw_test_receiver2_log</SHORT-NAME>
+                  <DLT-LOG-CHANNELS>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>default</SHORT-NAME>
+                      <APPLICATION-ID>FCWU</APPLICATION-ID>
+                      <CONTEXT-ID>#DFT</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>com</SHORT-NAME>
+                      <APPLICATION-ID>FCWU</APPLICATION-ID>
+                      <CONTEXT-ID>#COM</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>nai</SHORT-NAME>
+                      <APPLICATION-ID>FCWU</APPLICATION-ID>
+                      <CONTEXT-ID>#NAI</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                    <DLT-LOG-CHANNEL>
+                      <SHORT-NAME>app</SHORT-NAME>
+                      <APPLICATION-ID>FCWU</APPLICATION-ID>
+                      <CONTEXT-ID>FCWU</CONTEXT-ID>
+                      <LOG-TRACE-DEFAULT-LOG-LEVEL>INFO</LOG-TRACE-DEFAULT-LOG-LEVEL>
+                      <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
+                      <LOG-TRACE-LOG-MODES>
+                        <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
+                        <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
+                      </LOG-TRACE-LOG-MODES>
+                    </DLT-LOG-CHANNEL>
+                  </DLT-LOG-CHANNELS>
+                </LOG-AND-TRACE-INSTANTIATION>
+                <IAM-MODULE-INSTANTIATION>
+                  <SHORT-NAME>IamModuleInstantiation</SHORT-NAME>
+                  <GRANT-REFS>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/FcwTest/Grants/fcw_test_receiver_process_object_list_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/FcwTest/Grants/fcw_test_receiver_process_object_list_subscribe</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/FcwTest/Grants/fcw_test_receiver_process_driver_warning_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIELD-GRANT">/FcwTest/Grants/fcw_test_receiver_process_driver_warning_use</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/FcwTest/Grants/fcw_test_receiver2_process_object_list_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-EVENT-GRANT">/FcwTest/Grants/fcw_test_receiver2_process_object_list_subscribe</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIND-SERVICE-GRANT">/FcwTest/Grants/fcw_test_receiver2_process_driver_warning_find</GRANT-REF>
+                    <GRANT-REF DEST="COM-FIELD-GRANT">/FcwTest/Grants/fcw_test_receiver2_process_driver_warning_use</GRANT-REF>
+                  </GRANT-REFS>
+                </IAM-MODULE-INSTANTIATION>
+              </MODULE-INSTANTIATIONS>
+            </MACHINE>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>FcwTest</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Grants</SHORT-NAME>
+          <ELEMENTS>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>fcw_test_receiver_process_object_list_find</SHORT-NAME>
+              <DESIGN-REF DEST="COM-FIND-SERVICE-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver_process_object_list_find_design</DESIGN-REF>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>fcw_test_receiver_process_object_list_subscribe</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+              <DESIGN-REF DEST="COM-EVENT-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver_process_object_list_subscribe_design</DESIGN-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList/object_list</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>fcw_test_receiver_process_driver_warning_find</SHORT-NAME>
+              <DESIGN-REF DEST="COM-FIND-SERVICE-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver_process_driver_warning_find_design</DESIGN-REF>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-FIELD-GRANT>
+              <SHORT-NAME>fcw_test_receiver_process_driver_warning_use</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+              <DESIGN-REF DEST="COM-FIELD-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver_process_driver_warning_use_design</DESIGN-REF>
+              <ROLE>GETTER</ROLE>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-FIELD-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning/driver_warning</SERVICE-DEPLOYMENT-REF>
+            </COM-FIELD-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>fcw_test_receiver2_process_object_list_find</SHORT-NAME>
+              <DESIGN-REF DEST="COM-FIND-SERVICE-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver2_process_object_list_find_design</DESIGN-REF>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-EVENT-GRANT>
+              <SHORT-NAME>fcw_test_receiver2_process_object_list_subscribe</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+              <DESIGN-REF DEST="COM-EVENT-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver2_process_object_list_subscribe_design</DESIGN-REF>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-EVENT-DEPLOYMENT">/Fcw/SomeipDeployments/ObjectList/object_list</SERVICE-DEPLOYMENT-REF>
+            </COM-EVENT-GRANT>
+            <COM-FIND-SERVICE-GRANT>
+              <SHORT-NAME>fcw_test_receiver2_process_driver_warning_find</SHORT-NAME>
+              <DESIGN-REF DEST="COM-FIND-SERVICE-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver2_process_driver_warning_find_design</DESIGN-REF>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+            </COM-FIND-SERVICE-GRANT>
+            <COM-FIELD-GRANT>
+              <SHORT-NAME>fcw_test_receiver2_process_driver_warning_use</SHORT-NAME>
+              <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+              <DESIGN-REF DEST="COM-FIELD-GRANT-DESIGN">/FcwTest/Grants/fcw_test_receiver2_process_driver_warning_use_design</DESIGN-REF>
+              <ROLE>GETTER</ROLE>
+              <SERVICE-DEPLOYMENT-REF DEST="SOMEIP-FIELD-DEPLOYMENT">/Fcw/SomeipDeployments/DriverWarning/driver_warning</SERVICE-DEPLOYMENT-REF>
+            </COM-FIELD-GRANT>
+            <COM-FIND-SERVICE-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver_process_object_list_find_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+            </COM-FIND-SERVICE-GRANT-DESIGN>
+            <COM-EVENT-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver_process_object_list_subscribe_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+            </COM-EVENT-GRANT-DESIGN>
+            <COM-FIND-SERVICE-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver_process_driver_warning_find_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+            </COM-FIND-SERVICE-GRANT-DESIGN>
+            <COM-FIELD-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver_process_driver_warning_use_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+              <ROLE>GETTER</ROLE>
+            </COM-FIELD-GRANT-DESIGN>
+            <COM-FIND-SERVICE-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver2_process_object_list_find_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+            </COM-FIND-SERVICE-GRANT-DESIGN>
+            <COM-EVENT-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver2_process_object_list_subscribe_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+            </COM-EVENT-GRANT-DESIGN>
+            <COM-FIND-SERVICE-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver2_process_driver_warning_find_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+            </COM-FIND-SERVICE-GRANT-DESIGN>
+            <COM-FIELD-GRANT-DESIGN>
+              <SHORT-NAME>fcw_test_receiver2_process_driver_warning_use_design</SHORT-NAME>
+              <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+              <ROLE>GETTER</ROLE>
+            </COM-FIELD-GRANT-DESIGN>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

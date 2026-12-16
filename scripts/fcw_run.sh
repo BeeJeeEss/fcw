@@ -34,6 +34,9 @@ Opcje:
   --duration S      po S s od kRunning wywolaj fcw_stop.sh (wynik w kodzie)
   --boot-timeout S  limit czekania na emd (domyslnie 60)
   --run-timeout S   limit czekania na kRunning (domyslnie 30)
+  --log-on-disk     log konsoli od razu w .run (przebieg porownawczy);
+                    domyslnie w /dev/shm/fcw_run, kopia przy fcw_stop.sh
+                    (D-042)
   -h, --help        ta pomoc
 
 Logi: config/fcw/.run/ (build.log, config.log, ara_loader.log, fg.log,
@@ -67,6 +70,7 @@ while [[ $# -gt 0 ]]; do
     --stubs) stubs=1 ;;
     --clean) clean=1 ;;
     --no-deploy) deploy=0 ;;
+    --log-on-disk) fcw_log_on_disk=1 ;;
     --duration | --boot-timeout | --run-timeout)
       [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || die "$1 wymaga liczby > 0"
       case "$1" in
@@ -170,6 +174,7 @@ fi
   echo "state ${state}"
   echo "apps_dir ${apps_dir}"
   echo "scenario ${scenario_rel}"
+  echo "log $([[ "${fcw_log_on_disk}" -eq 1 ]] && echo disk || echo memory)"
   echo "scenario_sha256 $(sha256sum "${scenario_abs}" | cut -d' ' -f1)"
 } >"${state_file}"
 

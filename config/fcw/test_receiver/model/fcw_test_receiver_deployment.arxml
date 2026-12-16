@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Borys Strzeboński, Konrad Sawina -->
+<!--
+  FCW F3-04 (M-070): odbiorca testowy tests/integration/receiver.cc na Machine1, tylko do testow.
+  Wchodzi do wdrozenia wylacznie z scripts/fcw_deploy.sh fcw z opcja test-receiver (katalog
+  config/fcw/test_receiver/model); zwykle fcw_deploy.sh fcw go nie zawiera.
+  Dwie niezalezne sondy z tego samego exe (recovery z opcja peer-capture):
+    fcw_test_receiver_process   FcwTestGroup.Capture   /dev/shm/fcw_test/capture.csv   logi FCWT
+    fcw_test_receiver2_process  FcwTestGroup2.Capture  /dev/shm/fcw_test/capture2.csv  logi FCWU
+  Function groups sa osobne od FcwGroup (bez wlasnej maszyny stanow, domyslne SM), wiec awaria
+  pary ich nie zatrzymuje, a awaria sondy nie trafia do FcwSM (REQ-28). Katalog /dev/shm/fcw_test
+  tworzy scripts/fcw_probe_run.sh przed startem sondy (D-042: zapis w pamieci, kopia po stopie).
+  Druga sonda ma wlasny PROCESS-DESIGN, zeby granty IAM z DESIGN-REF trafily do obu procesow
+  (iam_builder.py:292-313; Machine1 IAM dzis nie egzekwuje).
+  Argumenty dokladnie jak w tests/integration/README.md, z katalogiem w /dev/shm zamiast /tmp (M-070 B2).
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>FcwTestReceiverDeployment</SHORT-NAME>
+      <ELEMENTS>
+        <PROCESS-DESIGN>
+          <SHORT-NAME>FcwTestReceiver2Design</SHORT-NAME>
+          <EXECUTABLE-REF DEST="EXECUTABLE">/FcwTestReceiverApp/exe/fcw_test_receiver</EXECUTABLE-REF>
+        </PROCESS-DESIGN>
+        <PROCESS-TO-MACHINE-MAPPING-SET>
+          <SHORT-NAME>mappingSet</SHORT-NAME>
+          <PROCESS-TO-MACHINE-MAPPINGS>
+            <PROCESS-TO-MACHINE-MAPPING>
+              <SHORT-NAME>fcw_test_receiver_process_to_machine</SHORT-NAME>
+              <MACHINE-REF DEST="MACHINE">/ISOFT/Development/Machine1</MACHINE-REF>
+              <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+            </PROCESS-TO-MACHINE-MAPPING>
+            <PROCESS-TO-MACHINE-MAPPING>
+              <SHORT-NAME>fcw_test_receiver2_process_to_machine</SHORT-NAME>
+              <MACHINE-REF DEST="MACHINE">/ISOFT/Development/Machine1</MACHINE-REF>
+              <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+            </PROCESS-TO-MACHINE-MAPPING>
+          </PROCESS-TO-MACHINE-MAPPINGS>
+        </PROCESS-TO-MACHINE-MAPPING-SET>
+        <PROCESS>
+          <SHORT-NAME>fcw_test_receiver_process</SHORT-NAME>
+          <DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</DESIGN-REF>
+          <EXECUTABLE-REF DEST="EXECUTABLE">/FcwTestReceiverApp/exe/fcw_test_receiver</EXECUTABLE-REF>
+          <PROCESS-STATE-MACHINE>
+            <SHORT-NAME>processStateMachine</SHORT-NAME>
+            <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/ISOFT/ProcessModes/ProcessStateMachine</TYPE-TREF>
+          </PROCESS-STATE-MACHINE>
+          <STATE-DEPENDENT-STARTUP-CONFIGS>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwTest/FunctionGroupsSet/FcwTestGroup</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwTest/FcwTestGroup/Capture</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/FcwTestReceiverDeployment/startup_set/fcw_test_receiver_process_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
+          </STATE-DEPENDENT-STARTUP-CONFIGS>
+        </PROCESS>
+        <PROCESS>
+          <SHORT-NAME>fcw_test_receiver2_process</SHORT-NAME>
+          <DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</DESIGN-REF>
+          <EXECUTABLE-REF DEST="EXECUTABLE">/FcwTestReceiverApp/exe/fcw_test_receiver</EXECUTABLE-REF>
+          <PROCESS-STATE-MACHINE>
+            <SHORT-NAME>processStateMachine</SHORT-NAME>
+            <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/ISOFT/ProcessModes/ProcessStateMachine</TYPE-TREF>
+          </PROCESS-STATE-MACHINE>
+          <STATE-DEPENDENT-STARTUP-CONFIGS>
+            <STATE-DEPENDENT-STARTUP-CONFIG>
+              <FUNCTION-GROUP-STATE-IREFS>
+                <FUNCTION-GROUP-STATE-IREF>
+                  <CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwTest/FunctionGroupsSet/FcwTestGroup2</CONTEXT-MODE-DECLARATION-GROUP-PROTOTYPE-REF>
+                  <TARGET-MODE-DECLARATION-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwTest/FcwTestGroup/Capture</TARGET-MODE-DECLARATION-REF>
+                </FUNCTION-GROUP-STATE-IREF>
+              </FUNCTION-GROUP-STATE-IREFS>
+              <RESOURCE-GROUP-REF DEST="RESOURCE-GROUP">/ISOFT/Development/Machine1/OS/DefaultResourceGroup</RESOURCE-GROUP-REF>
+              <STARTUP-CONFIG-REF DEST="STARTUP-CONFIG">/FcwTestReceiverDeployment/startup_set/fcw_test_receiver2_process_config</STARTUP-CONFIG-REF>
+            </STATE-DEPENDENT-STARTUP-CONFIG>
+          </STATE-DEPENDENT-STARTUP-CONFIGS>
+        </PROCESS>
+        <STARTUP-CONFIG-SET>
+          <SHORT-NAME>startup_set</SHORT-NAME>
+          <STARTUP-CONFIGS>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>fcw_test_receiver_process_config</SHORT-NAME>
+              <PROCESS-ARGUMENTS>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--output</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>/dev/shm/fcw_test/capture.csv</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--start-delay-ms</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>0</ARGUMENT>
+                </PROCESS-ARGUMENT>
+              </PROCESS-ARGUMENTS>
+              <SCHEDULING-POLICY>SCHED_OTHER</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+              <TIMEOUT>
+                <ENTER-TIMEOUT-VALUE>5.0</ENTER-TIMEOUT-VALUE>
+                <EXIT-TIMEOUT-VALUE>2.0</EXIT-TIMEOUT-VALUE>
+              </TIMEOUT>
+            </STARTUP-CONFIG>
+            <STARTUP-CONFIG>
+              <SHORT-NAME>fcw_test_receiver2_process_config</SHORT-NAME>
+              <PROCESS-ARGUMENTS>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--output</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>/dev/shm/fcw_test/capture2.csv</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>--start-delay-ms</ARGUMENT>
+                </PROCESS-ARGUMENT>
+                <PROCESS-ARGUMENT>
+                  <ARGUMENT>0</ARGUMENT>
+                </PROCESS-ARGUMENT>
+              </PROCESS-ARGUMENTS>
+              <SCHEDULING-POLICY>SCHED_OTHER</SCHEDULING-POLICY>
+              <SCHEDULING-PRIORITY>12</SCHEDULING-PRIORITY>
+              <TERMINATION-BEHAVIOR>PROCESS-IS-NOT-SELF-TERMINATING</TERMINATION-BEHAVIOR>
+              <TIMEOUT>
+                <ENTER-TIMEOUT-VALUE>5.0</ENTER-TIMEOUT-VALUE>
+                <EXIT-TIMEOUT-VALUE>2.0</EXIT-TIMEOUT-VALUE>
+              </TIMEOUT>
+            </STARTUP-CONFIG>
+          </STARTUP-CONFIGS>
+        </STARTUP-CONFIG-SET>
+        <SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_object_list_RPort</SHORT-NAME>
+          <PORT-PROTOTYPE-IREF>
+            <CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF DEST="ROOT-SW-COMPONENT-PROTOTYPE">/FcwTestReceiverApp/exe/fcw_test_receiver/receiver</CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF>
+            <TARGET-PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/FcwTestReceiverApp/swc/receiver/object_list_RPort</TARGET-PORT-PROTOTYPE-REF>
+          </PORT-PROTOTYPE-IREF>
+          <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+          <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+        </SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+        <SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_driver_warning_RPort</SHORT-NAME>
+          <PORT-PROTOTYPE-IREF>
+            <CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF DEST="ROOT-SW-COMPONENT-PROTOTYPE">/FcwTestReceiverApp/exe/fcw_test_receiver/receiver</CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF>
+            <TARGET-PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/FcwTestReceiverApp/swc/receiver/driver_warning_RPort</TARGET-PORT-PROTOTYPE-REF>
+          </PORT-PROTOTYPE-IREF>
+          <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverApp/FcwTestReceiverDesign</PROCESS-DESIGN-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+          <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+        </SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+        <SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_object_list_RPort</SHORT-NAME>
+          <PORT-PROTOTYPE-IREF>
+            <CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF DEST="ROOT-SW-COMPONENT-PROTOTYPE">/FcwTestReceiverApp/exe/fcw_test_receiver/receiver</CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF>
+            <TARGET-PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/FcwTestReceiverApp/swc/receiver/object_list_RPort</TARGET-PORT-PROTOTYPE-REF>
+          </PORT-PROTOTYPE-IREF>
+          <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+          <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredObjectList</SERVICE-INSTANCE-REF>
+        </SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+        <SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_driver_warning_RPort</SHORT-NAME>
+          <PORT-PROTOTYPE-IREF>
+            <CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF DEST="ROOT-SW-COMPONENT-PROTOTYPE">/FcwTestReceiverApp/exe/fcw_test_receiver/receiver</CONTEXT-ROOT-SW-COMPONENT-PROTOTYPE-REF>
+            <TARGET-PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/FcwTestReceiverApp/swc/receiver/driver_warning_RPort</TARGET-PORT-PROTOTYPE-REF>
+          </PORT-PROTOTYPE-IREF>
+          <PROCESS-DESIGN-REF DEST="PROCESS-DESIGN">/FcwTestReceiverDeployment/FcwTestReceiver2Design</PROCESS-DESIGN-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+          <SERVICE-INSTANCE-REF DEST="REQUIRED-SOMEIP-SERVICE-INSTANCE">/Fcw/SomeipInstances/RequiredDriverWarning</SERVICE-INSTANCE-REF>
+        </SERVICE-INSTANCE-TO-PORT-PROTOTYPE-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_default</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver_log/default</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_com</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver_log/com</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_nai</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver_log/nai</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver_process_app</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver_log/app</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_default</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver2_log/default</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_com</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver2_log/com</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_nai</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver2_log/nai</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+        <DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+          <SHORT-NAME>fcw_test_receiver2_process_app</SHORT-NAME>
+          <DLT-LOG-CHANNEL-REF DEST="DLT-LOG-CHANNEL">/ISOFT/Development/Machine1/fcw_test_receiver2_log/app</DLT-LOG-CHANNEL-REF>
+          <PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</PROCESS-REF>
+        </DLT-LOG-CHANNEL-TO-PROCESS-MAPPING>
+      </ELEMENTS>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

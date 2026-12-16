@@ -1,5 +1,7 @@
 # Copyright 2026 Borys Strzeboński, Konrad Sawina
-# build.sh SDK (.build), skladanie modelu dla config.sh (.stage), logi uruchomien (.run).
+# build.sh SDK (.build), skladanie modelu dla config.sh (.stage), logi uruchomien (.run),
+# scenariusz spoza repo dla scripts/fcw_probe_run.sh (.probe).
 .build/
 .stage/
 .run/
+.probe/

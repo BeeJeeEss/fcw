@@ -44,6 +44,9 @@ scripts/fcw_run.sh --scenario PLIK --no-deploy                    # bez builda; 
 - Kod wyjścia `fcw_run.sh`: 0, gdy procesy stanu zgłosiły kRunning (log EMD). Po błędzie po starcie platformy skrypt sam ją zatrzymuje. Platforma po sukcesie działa dalej, aż do `fcw_stop.sh`.
 - Kod wyjścia `fcw_stop.sh`: 0, gdy każdy proces stanu dostał SIGTERM od EMD i zakończył się kodem 0 w czasie ≤ `--max-stop-ms` (domyślnie 2000 ms = EXIT-TIMEOUT-VALUE, DEC-15), bez wymuszonego kill.
 - Logi: `fcw/.run/` (`build.log`, `config.log`, `ara_loader.log` z logami EMD i aplikacji, `fg.log`, `state.txt`, `stop.txt`). Z hosta kopia trafia do `~/OpenBot/Shared/fcw_logs/f2/<czas UTC>-<stan>[-stubs]/`.
+- **Log w pamięci (D-042, F3-04).** W czasie przebiegu log konsoli platformy jest w `/dev/shm/fcw_run/ara_loader.log` w kontenerze. `fcw_stop.sh` kopiuje go do `fcw/.run/ara_loader.log` w pułapce EXIT (także po błędzie skryptu): kopia `.part`, `cmp`, zmiana nazwy, potem usunięcie katalogu w `/dev/shm`. Nieudana kopia daje `UWAGA: BLAD: kopia … nieudana; oryginal zostaje w /dev/shm/fcw_run` i kod 1. `fcw_pair_test.sh` czyta ten sam plik na bieżąco. Tryb FILE (pliki `.dlt` w `/var/redirected/`) jest wyłączony; log konsoli ma te same wpisy RADP i FCWC.
+- **`--log-on-disk`** (`fcw_run.sh`, `fcw_pair_test.sh`, `fcw_probe_run.sh`): log od razu w `fcw/.run/`, do przebiegu porównawczego. `state.txt` ma wiersz `log memory` albo `log disk`.
+- **Miejsce w `/dev/shm` (64 MB).** Start sprawdza wolne miejsce (`df`; minimum 24 MB, w kontenerze zmienna `FCW_SHM_MIN_FREE_MB`) i usuwa stary `/dev/shm/fcw_run`. Zmierzone przyrosty: log pary ok. 3,3 MB/min, CSV jednej sondy z 32 obiektami ok. 3,0 MB/min. Mieści się: sama para ok. 20 min, para i jedna sonda ok. 10 min, para i dwie sondy ok. 7 min.
 - `scripts/f1_contract_run.sh` wdraża sondę F1 w miejsce FCW (config.sh wdraża jeden projekt naraz). Potem `fcw_run.sh` trzeba uruchomić bez `--no-deploy`.
 - `--stubs`: atrapy z `apps/f1_contract_probe/fcw_stubs/` (sprawdzenie wdrożenia bez prawdziwych aplikacji).
 
@@ -60,7 +63,7 @@ scripts/fcw_run.sh --scenario PLIK --no-deploy                    # bez builda; 
 | `model/machine1/fcw_consumer_deployment.arxml` | proces `fcw_consumer_process`: stany, mapowania portów, kanały logów |
 | `model/machine1/fcw_function_group.arxml` | `FcwGroup`: `Off` (początkowy), `Running`, `ProviderOnly`, `ConsumerOnly` |
 | `model/machine1/fcw_distribution.arxml` | software cluster `Fcw` 1.0.0 |
-| `model/machine1/fcw_machine_extension.arxml` | logi: aplikacja `RADP` i `FCWC`, poziom Debug, konsola + plik + sieć |
+| `model/machine1/fcw_machine_extension.arxml` | logi: aplikacja `RADP` i `FCWC`, poziom Debug, konsola + sieć (bez pliku, D-042) |
 
 Procesy: SCHED_OTHER, priorytet 12, ENTER-TIMEOUT 5,0 s, EXIT-TIMEOUT 2,0 s (DEC-15), `PROCESS-IS-NOT-SELF-TERMINATING`, bez `EXECUTION-DEPENDENCY` (REQ-23). Stany: `Running` uruchamia oba procesy, `ProviderOnly` tylko Providera, `ConsumerOnly` tylko Consumera. Proces działa jako root, katalog roboczy `${ARA_SYSROOT}/ara/swcls/Fcw/1.0.0`, `argv[0]` = nazwa exe.
 
@@ -120,6 +123,31 @@ Szczegóły:
 - **Nagłówki ara-gen** są `-isystem` (ostrzeżenia z kodu generowanego nie zatrzymują `-Werror`). Kod generowany jest w `config/fcw/.build/gen/<exe>/`; nie poprawia się go ręcznie.
 - **Argumenty Providera:** każdy napis to osobny `argv[i]`: `argv[1]="--scenario"`, `argv[2]="/tmp/fcw_run/scenario.csv"`, `argv[3]="--start-delay-ms"`, `argv[4]="3000"`. Ścieżka zawsze bezwzględna (D-021). Nazwy opcji to [PROPOZYCJA] Integratora: w dokumentach nie ma nazw, jest tylko ich treść.
 - **Cykl życia** (wzorzec: `apps/f1_contract_probe/consumer/src/main.cc` i `fcw_stubs/`): `ara::core::Initialize()` tylko w `main.cc` (D-017); obsługa SIGTERM przez `sigaction` i flagę `std::atomic_bool`; skeletony: `Create`, w Consumerze `driver_warning.Update(kUnavailable)` przed `OfferService()` (REQ-24); potem `ReportExecutionState(kRunning)`; ObjectList w Consumerze przez `StartFindService` (REQ-23), `StopFindService` po znalezieniu albo przy zamykaniu, gdy usługi nie znaleziono (F1-09); po SIGTERM `StopOfferService`, `Deinitialize()`, kod 0 w ≤ 2 s.
-- **Logi** aplikacji (`RADP`, `FCWC`) i EMD trafiają do `fcw/.run/ara_loader.log`.
+- **Logi** aplikacji (`RADP`, `FCWC`) i EMD trafiają do `/dev/shm/fcw_run/ara_loader.log`, a po zatrzymaniu do `fcw/.run/ara_loader.log`.
 
 Sprawdzenie wdrożenia atrapami (te same nazwy, ścieżki i wzorzec CMake): `scripts/fcw_run.sh --stubs --scenario apps/f1_contract_probe/fcw_stubs/stub_scenario.csv --duration 8`.
+
+## Odbiorca testowy na Machine1 (F3-04)
+
+Sonda `fcw_test_receiver` z `tests/integration/` jest wdrażana tylko na żądanie: `scripts/fcw_deploy.sh fcw --test-receiver`. Zwykłe `fcw_deploy.sh fcw` (także w `fcw_run.sh` i `fcw_pair_test.sh`) jej nie zawiera; zmiana wariantu buduje projekt od zera, a kontrola po wdrożeniu sprawdza obecność albo brak `swcls/FcwTest`.
+
+| Plik `fcw/test_receiver/model/` | Zawartość |
+|---|---|
+| `fcw_test_receiver_deployment.arxml` | procesy `fcw_test_receiver_process` (CSV `/dev/shm/fcw_test/capture.csv`) i `fcw_test_receiver2_process` (`capture2.csv`), argument `--start-delay-ms 0`, po dwa mapowania R-portów, kanały logów |
+| `fcw_test_receiver_cluster.arxml` | function groups `FcwTestGroup` i `FcwTestGroup2` (`Off`, `Capture`), software cluster `FcwTest` |
+| `fcw_test_receiver_machine.arxml` | logi `FCWT` i `FCWU` (Info, konsola + sieć), uprawnienia IAM do szukania usług i odbioru eventu i pola |
+
+Sondy mają własne grupy i domyślne maszyny stanów, bez wpływu na `FcwSM` (REQ-28): awaria sondy zostawia `FcwTestGroup` w Undefined bez wznowienia i nie zmienia pid pary. Awaria pary nie zatrzymuje sondy. Ścieżka CSV jest w `/dev/shm` zamiast `/tmp/fcw_test` z README testów (D-042).
+
+```bash
+flock build/container.lock scripts/fcw_probe_run.sh --scenario PLIK [--state Running|ProviderOnly|ConsumerOnly|none] \
+    [--probes 1|2] [--probe2-after-signal] [--signal APP:KILL|TERM|SEGV|ABRT] [--signal-after S] \
+    [--request STAN] [--request-after S] [--observe S] [--no-deploy] [--log-on-disk] [--log-task NAZWA] [--evaluate]
+scripts/fcw_probe_eval.sh KATALOG_WYNIKOW      # extract_logs.py, evaluate.py sequence --updates, fcw_frame_lag.py
+python3 -I scripts/lib/fcw_frame_lag.py ara_loader.log [capture.csv ...] [--limit-ms 5]
+```
+
+- Kolejność: sonda (czeka na kRunning), stan pary, opcjonalny sygnał lub żądanie stanu, obserwacja `--observe` s od kRunning pary, sondy Off, `fcw_stop.sh`, kopia CSV z `/dev/shm/fcw_test` (`.part`, `cmp`, ostatni wiersz `capture_end`), sprzątanie. Kroki końcowe idą także po błędzie.
+- `operator.csv` (`kind,ns,app,pid,value`): `signal` z czasem ściennym pobranym w procesie roota tuż przed `kill()`, `request` tuż przed `run.sh -c`, `observe` na końcu obserwacji.
+- `clock.csv` (`offset_min_ns,offset_max_ns`) z pomiaru `scripts/lib/fcw_clock.py`: co sekundę MONOTONIC, REALTIME, MONOTONIC przez cały przebieg (ara SteadyClock = `std::chrono::steady_clock`). Konwersja w `fcw_probe_eval.sh` idzie bez `--max-log-lag-ns`, z tym plikiem.
+- Scenariusz spoza repo jest kopiowany do `config/fcw/.probe/` (w `.gitignore`). Wyniki z hosta: `${FCW_LOG_DIR:-~/OpenBot/Shared/fcw_logs}/f3/<log-task>/<czas UTC>-<stan>[-app-SYG][-disk]/`.

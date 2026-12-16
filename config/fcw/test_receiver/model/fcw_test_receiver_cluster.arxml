@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Borys Strzeboński, Konrad Sawina -->
+<!--
+  FCW F3-04: function groups sond testowych, niezalezne od FcwGroup: FcwTestGroup
+  (fcw_test_receiver_process) i FcwTestGroup2 (fcw_test_receiver2_process), stany Off
+  (poczatkowy) i Capture. Bez wlasnej maszyny stanow: domyslna SM grupy, awaria sondy nie
+  uruchamia FcwSM (REQ-28). Sterowanie: run.sh -c FcwTestGroup.Capture / FcwTestGroup.Off
+  (scripts/fcw_probe_run.sh).
+  Software cluster FcwTest (ara/swcls/FcwTest/1.0.0) z exe i oboma procesami. UUID nowe.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>FunctionGroups</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>FcwTest</SHORT-NAME>
+          <ELEMENTS>
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>FcwTestGroup</SHORT-NAME>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/FunctionGroups/FcwTest/FcwTestGroup/Off</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Off</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Capture</SHORT-NAME>
+                </MODE-DECLARATION>
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+            <FUNCTION-GROUP-SET>
+              <SHORT-NAME>FunctionGroupsSet</SHORT-NAME>
+              <FUNCTION-GROUPS>
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>FcwTestGroup</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/FunctionGroups/FcwTest/FcwTestGroup</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>FcwTestGroup2</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/FunctionGroups/FcwTest/FcwTestGroup</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              </FUNCTION-GROUPS>
+            </FUNCTION-GROUP-SET>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>ISOFT</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Development</SHORT-NAME>
+          <AR-PACKAGES>
+            <AR-PACKAGE>
+              <SHORT-NAME>SoftwareClusters1</SHORT-NAME>
+              <AR-PACKAGES>
+                <AR-PACKAGE UUID="0adf1f4d-bb51-41e6-87f1-ac9008cd541c">
+                  <SHORT-NAME>VER_100</SHORT-NAME>
+                  <ELEMENTS>
+                    <SOFTWARE-CLUSTER UUID="6f0e8a52-3c1d-4b7e-9a24-5d8f1c2e7b90">
+                      <SHORT-NAME>FcwTest</SHORT-NAME>
+                      <CATEGORY>APPLICATION_LAYER</CATEGORY>
+                      <CLAIMED-FUNCTION-GROUP-REFS>
+                        <CLAIMED-FUNCTION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwTest/FunctionGroupsSet/FcwTestGroup</CLAIMED-FUNCTION-GROUP-REF>
+                        <CLAIMED-FUNCTION-GROUP-REF DEST="MODE-DECLARATION-GROUP-PROTOTYPE">/FunctionGroups/FcwTest/FunctionGroupsSet/FcwTestGroup2</CLAIMED-FUNCTION-GROUP-REF>
+                      </CLAIMED-FUNCTION-GROUP-REFS>
+                      <CONTAINED-AR-ELEMENT-REFS>
+                        <CONTAINED-AR-ELEMENT-REF DEST="EXECUTABLE">/FcwTestReceiverApp/exe/fcw_test_receiver</CONTAINED-AR-ELEMENT-REF>
+                      </CONTAINED-AR-ELEMENT-REFS>
+                      <CONTAINED-PROCESS-REFS>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver_process</CONTAINED-PROCESS-REF>
+                        <CONTAINED-PROCESS-REF DEST="PROCESS">/FcwTestReceiverDeployment/fcw_test_receiver2_process</CONTAINED-PROCESS-REF>
+                      </CONTAINED-PROCESS-REFS>
+                      <TYPE-APPROVAL>e1*2024/123*4567*89</TYPE-APPROVAL>
+                      <VENDOR-ID>1</VENDOR-ID>
+                      <VERSION>1.0.0</VERSION>
+                    </SOFTWARE-CLUSTER>
+                  </ELEMENTS>
+                </AR-PACKAGE>
+              </AR-PACKAGES>
+            </AR-PACKAGE>
+          </AR-PACKAGES>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

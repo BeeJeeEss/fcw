@@ -55,6 +55,8 @@ Opcje:
   --clean           pelny build od zera
   --boot-timeout S  limit czekania na emd (domyslnie 60)
   --log-task NAZWA  podkatalog kopii logow na hoscie (domyslnie f2-13)
+  --log-on-disk     log konsoli od razu w .run; domyslnie w /dev/shm/fcw_run,
+                    kopia przy fcw_stop.sh (D-042)
   -h, --help        ta pomoc
 
 Logi: config/fcw/.run/ (ara_loader.log, fg.log, steps.txt, summary.txt),
@@ -103,6 +105,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --no-deploy) deploy=0 ;;
+    --log-on-disk) fcw_log_on_disk=1 ;;
     --clean) clean=1 ;;
     -h | --help)
       usage
@@ -190,6 +193,7 @@ apps_dir="$(cat "${apps_mark}" 2>/dev/null || echo '?')"
   echo "case ${case_name}"
   echo "apps_dir ${apps_dir}"
   echo "scenario ${scenario_rel}"
+  echo "log $([[ "${fcw_log_on_disk}" -eq 1 ]] && echo disk || echo memory)"
   echo "scenario_sha256 $(sha256sum "${scenario_abs}" | cut -d' ' -f1)"
   echo "repeat ${repeat}"
   echo "gaps ${gaps:--}"

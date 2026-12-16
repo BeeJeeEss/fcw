@@ -21,7 +21,9 @@ Uzycie: $(basename "$0") [--state STAN] [--max-stop-ms MS] [--timeout S]
   2. czeka, az procesy FCW znikna
   3. w logu EMD: kod wyjscia 0 i czas od SIGTERM <= MS dla procesow STAN
   4. scripts/f0_stop.sh --group ${fcw_group} (stop emd)
-Krok 4 idzie takze po bledzie w kroku 3. Bez dzialajacego emd: kod 0.
+  5. log konsoli z /dev/shm/fcw_run do config/fcw/.run/ara_loader.log (D-042)
+Kroki 4 i 5 ida takze po bledzie wczesniej. Bez dzialajacego emd: tylko
+krok 5, kod 0. Nieudana kopia logu: kod 1.
 
 Opcje:
   --state STAN      stan z fcw_run.sh (domyslnie z config/fcw/.run/state.txt,
@@ -31,8 +33,9 @@ Opcje:
   --timeout S       limit czekania na koniec procesow (domyslnie 10)
   -h, --help        ta pomoc
 
-Logi: config/fcw/.run/stop.txt, z hosta kopia w fcw_logs/f2/<uruchomienie>.
-Kod wyjscia: 0 = zatrzymane z kodem 0, 1 = blad.
+Logi: config/fcw/.run/stop.txt i ara_loader.log, z hosta kopia w
+fcw_logs/f2/<uruchomienie>.
+Kod wyjscia: 0 = zatrzymane z kodem 0 i log skopiowany, 1 = blad.
 EOF
 }
 
@@ -77,7 +80,15 @@ fi
 require_container_env
 
 # Plik scenariusza (fcw_run.sh) nie jest potrzebny po zatrzymaniu (F2-13a).
-trap 'rm -rf "${fcw_scenario_dir}"' EXIT
+# Log z pamieci (D-042) trafia do .run takze po bledzie i bez dzialajacego
+# emd; nieudana kopia daje kod 1.
+stop_exit() {
+  local rc=$?
+  rm -rf "${fcw_scenario_dir}"
+  fcw_save_log || rc=1
+  exit "${rc}"
+}
+trap stop_exit EXIT
 if ! emd_running; then
   log "emd nie dziala; nic do zatrzymania"
   exit 0

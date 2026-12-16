@@ -58,6 +58,13 @@ foreach(_exe IN LISTS FCW_CAPI_EXECUTABLES)
   _fcw_deploy_add("${FCW_APPS_DIR}/${_exe}" "${_fcw_apps_bin}/${_exe}" TRUE)
 endforeach()
 
+# F3-04: odbiorca testowy z tests/integration tylko na zadanie
+# (scripts/fcw_deploy.sh fcw --test-receiver ustawia FCW_TEST_RECEIVER=1).
+# Zwykle wdrozenie pary go nie buduje ani nie wdraza.
+if("$ENV{FCW_TEST_RECEIVER}" STREQUAL "1")
+  _fcw_deploy_add("${FCW_REPO_DIR}/tests/integration" test_receiver TRUE)
+endif()
+
 # config.sh wymaga katalogu share/samples (ara-config.sh:103-107). Kontraktu
 # tu nie kopiujemy: config.sh dostaje katalog .stage/ (scripts/fcw_deploy.sh).
 install(DIRECTORY model/

@@ -3,6 +3,10 @@
   FCW F2-01: logi (DLT) procesow FCW na Machine1.
   APPLICATION-ID i kontekst aplikacji (kanal app): RADP (radar_provider), FCWC (fcw_consumer),
   wedlug docs/architecture.md, sekcja 6. Kanaly default, com i nai jak w probie F1-07.
+  F3-04 (D-042): bez trybu FILE. Zapis plikow .dlt na dysk WSL2 zatrzymywal aplikacje
+  na 4-15 ms (F3-01). Log konsoli (CONSOLE, wyjscie run.sh -R) ma te same wpisy RADP i FCWC
+  (porownanie w F3-04) i w czasie przebiegu lezy w /dev/shm (scripts/lib/fcw_run_common.sh).
+  LOG-TRACE-FILE-PATH zostaje bez znaczenia, do ewentualnego powrotu trybu FILE.
 -->
 <AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
   <AR-PACKAGES>
@@ -26,7 +30,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -38,7 +41,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -50,7 +52,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -62,7 +63,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -79,7 +79,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -91,7 +90,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -103,7 +101,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>
@@ -115,7 +112,6 @@
                       <LOG-TRACE-FILE-PATH>/var/redirected/</LOG-TRACE-FILE-PATH>
                       <LOG-TRACE-LOG-MODES>
                         <LOG-TRACE-LOG-MODE>CONSOLE</LOG-TRACE-LOG-MODE>
-                        <LOG-TRACE-LOG-MODE>FILE</LOG-TRACE-LOG-MODE>
                         <LOG-TRACE-LOG-MODE>NETWORK</LOG-TRACE-LOG-MODE>
                       </LOG-TRACE-LOG-MODES>
                     </DLT-LOG-CHANNEL>

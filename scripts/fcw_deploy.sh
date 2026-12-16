@@ -18,6 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/capi_common.sh"
 usage() {
   cat <<EOF
 Uzycie: $(basename "$0") PROJEKT [--clean] [--apps-dir KATALOG] [--ip ADRES]
+                    [--test-receiver]
 
 PROJEKT: "fcw" (katalog config/fcw: radar_provider + fcw_consumer) albo nazwa
 katalogu w apps/ (np. f1_contract_probe) z CMakeLists.txt i wlasnym model/.
@@ -34,6 +35,11 @@ Opcje:
                       apps/f1_contract_probe/fcw_stubs). Zmiana katalogu
                       wymusza --clean.
   --ip ADRES          IP maszyny (domyslnie pierwszy adres z 'hostname -I')
+  --test-receiver     tylko "fcw": dodaje odbiorce testowego z
+                      tests/integration (dwie sondy, FcwTestGroup i
+                      FcwTestGroup2, model config/fcw/test_receiver/model;
+                      F3-04). Bez tej opcji wdrozenie go nie zawiera. Zmiana
+                      wzgledem poprzedniego buildu wymusza --clean.
   -h, --help          ta pomoc
 
 Logi: KAT/.run/build.log i config.log
@@ -45,10 +51,12 @@ project=""
 clean=0
 apps_dir=""
 ip=""
+test_receiver=0
 args=("$@")
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --clean) clean=1 ;;
+    --test-receiver) test_receiver=1 ;;
     --apps-dir)
       [[ $# -ge 2 ]] || die "--apps-dir wymaga argumentu"
       apps_dir="$2"
@@ -82,6 +90,10 @@ if [[ -n "${apps_dir}" ]]; then
     || die "--apps-dir: sciezka wzgledem repo, bez '..': '${apps_dir}'"
 fi
 
+if [[ "${test_receiver}" -eq 1 && "${project}" != "fcw" ]]; then
+  die "--test-receiver tylko dla projektu fcw"
+fi
+
 reexec_in_container ${args[@]+"${args[@]}"}
 require_container_env
 
@@ -91,6 +103,8 @@ if [[ "${project}" == "fcw" ]]; then
   # srodowiskowa FCW_APPS_DIR.
   apps_dir="${apps_dir:-apps}"
   export FCW_APPS_DIR="${FCW_IN_CONTAINER}/${apps_dir%/}"
+  # Czyta config/fcw/CMakeLists.txt (build.sh nie przyjmuje -D).
+  export FCW_TEST_RECEIVER="${test_receiver}"
   [[ -d "${FCW_APPS_DIR}" ]] || die "brak ${FCW_APPS_DIR}"
 else
   app_dir="${FCW_IN_CONTAINER}/apps/${project}"
@@ -121,6 +135,13 @@ if [[ -n "${FCW_APPS_DIR:-}" && -d "${app_dir}/.build" ]] \
   log "inny katalog aplikacji niz w poprzednim buildzie: --clean"
   clean=1
 fi
+# To samo dla odbiorcy testowego: cache CMake pamieta add_subdirectory.
+receiver_mark="${app_dir}/.build/fcw_test_receiver.txt"
+if [[ "${project}" == "fcw" && -d "${app_dir}/.build" ]] \
+  && [[ "$(cat "${receiver_mark}" 2>/dev/null || echo 0)" != "${test_receiver}" ]]; then
+  log "odbiorca testowy: inaczej niz w poprzednim buildzie: --clean"
+  clean=1
+fi
 if [[ "${clean}" -eq 1 ]]; then
   rm -rf "${app_dir}/.build"
 fi
@@ -138,6 +159,7 @@ fi
   || die "build nieudany (log: ${build_log})"
 if [[ -n "${FCW_APPS_DIR:-}" ]]; then
   printf '%s\n' "${FCW_APPS_DIR}" >"${apps_mark}"
+  printf '%s\n' "${test_receiver}" >"${receiver_mark}"
 fi
 
 stage_model="${app_dir}/.stage/model"
@@ -151,6 +173,11 @@ mkdir -p "${stage_model}/config"
 cp -r "${FCW_IN_CONTAINER}/config/someip" "${FCW_IN_CONTAINER}/config/machine1" \
   "${stage_model}/config/"
 cp -r "${app_dir}/model" "${stage_model}/app"
+if [[ "${test_receiver}" -eq 1 ]]; then
+  mkdir -p "${stage_model}/test"
+  cp "${FCW_IN_CONTAINER}"/tests/integration/model/*.arxml \
+    "${app_dir}"/test_receiver/model/*.arxml "${stage_model}/test/"
+fi
 
 log "config.sh -m Machine1 -a ${app_dir}/.stage -p ${ip}"
 "${sdk_dir}/config.sh" -m Machine1 -s "${ARA_SYSROOT}" \
@@ -167,6 +194,18 @@ if [[ "${project}" == "fcw" ]]; then
   python3 -I "${FCW_SCRIPTS_DIR}/lib/fcw_sm_patch.py" "${sm_json}" \
     --sleep 1 --early-start \
     || die "nie dopisano powrotu FcwSM do Initial w ${sm_json}"
+fi
+# F3-04: odbiorca testowy jest w wdrozeniu tylko z --test-receiver.
+if [[ "${project}" == "fcw" ]]; then
+  receiver_built=0
+  grep -q '/fcw_test_receiver$' "${app_dir}/.build/install_manifest.txt" \
+    && receiver_built=1
+  receiver_deployed=0
+  [[ -e "${ARA_SYSROOT}/ara/swcls/FcwTest" ]] && receiver_deployed=1
+  [[ "${receiver_built}" -eq "${test_receiver}" \
+    && "${receiver_deployed}" -eq "${test_receiver}" ]] \
+    || die "odbiorca testowy: oczekiwano ${test_receiver}, build" \
+      "${receiver_built}, ara/swcls/FcwTest ${receiver_deployed}"
 fi
 [[ -x "${ARA_SYSROOT}/run.sh" ]] || die "brak ${ARA_SYSROOT}/run.sh"
 log "OK: ${app_dir#"${FCW_IN_CONTAINER}"/} wdrozone na Machine1"
