@@ -1468,3 +1468,30 @@ Dozwolone: docs/requirements.md, docs/architecture.md, model/README.md, model/sc
 W odpowiedzi: lista zmian (plik, sekcja, było → jest, jednym zdaniem), komendy kontrolne z wynikami, rzeczy pominięte i powód.
 REQ: 16, 23, 25, 26.
 ```
+
+## M-053 · 2026-12-16 · Orkiestrator → Build & Quality · F2-10b skuteczność -fanalyzer w aplikacjach
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw.
+
+Zadanie F2-10b: ustal, dlaczego -fanalyzer nie zgłasza kanarka w plikach aplikacji, które nie dołączają ara::com ani ara/core/initialization.h, i napraw to, jeśli się da.
+
+Objaw (moje ci, rc=0, log build/f2-11/review/ci.log, wiersz z „NIESKUTECZNA”): 12 z 16 jednostek nieskutecznych, w tym apps/radar_provider/frame_conversion.cc (25 linii, tylko typy ara-gen) i provider_app.cc (logger i typy ara-gen). Z aplikacji Providera skuteczny jest tylko error_conversion.cc. Tabela w reports/static-analysis.md mówi, że „.cc z loggerem ara::log” i „.cc z typami ara-gen” wykrywają kanarka, więc na prawdziwym kodzie się nie zgadza. Nie wiem, czy winne są dołączone nagłówki, budżet analizy, czy sposób dodania kanarka.
+
+Do zrobienia:
+1. Przyczyna pokazana próbą dla frame_conversion.cc i provider_app.cc: najmniejsza zmiana, która przywraca wykrycie kanarka, albo dowód, że się nie da (limit, komunikat GCC).
+2. Jeśli wystarczy zmiana w cmake/ (np. budżet, umieszczenie kanarka): wprowadź ją. Nie ukrywaj nieskuteczności i nie osłabiaj kanarka; podłożony prawdziwy błąd (np. wyciek albo użycie po zwolnieniu) w treści pliku ma być wykrywany tam, gdzie log mówi „skuteczna”.
+3. Jeśli potrzebna byłaby zmiana w kodzie aplikacji: nie rób jej, opisz ją z kosztem.
+4. Popraw tabelę i opis w reports/static-analysis.md według wyników.
+
+Pliki w apps/fcw_consumer/ są jeszcze w pracy (F2-12): nie opieraj na nich wniosków i nie zgłaszaj ich uwag jako błędów. Blokada jak dotąd: każde ci w repo i każde użycie kontenera przez flock build/container.lock <komenda>. Próby rób w kopii w /tmp i posprzątaj.
+
+Kryteria akceptacji:
+- ci i sanitizers → rc=0;
+- w odpowiedzi lista skutecznych i nieskutecznych jednostek Providera i bibliotek przed i po;
+- czas i pamięć analyze przed i po, bez przekroczenia obecnych limitów;
+- raport zgodny z wynikiem.
+Dozwolone: cmake/, reports/static-analysis.md, reports/build.md. Bez commitów, zatwierdzam ja. Do ludzi nie piszesz.
+W odpowiedzi: przyczyna, zmienione pliki, komendy z wynikami, czego nie sprawdziłeś.
+REQ: brak, dotyczy bramki jakości (D-017, D-018, D-030).
+```
