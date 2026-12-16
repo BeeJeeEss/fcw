@@ -149,6 +149,8 @@ Uzasadnienia są w [decyzjach](docs/decisions.md) pod podanymi numerami.
 - **Wykrywanie usług w CAPI (F3-09):** wyszukiwanie nie odróżnia usług o różnych identyfikatorach, gdy mają tę samą instancję i wersję. W próbach myliło `ObjectList` z `DriverWarning`.
 - **Uprawnienia (IAM):** są w konfiguracji, ale Machine1 ich nie egzekwuje ([`config/README.md`](config/README.md)).
 - **Logi w pamięci (D-042):** wyniki pomiarów dotyczą logów w `/dev/shm`. Miejsca wystarcza na ok. 20 minut pracy pary. Jeden przebieg z logiem na dysku też mieścił się w progach, ale jest tylko informacyjny.
+- **Zawieszenie odbiorcy testowego (D-053):** rzadko, gdy obie usługi zgłoszą się w odstępie kilku ms, odbiorca testowy zawiesza się na starcie. Przebieg kończy się wtedy kodem 1, a `capture.csv` nie ma danych: trzeba go powtórzyć. Zdarzyło się to w 1 z 91 przebiegów F3, żadnym dowodowym ([szczegóły](tests/integration/README.md#zawieszenie-odbiorcy-przy-wykrywaniu-usług-aud-20)).
+- **Opóźnienie podglądu (D-051):** obraz na żywo spóźnia się zwykle o 5–10 s, samo ostrzeżenie nie ([podgląd na żywo](#podgląd-na-żywo)).
 - **Analiza statyczna (D-017, D-030):** `-fanalyzer` z GCC jest nieskuteczny w 6 z 16 plików źródłowych, które sprawdza. Te pliki nadal sprawdza clang-tidy ([raport](reports/static-analysis.md)).
 - **Zegar w GCC 9 (niesprawdzone):** cofnięcie zegara systemowego mogłoby wydłużyć czekanie w pętli Consumera ([architektura, sekcja 5](docs/architecture.md#5-wątki-i-dane-wspólne)).
 
@@ -157,7 +159,7 @@ Uzasadnienia są w [decyzjach](docs/decisions.md) pod podanymi numerami.
 - **Open ACC:** cztery scenariusze `open_acc_*` powstały z danych [Open ACC Database](https://doi.org/10.2905/JRC.KMH3D00) (European Commission, Joint Research Centre, 2020) na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dane przekształcono, a opis zmian jest w nagłówku każdego pliku CSV. `open_acc_braking` ma dodane sztuczne hamowanie. Surowych danych nie ma w repo.
 - **Pozostałe scenariusze** są syntetyczne, część z parametrami z protokołów Euro NCAP. Pełna lista: [źródła](docs/ai/sources.md) i [opis scenariuszy](data/scenarios/README.md).
 - **Własny kod i dokumentacja:** licencja [MIT](LICENSE) (D-048).
-- **Poza MIT:** pliki skopiowane albo przerobione z przykładów CAPI (`samples/helloworld-cm`), m.in. `aragen-helper.cmake` w [`apps/f0_smoke/`](apps/f0_smoke/) i [`apps/f1_contract_probe/`](apps/f1_contract_probe/), zostają na warunkach AUTOSAR/CAPI. Scenariusze `open_acc_*` zostają na CC BY 4.0.
+- **Poza MIT:** 53 pliki przerobione z przykładów CAPI (`samples/helloworld-cm`) mają oryginalny nagłówek AUTOSAR i notkę o źródle i zostają na warunkach AUTOSAR/CAPI (D-052, D-054). Leżą w [`apps/f0_smoke/`](apps/f0_smoke/), [`apps/f1_contract_probe/`](apps/f1_contract_probe/), [`config/`](config/), [`tests/integration/model/`](tests/integration/model/) i w pliku [`model/fcw_service_interfaces.arxml`](model/fcw_service_interfaces.arxml). Scenariusze `open_acc_*` zostają na CC BY 4.0.
 - **Poza repo:** samo CAPI i kod generowany przez `ara-gen`.
 
 ## Jak powstał projekt

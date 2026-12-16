@@ -209,3 +209,86 @@ awaria -> emd zgłasza błąd -> smd czeka 1 s -> żądanie Running -> emd uruch
 5. Dlaczego czekanie 150 ms przy zamykaniu nie jest pełną naprawą?
 6. Scenariusz ma błąd w wierszu 7. Co się stanie po uruchomieniu i jak to zatrzymać? (wpis Error z numerem wiersza i kod błędu przy każdej próbie co ok. 1 s; trzeba zatrzymać system)
 7. Wszystkie testy jednostkowe przechodzą. Dlaczego to nie wystarcza do zaliczenia F2?
+
+## F3 – test integracyjny, analiza statyczna, dokumentacja
+
+Stan na 2026-12-16: wszystkie REQ-01–REQ-28 zaliczone z dowodem (`docs/test-traceability.md`), `ci` i `sanitizers` → 68 z 68 testów, audyt końcowy F3-16 „zamknąć z uwagami”, uwagi poprawione (F3-11c, F3-15a, F3-17, F3-18). Pliki: `tests/integration/`, `scripts/fcw_probe_run.sh`, `reports/static-analysis.md`, `README.md`.
+
+### 1. Niezależny odbiorca testowy
+
+```text
+radar_provider --ObjectList--> fcw_consumer --DriverWarning--> (kierowca)
+       \                                \
+        `--ObjectList--> fcw_test_receiver <--DriverWarning--'
+                               |
+                         capture.csv (/dev/shm) -> evaluate.py -> PASS/FAIL
+```
+
+- Odbiorca (`tests/integration/receiver.cc`) to trzecia aplikacja `ara::com`. Subskrybuje **obie** usługi tak jak prawdziwy klient i zapisuje każdą próbkę z czasem odbioru.
+- Nie zagląda do środka aplikacji. Ocenia to, co widać z zewnątrz, czyli jak kierowca, a nie jak autor kodu.
+- Ocenę robi osobny skrypt (`tests/integration/evaluate.py`). Ma własne testy z celowo zepsutymi danymi, bo skrypt, który zawsze mówi PASS, niczego nie dowodzi (F2, punkt 4).
+- W zwykłym wdrożeniu odbiorcy nie ma. Dodaje go tylko `fcw_deploy.sh fcw --test-receiver`.
+
+### 2. Co zmierzyliśmy
+
+| Wymaganie | Próg | Wynik |
+|---|---|---|
+| REQ-19 okres ObjectList | 40–60 ms w ≥99% | 100%, skrajne 47,976 i 52,015 ms |
+| REQ-20 lista → ostrzeżenie | ≤20 ms w ≥99% | 100%, najdłużej 2,644 ms |
+| REQ-21 ostrzeżenia w 10 s | ≥190 | najmniej 199 |
+| REQ-14 brak danych → `kUnavailable` | ≤200 ms | 150,1–150,4 ms |
+| REQ-28 powrót po awarii | ≤2000 ms | 33 wznowienia w 688–1248 ms |
+
+- **Gdzie kończy się pomiar.** REQ-20 kończy się na powrocie z `Update()` w Consumerze, a tego odbiorca nie widzi. Dlatego Consumer zapisuje na poziomie Debug wpis „Publikacja” z czasem przed i po `Update()` (D-041). Odbiorca daje tylko wynik pomocniczy.
+- **Logi w pamięci (D-042).** Zapis logu na dysk w WSL2 potrafił zatrzymać proces na 4–15 ms, czyli zjadał do trzech czwartych limitu REQ-20. Podczas przebiegów log idzie do `/dev/shm` i jest kopiowany po zatrzymaniu. Wniosek: sposób pomiaru też wpływa na wynik.
+- **Czas z właściwego miejsca (D-044).** Odstęp ostrzeżeń w REQ-25 liczymy z czasu decyzji zapisanego w ns, a nie ze znacznika logu o rozdzielczości 1 ms.
+
+### 3. Błąd platformy znaleziony testem
+
+Odbiorca, który dołączał późno, czasem dostawał od CAPI **dwa** uchwyty usługi zamiast jednego. W źródłach CAPI (`nsomeip_runtime.cpp`, `_verifyServiceAvailable`) wyszukiwanie porównuje wersję i instancję, ale nie identyfikator usługi. `ObjectList` i `DriverWarning` mają tę samą instancję 1 i wersję 1.0, więc są nie do odróżnienia.
+
+- Źródeł CAPI nie zmieniamy. Odbiorca przyjmuje kilka uchwytów, jeśli wszystkie są równe (`receiver.cc:159-171`), i nie przerywa wyszukiwania, gdy usługa jest już znaleziona (`FoundButNotConnected`, `receiver.cc:184-186`).
+- Ten sam błąd jest opisany w README w znanych ograniczeniach. Consumer go nie odczuwa, bo szuka tylko jednej usługi.
+- Nauka: najpierw dowód w kodzie platformy, potem obejście. Na samo „u nas działa” się nie zgadzamy.
+
+### 4. Analiza statyczna: co sprawdza, a czego nie
+
+| Narzędzie | Zakres | Wynik |
+|---|---|---|
+| clang-tidy | 22 jednostki, w tym odbiorca testowy (D-043) | 0 zgłoszeń |
+| GCC `-fanalyzer` | 16 jednostek | 10 skutecznych, 6 kończy się limitem pamięci (D-030), 76 ostrzeżeń nieblokujących |
+| clang-format, cpplint | 55 plików | bez uwag |
+| sprawdzenie wyjątków | 49 plików | brak `throw`/`try` |
+
+Analiza statyczna nie obejmuje skryptów Pythona i powłoki. Dwa skrypty oceny mają testy w `ci`, a podgląd na żywo ma test ręczny. Raport mówi to wprost (`reports/static-analysis.md`, sekcja F3-18). Wynik „0 zgłoszeń” zawsze czytamy razem z zakresem.
+
+### 5. Uczciwe ograniczenia
+
+Nie wszystko da się albo warto sprawdzić. Ważne, żeby było to zapisane i uzasadnione:
+
+- **D-045:** serii zamknięć pod pełnym obciążeniem procesora nie sprawdzono, na Waszą prośbę.
+- **D-051:** podgląd na żywo pokazuje dane 5–10 s później, bo odbiorca zapisuje je porcjami.
+- **D-053:** odbiorca raz na 91 przebiegów zawiesił się na starcie. Taki przebieg kończy się kodem 1 z pustym plikiem, więc nie daje fałszywego PASS, tylko trzeba go powtórzyć.
+- **D-038:** przerwa 150 ms przy zamykaniu to nadal obejście błędu CAPI, nie naprawa.
+
+Zasada: przebieg, który się nie udał, musi to **głośno** zgłosić (kod ≠ 0). Wtedy błąd narzędzia nie zamieni się w błędny wynik.
+
+### 6. Licencje
+
+- Nasz kod i dokumentacja: MIT (`LICENSE`, D-048).
+- 53 pliki przerobione z przykładów CAPI (CMake i ARXML) mają oryginalny nagłówek AUTOSAR i notkę o źródle (D-052, D-054). Klasyfikację zrobił skrypt porównujący wspólne wiersze. Granicę (50%) ustalono przed liczeniem, a nie po wyniku.
+- Scenariusze `open_acc_*`: CC BY 4.0, z opisem zmian w nagłówku każdego pliku.
+
+### 7. Podgląd na żywo
+
+`scripts/fcw_live.sh --scenario data/scenarios/ccrs.csv` pokazuje w terminalu duży kolorowy poziom `DriverWarning` (D-046). Wyświetlane TTC jest liczone tylko do podglądu. **Poziom zawsze pochodzi z `DriverWarning`**, a nie z podglądu. Inaczej pokazywalibyśmy działanie drugiej, nieprzetestowanej logiki. `--replay` odtwarza zapisany przebieg bez platformy, co przydaje się na pokazie.
+
+### Sprawdź się
+
+1. Po co trzecia aplikacja, skoro Consumer i tak odbiera `ObjectList`? (patrzy z zewnątrz jak klient: widzi oba strumienie i nie zależy od kodu, który sprawdza)
+2. Dlaczego REQ-20 mierzymy wpisem w Consumerze, a nie czasem odbioru w odbiorcy? (wymaganie kończy się na powrocie z `Update()`, a odbiorca widzi notyfikację później i z nieznanym opóźnieniem)
+3. Co by się stało z wynikami REQ-20, gdyby logi szły na dysk? (pojedyncze zapisy dziennika wstrzymywały proces na 4–15 ms; część cykli mogłaby przekroczyć 20 ms z powodu pomiaru, nie aplikacji)
+4. Dlaczego późny odbiorca dostawał dwa uchwyty i dlaczego Consumer tego nie odczuwa?
+5. clang-tidy daje 0 zgłoszeń. Czy kod jest wolny od błędów? (nie: to wynik w objętym zakresie i dla sprawdzanych reguł; `-fanalyzer` działa tylko w 10 z 16 jednostek, skrypty nie są analizowane)
+6. Przebieg zakończył się kodem 1, a `capture.csv` ma tylko `capture_start`. Co robisz? (powtarzasz przebieg, D-053; to błąd narzędzia, nie wynik FCW)
+7. Dlaczego podgląd nie wyznacza poziomu sam z TTC?

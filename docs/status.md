@@ -2,7 +2,9 @@
 
 Prowadzi: Orkiestrator. Ostatnia aktualizacja: 2026-12-16.
 
-## Faza bieżąca: F3 – testy integracyjne, analiza statyczna, dokumentacja (rozpoczęta 2026-12-16)
+## Faza F3 – testy integracyjne, analiza statyczna, dokumentacja (rozpoczęta i zamknięta 2026-12-16)
+
+Wszystkie fazy F0–F3 zamknięte. Projekt gotowy do oddania.
 
 Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zaliczone” z dowodem (w tym REQ-19, REQ-20 i REQ-21 z pomiaru na Machine1); `ci` i `sanitizers` → exit 0; raport analizy statycznej i dokumentacja aktualne; audyt końcowy bez ustaleń blokujących.
 
@@ -31,8 +33,8 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-15a | Integrator CAPI | Nagłówki AUTOSAR w pozostałych przeróbkach ARXML; opis zawieszenia odbiorcy w config/README.md (AUD-21, AUD-20, M-082) | zrobione, przyjęte: 17 ARXML poza F0/F1 sklasyfikowanych, 12 przeróbek (8 z audytu + 4) w config/ i tests/integration/model/ z nagłówkiem AUTOSAR; razem 52 pliki z nagłówkiem. Orkiestrator sprawdził: kod poza komentarzami identyczny 12/12, ARXML parsują się, usunięte tylko 3 linie Copyright; ci (Integrator) exit 0, 68/68. Otwarte: model/fcw_service_interfaces.arxml (granica, zamrożony kontrakt) → decyzja ludzi |
 | F3-17 | Tester | Nagłówek śledzenia wymagań, opis zawieszenia odbiorcy (AUD-18, AUD-20, M-083) | zrobione, przyjęte: nagłówek macierzy z F3-09 i F3-14; opis objawu, dowodu i zasady „kod 1 i pusty capture.csv → powtórz” w tests/integration/README.md; `git diff --check` czysto, bez zmian w kodzie |
 | F3-18 | Build & Quality | Liczby plików `.py`/`.sh` i test podglądu w raporcie analizy (AUD-19, M-084) | zrobione, przyjęte: wykaz 22 `.py` i 22 `.sh` zgodny z `git ls-files` (Orkiestrator sprawdził każdą nazwę); test podglądu opisany jako ręczny, poza CTest, 21/21 OK przy sprawdzeniu |
-| F3-11c | Architekt | Nagłówek AUTOSAR w model/fcw_service_interfaces.arxml (D-054); README: zawieszenie odbiorcy w znanych ograniczeniach, 53 pliki AUTOSAR w licencjach (M-085) | zlecone |
-| dalej | Orkiestrator | docs/learning.md, sekcja F3; zamknięcie F3 | czeka na F3-11c |
+| F3-11c | Architekt | Nagłówek AUTOSAR w model/fcw_service_interfaces.arxml (D-054); README: zawieszenie odbiorcy w znanych ograniczeniach, 53 pliki AUTOSAR w licencjach (M-085) | zrobione, przyjęte: Orkiestrator sprawdził, że treść kontraktu poza komentarzami jest identyczna, plik się parsuje, `git grep Disclaimer` → 53; 48 linków OK (Architekt) |
+| F3-19 | Orkiestrator | docs/learning.md, sekcja F3; bramka F3 | zrobione: końcowe `ci` (Orkiestrator) → exit 0, 68 z 68; `sanitizers` 68 z 68 z F3-12, od tamtej pory bez zmian w C++ i CMake (`git diff 3e58735 -- *.cc *.h` pusty); audyt F3-16 bez blokujących, wszystkie uwagi poprawione. **F3 zamknięta 2026-12-16** |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
 
