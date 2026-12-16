@@ -133,7 +133,7 @@ Punkty bez dopisku „F2” albo „F3” są zamknięte.
 
 ## Otwarte pytania do ludzi
 
-- Q-009 (AUD-11): zgoda na poprawkę redakcyjną zamrożonych plików (v1.0.1): znacznik „propozycja” na „zatwierdzone przy zamrożeniu (D-023)”. Reguły i liczby bez zmian. Nie blokuje F2. Osobna zgoda (2026-12-16), w tej samej wersji: dopisać do `docs/architecture.md` wyjątki z D-031 (sekcja 7) i D-032 (sekcje 2.3 i 5).
+- Q-009 (AUD-11): zgoda na poprawkę redakcyjną zamrożonych plików (v1.0.1): znacznik „propozycja” na „zatwierdzone przy zamrożeniu (D-023)”. Reguły i liczby bez zmian. Nie blokuje F2. Osobna zgoda (2026-12-16), w tej samej wersji: wyjątki z D-031 i D-032, potwierdzone przez Architekta: `docs/architecture.md` sekcja 7 (`Initialize` i `Deinitialize` bez wpisu; po błędzie proxy ponowne `StartFindService` zamiast czekania na uchwyt), sekcja 5 („Zniknięcie usługi”: proxy zostaje), sekcja 2.3 (dodatkowe pliki wg D-030); `docs/requirements.md` REQ-25 (wyjątek od wpisu Error). ARXML i format scenariusza bez zmian.
 
 
 Rozstrzygnięte: Q-008 → D-023, Q-007 → D-022, Q-004 → D-019 i D-020, Q-001 → D-007, Q-002 → D-008, Q-003 → pierwszy commit 2026-12-15, Q-005 → D-010 (venv zostaje), Q-006 → D-012 (copyright z nazwiskami).
