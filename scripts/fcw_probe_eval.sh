@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2026 Borys Strzeboński, Konrad Sawina
 #
-# F3-04: konwersja i ocena katalogu przebiegu z scripts/fcw_probe_run.sh
+# F3-04, F3-07: konwersja i ocena katalogu przebiegu z scripts/fcw_probe_run.sh
 # (na hoscie, poza repo). Nie zmienia wynikow oceny; zapisuje je w
 # KATALOG/eval.txt.
 
@@ -22,7 +22,9 @@ Uzycie: $(basename "$0") KATALOG [--utc-offset +HHMM]
      tests/integration/evaluate.py sequence capture.csv scenario.csv
      scenario.expected.csv --updates extract/updates.csv
   4. scripts/lib/fcw_frame_lag.py ara_loader.log capture*.csv (spoznienia
-     ramek > 5 ms)
+     ramek > 5 ms), gdy sa listy w logu
+  5. scripts/lib/fcw_operator_check.py extract/events.csv: zgodnosc
+     operator.csv (signal, request, observe) z logiem EMD
 Kazda komenda z kodem wyjscia w KATALOG/eval.txt (PASS 0, FAIL 1,
 INCONCLUSIVE 2 dla evaluate.py).
 OFFSET domyslnie +0000 (strefa kontenera CAPI: UTC).
@@ -81,7 +83,15 @@ captures=()
 for f in "${dir}"/capture.csv "${dir}"/capture2.csv; do
   [[ ! -f "${f}" ]] || captures+=("$(basename "${f}")")
 done
-run_step frame_lag python3 -I "${FCW_SCRIPTS_DIR}/lib/fcw_frame_lag.py" \
-  ara_loader.log ${captures[@]+"${captures[@]}"}
+if grep -q 'RADP RADP [A-Za-z]* \[ Cykl, ramka' "${dir}/ara_loader.log" </dev/null; then
+  run_step frame_lag python3 -I "${FCW_SCRIPTS_DIR}/lib/fcw_frame_lag.py" \
+    ara_loader.log ${captures[@]+"${captures[@]}"}
+else
+  echo "== frame_lag: brak ramek RADP w logu, pominiete" >>"${out}"
+fi
+if [[ -f "${dir}/extract/events.csv" && -f "${dir}/operator.csv" ]]; then
+  run_step operator_check python3 -I "${FCW_SCRIPTS_DIR}/lib/fcw_operator_check.py" \
+    extract/events.csv
+fi
 log "ocena: ${out}"
 exit "${rc_all}"
