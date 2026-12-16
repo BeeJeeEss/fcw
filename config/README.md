@@ -137,7 +137,7 @@ Sonda `fcw_test_receiver` z `tests/integration/` jest wdrażana tylko na żądan
 | `fcw_test_receiver_cluster.arxml` | function groups `FcwTestGroup` i `FcwTestGroup2` (`Off`, `Capture`), software cluster `FcwTest` |
 | `fcw_test_receiver_machine.arxml` | logi `FCWT` i `FCWU` (Info, konsola + sieć), uprawnienia IAM do szukania usług i odbioru eventu i pola |
 
-Sondy mają własne grupy i domyślne maszyny stanów, bez wpływu na `FcwSM` (REQ-28): awaria sondy zostawia `FcwTestGroup` w Undefined bez wznowienia i nie zmienia pid pary. Awaria pary nie zatrzymuje sondy. Ścieżka CSV jest w `/dev/shm` zamiast `/tmp/fcw_test` z README testów (D-042).
+Sondy mają własne grupy i domyślne maszyny stanów, bez wpływu na `FcwSM` (REQ-28): awaria sondy zostawia `FcwTestGroup` w Undefined bez wznowienia i nie zmienia pid pary. Awaria pary nie zatrzymuje sondy. Ścieżka CSV sond: `/dev/shm/fcw_test/` (D-042).
 
 ```bash
 flock build/container.lock scripts/fcw_probe_run.sh --scenario PLIK [--scenario-missing] [--expect-fail] \
@@ -167,6 +167,6 @@ Przebiegi z planu Testera (F3-07), każdy z prefiksem `flock build/container.loc
 - `operator.csv` (`kind,ns,app,pid,value`): `signal` z czasem ściennym pobranym w procesie roota tuż przed `kill()`, `request` tuż przed `run.sh -c`, `observe` na końcu obserwacji.
 - **Żądania (F3-07).** Każde żądanie to jedno `run.sh -c` z wpisem `request` (bez ukrytych ponowień). Przebieg przechodzi, gdy po ostatnim żądaniu FcwGroup osiąga żądany stan w logu EMD i żaden zatrzymany proces nie startuje potem. Żądanie w pierwszej sekundzie po awarii nadpisuje `Running` z listy Recover FcwSM; `--request-retry` ponawia je po kRunning nowego procesu.
 - **Błędny plik.** Provider żyje ok. 70–90 ms na próbę, następna próba startuje ok. 1000 ms po końcu poprzedniej (Sleep FcwSM). Off, które dojdzie do SMD w czasie Sleep, zostaje skasowane przez `Running` z Recover (`Can't SetState`). Ponowienie z `--request-retry` idzie 1000 ms + `--fail-retry-ms` po końcu ostatniej próby, gdy Provider żyje.
-- **Znany błąd odbiorcy.** Gdy Provider nie oferował usługi (błędny plik, brak pliku, ConsumerOnly bez sygnału), `fcw_test_receiver` po zapisaniu `capture_end` kończy się SIGABRT (asercja `g_NSomeipRuntime != nullptr` w CAPI `nsomeip_runtime.cpp`). Skrypt zapisuje „ZNANY BLAD” w `steps.txt` i nie zmienia kodu. Późny odbiorca (`--probe2-at`) przy obu usługach oferowanych kończy się kodem 1 („ambiguous service discovery”), więc przebieg REQ-24 ma dziś kod 1.
+- **Odbiorca testowy po F3-09.** Kod różny od 0 albo sygnał u sondy jest błędem przebiegu (kod 1). Późny odbiorca (`--probe2-at`) działa: CAPI przy starcie wyszukiwania porównuje wersję, nie ID usługi, i zwraca dwa uchwyty tej samej instancji, które odbiorca przyjmuje. SIGABRT przy zamykaniu bez usługi Providera zniknął: odbiorca zatrzymuje wyszukiwanie nieoferowanej usługi osobno dla każdej usługi.
 - `clock.csv` (`offset_min_ns,offset_max_ns`) z pomiaru `scripts/lib/fcw_clock.py`: co sekundę MONOTONIC, REALTIME, MONOTONIC przez cały przebieg (ara SteadyClock = `std::chrono::steady_clock`). Konwersja w `fcw_probe_eval.sh` idzie bez `--max-log-lag-ns`, z tym plikiem.
 - Scenariusz spoza repo jest kopiowany do `config/fcw/.probe/` (w `.gitignore`). Wyniki z hosta: `${FCW_LOG_DIR:-~/OpenBot/Shared/fcw_logs}/f3/<log-task>/<czas UTC>-<stan>[-app-SYG][-disk]/`.

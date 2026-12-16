@@ -102,11 +102,9 @@ Kod wyjscia: 0 = przebieg zgodny z planem: sondy i procesy zatrzymywane
 zakonczone kodem 0, log i CSV skopiowane w calosci (z capture_end), para
 wznowiona po kazdym sygnale, ostatnie zadanie osiagnelo stan grupy bez
 pozniejszego startu zatrzymanych procesow, z --expect-fail Provider bez
-kRunning; 1 = blad (w steps.txt "BLAD PLANU"). Gdy Provider nie oferowal
-uslugi (--expect-fail, ConsumerOnly bez sygnalu), SIGABRT
-odbiorcy przy zamykaniu z asercja g_NSomeipRuntime w CAPI i pelnym CSV
-(capture_end) nie zmienia kodu: wpis "ZNANY BLAD" w steps.txt. Wynik oceny
-(--evaluate) jest w eval.txt i nie zmienia kodu.
+kRunning; 1 = blad (w steps.txt "BLAD PLANU"), takze sygnal albo kod
+rozny od 0 u sondy. Wynik oceny (--evaluate) jest w eval.txt i nie
+zmienia kodu.
 EOF
 }
 
@@ -472,37 +470,6 @@ start_probe() {
   log "sonda $((i + 1)): ${probe_procs[i]} kRunning"
 }
 
-# probe_abort_known: F3-07, tylko gdy Provider nigdy nie oferowal uslugi
-# (--expect-fail albo brak startu radar_provider_process w logu, np. stan
-# ConsumerOnly bez sygnalu). Odbiorca testowy po zapisaniu capture_end konczy sie
-# SIGABRT z asercja w CAPI (nsomeip_runtime.cpp, g_NSomeipRuntime != nullptr).
-# Zapis sondy jest pelny, wiec przebieg pary zostaje oceniany; wpis
-# "ZNANY BLAD" w steps.txt. Kazda inna niezgodnosc sond jest bledem.
-probe_abort_known() {
-  local i line pid
-  [[ "${expect_fail}" -eq 1 ]] \
-    || ! watch start-after radar_provider_process 0 >/dev/null 2>&1 \
-    || return 1
-  grep -q "Assertion \`g_NSomeipRuntime != nullptr' failed" "${fcw_loader_log}" \
-    </dev/null || return 1
-  while read -r line; do
-    [[ "${line}" == *"exit_code=0 "* ]] && continue
-    [[ "${line}" == fcw_test_receiver_process\ pid=* ]] || return 1
-    pid="${line#*pid=}"
-    pid="${pid%% *}"
-    grep -q "fcw_test_receiver_process { ${pid} } Terminated by signal { 6 }" \
-      "${fcw_loader_log}" </dev/null || return 1
-  done <"${probe_stop_file}"
-  for i in 0 1; do
-    [[ "${probe_started[i]}" -eq 1 ]] || continue
-    run_sudo tail -n 1 -- "${probe_shm_dir}/${probe_files[i]}" </dev/null \
-      | grep -q '^capture_end,' || return 1
-  done
-  step "ZNANY BLAD: odbiorca SIGABRT przy zamykaniu (asercja g_NSomeipRuntime" \
-    "w CAPI), capture_end zapisany; $(tr '\n' ';' <"${probe_stop_file}")"
-  return 0
-}
-
 # Zatrzymanie sond (SIGTERM od EMD), kod wyjscia 0 z logu EMD.
 probes_stopped=0
 stop_probes() {
@@ -528,10 +495,6 @@ stop_probes() {
     "${fcw_loader_log}" "${list[@]}" --max-stop-ms 2000 \
     | tee "${probe_stop_file}"; then
     log "sondy zakonczone kodem 0: ${list[*]}"
-  elif probe_abort_known; then
-    warn "sonda: SIGABRT przy zamykaniu bez uslugi Providera (asercja" \
-      "g_NSomeipRuntime w CAPI, capture_end zapisany); znany blad, bez" \
-      "wplywu na kod (${probe_stop_file})"
   else
     warn "sondy nie zakonczyly sie kodem 0 (${probe_stop_file})"
     rc=1
