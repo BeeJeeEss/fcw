@@ -27,6 +27,7 @@ Bramka F3: każde REQ-01–REQ-28 w `docs/test-traceability.md` ma stan „zalic
 | F3-12 | Build & Quality | Końcowy stan `reports/static-analysis.md` po F3-09 i F3-10 (M-079) | zrobione, przyjęte: Orkiestrator porównał raport z logami `f3-12/ci.log` i `sanitizers.log`: oba exit 0, 68 z 68 testów, 0 pominiętych; clang-tidy 22 jednostki z `receiver.cc`, 0 zgłoszeń; `-fanalyzer` 10 z 16 skutecznych (D-030), 76 ostrzeżeń nieblokujących; format-check i cpplint 55 plików, no-exceptions 49 |
 | F3-13 | Integrator CAPI | Podgląd ostrzeżeń na żywo w terminalu i kolorowe logi (D-046, M-080) | zlecone |
 | dalej | Audytor | Audyt końcowy F3 | czeka na F3-13 i F3-15 |
+| ostatni krok | Orkiestrator | Repo GitHub prywatne (D-049): po przyjęciu audytu końcowego i ostatnim pushu `gh repo edit BeeJeeEss/fcw --visibility private --accept-visibility-change-consequences`, sprawdzenie → PRIVATE, informacja dla ludzi | czeka na audyt końcowy |
 
 ## F2 – implementacja: zamknięta 2026-12-16 (kontrakt v1.1, tag `contract-v1.1`; audyt F2-19: zamknąć z uwagami, AUD-15, 16 i 17 poprawione)
 
