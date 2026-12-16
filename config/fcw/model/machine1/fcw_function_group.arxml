@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FCW F2-01: function group FcwGroup, stany:
+  Off (poczatkowy), Running (radar_provider i fcw_consumer),
+  ProviderOnly, ConsumerOnly (kolejnosc startu w F3, bez EXECUTION-DEPENDENCY, REQ-23).
+  Proces ma jeden STARTUP-CONFIG dla Running i swojego stanu "Only", wiec przy
+  przejsciu ProviderOnly -> Running albo ConsumerOnly -> Running dziala dalej.
+-->
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00049.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>FunctionGroups</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>Fcw</SHORT-NAME>
+          <ELEMENTS>
+            <MODE-DECLARATION-GROUP>
+              <SHORT-NAME>FcwGroup</SHORT-NAME>
+              <INITIAL-MODE-REF DEST="MODE-DECLARATION">/FunctionGroups/Fcw/FcwGroup/Off</INITIAL-MODE-REF>
+              <MODE-DECLARATIONS>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Off</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>Running</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>ProviderOnly</SHORT-NAME>
+                </MODE-DECLARATION>
+                <MODE-DECLARATION>
+                  <SHORT-NAME>ConsumerOnly</SHORT-NAME>
+                </MODE-DECLARATION>
+              </MODE-DECLARATIONS>
+            </MODE-DECLARATION-GROUP>
+            <FUNCTION-GROUP-SET>
+              <SHORT-NAME>FunctionGroupsSet</SHORT-NAME>
+              <FUNCTION-GROUPS>
+                <MODE-DECLARATION-GROUP-PROTOTYPE>
+                  <SHORT-NAME>FcwGroup</SHORT-NAME>
+                  <TYPE-TREF DEST="MODE-DECLARATION-GROUP">/FunctionGroups/Fcw/FcwGroup</TYPE-TREF>
+                </MODE-DECLARATION-GROUP-PROTOTYPE>
+              </FUNCTION-GROUPS>
+            </FUNCTION-GROUP-SET>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

@@ -319,16 +319,18 @@ Po próbie wdrożona jest ostatnia aplikacja. Powrót do F0: `scripts/f0_build.s
 `fcw_deploy.sh` buduje `apps/PROJEKT`, składa katalog tymczasowy i podaje go do `config.sh -a`:
 
 ```
-model/*.arxml           ->  apps/PROJEKT/.stage/model/contract/
-config/                 ->  apps/PROJEKT/.stage/model/config/
-apps/PROJEKT/model/     ->  apps/PROJEKT/.stage/model/app/
+model/*.arxml                     ->  KAT/.stage/model/contract/
+config/someip, config/machine1    ->  KAT/.stage/model/config/
+KAT/model/                        ->  KAT/.stage/model/app/
 ```
+
+KAT to `apps/PROJEKT`, a dla projektu `fcw` katalog `config/fcw` (F2-01). Od F2-01 do wdrożenia idą tylko `config/someip` i `config/machine1`. `config/fcw/` to model jednego wdrożenia i nie może trafić do sondy F1.
 
 - `.stage/`, `.build/` i `.run/` muszą być w `.gitignore` projektu. W repo jest tylko jedna kopia kontraktu.
 - Przy kompilacji ara-gen czyta `model/` i `config/` prosto z repo (`cmake/f1_contract_probe.cmake`, `F1_PROBE_ARXMLS`).
 - `config/` ma to, co wspólne: ID SOME/IP, instancje, porty UDP, granty (tabela w `config/README.md`). Model aplikacji ma exe, procesy, function group, software cluster, mapowania portów i kanały logów.
 - Skrypt przerywa, gdy `emd` działa albo gdy w logu buildu jest ostrzeżenie lub błąd (`build.sh` sam zwraca 0).
-- `radar_provider` i `fcw_consumer` mają osobne katalogi, a wdrożyć trzeba je razem. Propozycja na F2: jeden projekt zbiorczy z `add_subdirectory` obu aplikacji i wspólnym `model/`. Nie sprawdzano katalogów spoza drzewa projektu.
+- `radar_provider` i `fcw_consumer` mają osobne katalogi, a wdrożyć trzeba je razem. Od F2-01 robi to projekt zbiorczy `config/fcw` (niżej): `add_subdirectory` katalogów spoza drzewa projektu działa, gdy poda się katalog binarny.
 
 ### Dwa procesy w jednym wdrożeniu
 
@@ -448,3 +450,22 @@ Nie ustalono, czy plik scenariusza da się wdrożyć razem z software clusterem 
 - Rozmiar danych: 0 obiektów 12 B, 1 obiekt 33 B, 32 obiekty 684 B, 33 obiekty 705 B, DriverWarning 9 B. Nagłówek SOME/IP dodaje 16 B, czyli 700 B dla 32 obiektów.
 
 **Nie sprawdzono:** sieci między maszynami (lokalnie dane idą przez gniazdo uniksowe, sekcja j); egzekwowania IAM; kolejności startu w samej próbie kontraktu (tu oba procesy startują razem; kolejność sprawdza F1-09, wyżej); zabicia procesu po `EXIT-TIMEOUT-VALUE` poza przypadkiem zakleszczenia; wartości enum spoza 0–3; pracy pod obciążeniem.
+
+### Wspólne wdrożenie FCW (F2-01, D-024, 2026-12-16)
+
+Wzorzec dla Developerów, tabela nazw, komendy i pliki: `config/README.md`, sekcja „FCW: radar_provider i fcw_consumer”. Tu są tylko ustalenia [ZAOBSERWOWANE] w F2-01.
+
+```bash
+scripts/fcw_run.sh --scenario data/scenarios/X.csv [--state Running|ProviderOnly|ConsumerOnly] [--stubs] [--duration S]
+scripts/fcw_stop.sh       # FcwGroup.Off, kod wyjścia 0 i czas od SIGTERM z logu EMD, stop platformy
+scripts/fcw_deploy.sh fcw [--apps-dir apps/f1_contract_probe/fcw_stubs]   # sam build i wdrożenie
+```
+
+- **Jeden projekt SDK, dwa exe.** Pakiety ara są szukane raz. Funkcja `fcw_capi_add_executable()` (`config/fcw/cmake/FcwCapiApp.cmake`) ustawia w swoim zakresie `ARA_GEN_EXECUTABLE`, `ARA_GEN_EXECUTABLE_FQN` i `ARA_GEN_ARXMLS`, potem woła makro `aragen_helper_add_build_helper_library()` i `aragen_helper_register_target()`. Osobny `project()` na każde exe nie jest potrzebny. `ARA_GEN_SDK_NAME` ustawia `_aragen_helper_init` przy `find_package(ara-gen)` (`ara-gen-helper-base.cmake:105-135`).
+- **build.sh nie przyjmuje `-D`.** Wybór katalogu aplikacji idzie przez zmienną środowiskową `FCW_APPS_DIR` (atrapy). `fcw_deploy.sh` zapamiętuje go w `.build/fcw_apps_dir.txt` i przy zmianie buduje od zera.
+- **Sysroot nie jest `-isystem`.** Toolchain dopisuje `-I${SYSROOT}/usr/include` do `CMAKE_CXX_FLAGS` przed wykryciem kompilatora, więc CMake 3.16 uznaje ten katalog za systemowy (`CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES` w `.build/CMakeFiles/3.16.3/CMakeCXXCompiler.cmake:85`) i pomija go w `target_include_directories(SYSTEM)`. W `flags.make` zostaje samo `-I` z `CXX_FLAGS`. Kod ara-gen (`gen/<exe>/…`) jest poprawnie `-isystem`. Build atrap z `-Werror` przechodzi, ale ostrzeżenie z nagłówka w sysroot (asio, rapidjson, fastdds) zatrzymałoby build. Sprawa dla `cmake/FcwCapi.cmake` (Build & Quality).
+- **Scenariusz.** Argument Providera w manifeście ma stałą ścieżkę `/tmp/fcw_run/scenario.csv`. `fcw_run.sh` kopiuje do niej wybrany plik z repo, więc zmiana scenariusza nie wymaga nowego wdrożenia. To odpowiada na wcześniejsze [NIEPEWNE] z tabeli manifestów.
+- **Stan procesów z logu EMD:** `scripts/lib/fcw_emd_log.py running|stopped LOG PROC…`. Linie `ara_loader.log` bywają sklejone, dlatego szuka w całym tekście.
+- **Atrapy** (`apps/f1_contract_probe/fcw_stubs/`, te same nazwy i InstanceSpecifier): `Running`, `ProviderOnly` i `ConsumerOnly` dają kRunning właściwych procesów. Consumer znajduje ObjectList przez `StartFindService` i odbiera 53 z 53 list. Pierwsza lista przychodzi 3,0 s po starcie (opóźnienie z argumentu). Po `FcwGroup.Off` oba procesy kończą się kodem 0 w 69–101 ms. Platforma uruchomiona przez `fcw_run.sh` z hosta działa dalej po wyjściu z `devcontainer exec`. Logi: `~/OpenBot/Shared/fcw_logs/f2/`.
+- **Logi aplikacji** z `CreateLogger("RADP"|"FCWC", …)` trafiają do `ara_loader.log` jako `RADP RADP Info [ … ]` i `FCWC FCWC Info [ … ]`. `GetNewSamples` na pustej kolejce daje wpis CAPI `#COM Warn … no new samples` przy każdym odpytaniu (atrapa: odpytywanie co 20 ms, ok. 4 wpisy na jedną listę), co powiększa log.
+- **Jeden projekt na Machine1.** `f1_contract_run.sh` wdraża sondę w miejsce `Fcw`. Potem `fcw_run.sh --no-deploy` kończy się błędem „para FCW nie jest wdrożona”.

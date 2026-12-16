@@ -1,0 +1,5 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
+# build.sh SDK (.build), skladanie modelu dla config.sh (.stage), logi uruchomien (.run).
+.build/
+.stage/
+.run/

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Copyright 2026 Borys Strzeboński, Konrad Sawina
 #
-# Buduje jeden projekt SDK z apps/ i wdraza go na Machine1 razem z kontraktem
-# z model/ i wdrozeniem SOME/IP z config/. Na hoscie przechodzi do kontenera.
+# Buduje jeden projekt SDK i wdraza go na Machine1 razem z kontraktem z
+# model/ i wdrozeniem SOME/IP z config/someip i config/machine1. Na hoscie
+# przechodzi do kontenera. Projekt "fcw" to wspolne wdrozenie radar_provider
+# i fcw_consumer z config/fcw (F2-01, D-024); reszta to katalogi z apps/.
 #
 # config.sh bierze ARXML tylko z <-a>/model i wdraza jeden katalog naraz
 # (ara-config.sh:125-133), dlatego przed kazdym wdrozeniem skladamy
@@ -15,31 +17,43 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/capi_common.sh"
 
 usage() {
   cat <<EOF
-Uzycie: $(basename "$0") PROJEKT [--clean] [--ip ADRES] [-h|--help]
+Uzycie: $(basename "$0") PROJEKT [--clean] [--apps-dir KATALOG] [--ip ADRES]
 
-PROJEKT to nazwa katalogu w apps/ (np. f1_contract_probe) z CMakeLists.txt
-i wlasnym model/. Kroki:
-  1. build.sh -i apps/PROJEKT
-  2. .stage/model/{contract,config,app} z model/, config/ i apps/PROJEKT/model
-  3. config.sh -m Machine1 -a apps/PROJEKT/.stage
+PROJEKT: "fcw" (katalog config/fcw: radar_provider + fcw_consumer) albo nazwa
+katalogu w apps/ (np. f1_contract_probe) z CMakeLists.txt i wlasnym model/.
+Ponizej KAT to config/fcw albo apps/PROJEKT. Kroki:
+  1. build.sh -i KAT
+  2. KAT/.stage/model/{contract,config,app} z model/, config/someip,
+     config/machine1 i KAT/model
+  3. config.sh -m Machine1 -a KAT/.stage
 
 Opcje:
-  --clean     usun apps/PROJEKT/.build przed buildem
-  --ip ADRES  IP maszyny (domyslnie pierwszy adres z 'hostname -I')
-  -h, --help  ta pomoc
+  --clean             usun KAT/.build przed buildem
+  --apps-dir KATALOG  tylko "fcw": katalog z radar_provider/ i fcw_consumer/
+                      wzgledem repo (domyslnie apps; atrapy:
+                      apps/f1_contract_probe/fcw_stubs). Zmiana katalogu
+                      wymusza --clean.
+  --ip ADRES          IP maszyny (domyslnie pierwszy adres z 'hostname -I')
+  -h, --help          ta pomoc
 
-Logi: apps/PROJEKT/.run/build.log i config.log
+Logi: KAT/.run/build.log i config.log
 Kod wyjscia: 0 = zbudowane i wdrozone, 1 = blad.
 EOF
 }
 
 project=""
 clean=0
+apps_dir=""
 ip=""
 args=("$@")
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --clean) clean=1 ;;
+    --apps-dir)
+      [[ $# -ge 2 ]] || die "--apps-dir wymaga argumentu"
+      apps_dir="$2"
+      shift
+      ;;
     --ip)
       [[ $# -ge 2 ]] || die "--ip wymaga argumentu"
       ip="$2"
@@ -60,12 +74,27 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-[[ "${project}" =~ ^[A-Za-z0-9_]+$ ]] || die "podaj nazwe katalogu z apps/"
+[[ "${project}" =~ ^[A-Za-z0-9_]+$ ]] \
+  || die "podaj PROJEKT: fcw albo nazwe katalogu z apps/"
+if [[ -n "${apps_dir}" ]]; then
+  [[ "${project}" == "fcw" ]] || die "--apps-dir tylko dla projektu fcw"
+  [[ "${apps_dir}" =~ ^[A-Za-z0-9_][A-Za-z0-9_/]*$ ]] \
+    || die "--apps-dir: sciezka wzgledem repo, bez '..': '${apps_dir}'"
+fi
 
 reexec_in_container ${args[@]+"${args[@]}"}
 require_container_env
 
-app_dir="${FCW_IN_CONTAINER}/apps/${project}"
+if [[ "${project}" == "fcw" ]]; then
+  app_dir="${FCW_IN_CONTAINER}/config/fcw"
+  # build.sh nie przyjmuje -D; config/fcw/CMakeLists.txt czyta zmienna
+  # srodowiskowa FCW_APPS_DIR.
+  apps_dir="${apps_dir:-apps}"
+  export FCW_APPS_DIR="${FCW_IN_CONTAINER}/${apps_dir%/}"
+  [[ -d "${FCW_APPS_DIR}" ]] || die "brak ${FCW_APPS_DIR}"
+else
+  app_dir="${FCW_IN_CONTAINER}/apps/${project}"
+fi
 sdk_dir="${SDK_INST_DIR}/ara-sysroot"
 [[ -f "${app_dir}/CMakeLists.txt" ]] || die "brak ${app_dir}/CMakeLists.txt"
 [[ -d "${app_dir}/model" ]] || die "brak ${app_dir}/model"
@@ -84,6 +113,14 @@ run_dir="${app_dir}/.run"
 build_log="${run_dir}/build.log"
 config_log="${run_dir}/config.log"
 mkdir -p "${run_dir}"
+# Cache CMake pamieta katalogi binarne aplikacji; zmiana --apps-dir to
+# zmiana zrodel, wiec budujemy od zera.
+apps_mark="${app_dir}/.build/fcw_apps_dir.txt"
+if [[ -n "${FCW_APPS_DIR:-}" && -d "${app_dir}/.build" ]] \
+  && [[ "$(cat "${apps_mark}" 2>/dev/null || true)" != "${FCW_APPS_DIR}" ]]; then
+  log "inny katalog aplikacji niz w poprzednim buildzie: --clean"
+  clean=1
+fi
 if [[ "${clean}" -eq 1 ]]; then
   rm -rf "${app_dir}/.build"
 fi
@@ -99,13 +136,20 @@ if grep -nE '(\berror\b|warning:|Error [0-9]+|aragen failed)' \
 fi
 [[ -s "${app_dir}/.build/install_manifest.txt" ]] \
   || die "build nieudany (log: ${build_log})"
+if [[ -n "${FCW_APPS_DIR:-}" ]]; then
+  printf '%s\n' "${FCW_APPS_DIR}" >"${apps_mark}"
+fi
 
 stage_model="${app_dir}/.stage/model"
 log "skladam ${stage_model}"
 rm -rf "${app_dir}/.stage"
 mkdir -p "${stage_model}/contract"
 cp "${FCW_IN_CONTAINER}"/model/*.arxml "${stage_model}/contract/"
-cp -r "${FCW_IN_CONTAINER}/config" "${stage_model}/config"
+# Tylko wspolne wdrozenie: config/fcw to model jednego projektu i nie moze
+# trafic do innych (np. f1_contract_probe).
+mkdir -p "${stage_model}/config"
+cp -r "${FCW_IN_CONTAINER}/config/someip" "${FCW_IN_CONTAINER}/config/machine1" \
+  "${stage_model}/config/"
 cp -r "${app_dir}/model" "${stage_model}/app"
 
 log "config.sh -m Machine1 -a ${app_dir}/.stage -p ${ip}"
@@ -115,4 +159,4 @@ log "config.sh -m Machine1 -a ${app_dir}/.stage -p ${ip}"
 grep -q 'Machine configuration updated successfully' "${config_log}" \
   || die "configMachine nieudany (log: ${config_log})"
 [[ -x "${ARA_SYSROOT}/run.sh" ]] || die "brak ${ARA_SYSROOT}/run.sh"
-log "OK: apps/${project} wdrozone na Machine1"
+log "OK: ${app_dir#"${FCW_IN_CONTAINER}"/} wdrozone na Machine1"

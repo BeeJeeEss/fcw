@@ -1,0 +1,7 @@
+# fcw_scenario_version: 1
+# cycle_period_ms: 50
+# row_count: 2
+# source: synthetic, F2-01 deployment check (stubs do not parse it)
+time_ms,id,distance_m,rel_speed_mps,quality_pct
+0,1,40.0,-10.0,90
+50,1,39.5,-10.0,90
