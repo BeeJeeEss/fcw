@@ -1,3 +1,4 @@
+# Copyright 2026 Borys Strzeboński, Konrad Sawina
 # FCW F2-01: cel aplikacji FCW z CAPI (ara-gen + exe + instalacja dla
 # config.sh). Wlasciciel: Integrator CAPI. Flagi, -isystem dla sysrootu i
 # kodu ara-gen oraz compile_commands.json daje cmake/FcwCapi.cmake

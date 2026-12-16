@@ -1773,3 +1773,5 @@ Kryteria akceptacji: `git diff --stat` dla tego pliku pokazuje 1 dodany wiersz; 
 Ograniczenia: tylko ten plik. Bez kontenera, bez commitów. Do ludzi nie piszesz.
 W odpowiedzi: wyniki tych trzech sprawdzeń.
 ```
+
+Wynik F2-21 (M-065): przyjęte.
