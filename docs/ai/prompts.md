@@ -1949,3 +1949,56 @@ W odpowiedzi: zmienione pliki, wyniki komend, rzeczy niesprawdzone.
 ```
 
 Wynik F3-05a (M-072): przyjęte. Orkiestrator powtórzył `ci`, `sanitizers`, próbę bez bazy i próbę z podłożonym pominiętym `Result`.
+
+Wynik F3-04 (M-070): przyjęte. Orkiestrator przeliczył 9 przebiegów z surowych logów, porównał log konsoli z `.dlt` (117 z 117 wpisów „Publikacja”, ta sama kolejność), powtórzył przebieg z odbiorcą, próbę `kill` i `ci`.
+
+## M-073 · 2026-12-16 · Orkiestrator → Tester · F3-06 przebiegi i pomiary na Machine1
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+Zadanie F3-06: przebiegi integracyjne i pomiary na Machine1 według Twojego planu z tests/integration/README.md, bez REQ-28 i bez obciążenia (to następne zlecenie). Odbiorca działa na Machine1, logi są w pamięci (D-042). Opis: config/README.md, sekcje „Log w pamięci” i „Odbiorca testowy na Machine1”.
+
+Podstawowa komenda (bez --no-deploy przy pierwszym przebiegu, potem z nim):
+  flock build/container.lock scripts/fcw_probe_run.sh --scenario PLIK --observe S --log-task f3-06 --evaluate [--no-deploy]
+Inne opcje: --state Running|ProviderOnly|ConsumerOnly|none, --request STAN --request-after S, --signal APP:KILL --signal-after S, --probes 2, --log-on-disk. Wyniki: ~/OpenBot/Shared/fcw_logs/f3/f3-06/<czas>-<stan>/. Długi scenariusz 1260 ramek × 32 obiekty jest gotowy: ~/OpenBot/Shared/fcw_logs/f3/f3-04/scenarios/long32.csv. Sprawdź, czy odpowiada Twojemu opisowi. Z --observe 66 mieści się cały (u mnie 1260 z 1260 list), z --observe 60 nie.
+
+1. Skrypt oceny, zanim zaczniesz mierzyć:
+   a) `restart` liczy planowe zatrzymanie po `observe` jako awarię. Popraw tak, żeby zdarzenia po `observe` nie wchodziły do oceny, a awaria przed `observe` nadal dawała FAIL. Dodaj test.
+   b) `eof --clock-map` na ccrs daje INCONCLUSIVE, bo ostatnia ramka i „Koniec scenariusza” mają tę samą milisekundę logu (f3-04/20261216T130948Z-Running). Znajdź dowód kolejności, który nie zależy od rozdzielczości zegara, np. kolejność wpisów jednego procesu w jego logu. Nie rozszerzaj tolerancji.
+   c) README: clock.csv pochodzi teraz z bezpośredniego pomiaru (scripts/lib/fcw_clock.py), bez --max-log-lag-ns; CSV sond są w /dev/shm/fcw_test.
+2. Przebiegi: REQ-13, REQ-22 (pliki z planu), REQ-14 i REQ-27 (koniec scenariusza, utrata Providera), REQ-15, REQ-19, REQ-20, REQ-21 (oba tryby), REQ-24 bez późnego odbiorcy, REQ-25 (powtarzające się błędne obiekty, brak wpisów Info i wyższych w każdym cyklu).
+   Dla REQ-19, 20 i 21: 3 pełne przebiegi na tym samym buildzie, podaj wszystkie wyniki, nie tylko najlepszy. Osobno 1 przebieg z --log-on-disk, informacyjnie.
+3. Zaktualizuj docs/test-traceability.md: stan i dowód (katalog, plik, liczba) dla każdego z tych wymagań. Wynik REQ-19 z F2 (98,998 %) liczył czas wpisu po Send, więc zastąp go pomiarem timestamp_ns.
+
+Nie rób teraz: błędny plik i nieistniejący plik u Providera, późny odbiorca, serie awarii. Dzisiejszy skrypt ich nie obsługuje, Integrator go rozszerza (F3-07).
+
+Zasady: FAIL albo INCONCLUSIVE zgłoś z dowodem, nie powtarzaj aż do skutku i nie zmieniaj progów. Jeśli przebieg przerwała przyczyna z zewnątrz, podaj ją i zachowaj katalog. Integrator pracuje równolegle na tej samej Machine1, więc każdą komendę owijaj blokadą. Gdy --no-deploy zgłosi brak odbiorcy, uruchom raz bez --no-deploy.
+Kryteria akceptacji: każde wymaganie z punktu 2 ma PASS, FAIL albo INCONCLUSIVE z komendą i katalogiem, z których odtworzę liczbę; testy evaluate_test.py i extract_logs_test.py przechodzą; `ci` → exit 0.
+Dozwolone: tests/, docs/test-traceability.md, uruchamianie scripts/fcw_*.sh. Nie wolno: zmieniać aplikacji, bibliotek, config/, scripts/, kontraktu i źródeł CAPI, odtwarzać kontenera, commitować, pisać do ludzi, zapisywać logów w repo.
+W odpowiedzi: tabela wymaganie, wynik, liczba, katalog; zmienione pliki; rzeczy niesprawdzone.
+```
+
+## M-074 · 2026-12-16 · Orkiestrator → Integrator CAPI · F3-07 skrypt przebiegów z awariami
+
+```text
+Pracujesz w ~/OpenBot/Shared/fcw. Najpierw przeczytaj AGENTS.md.
+
+F3-04 przyjęte i na master. Przeliczyłem przebiegi z surowych logów i powtórzyłem przebieg z odbiorcą, `kill` i `ci`.
+
+Zadanie F3-07: przebiegi, których fcw_probe_run.sh dziś nie obsługuje, a wymaga ich plan Testera (tests/integration/README.md, tabela REQ-28 oraz wiersze REQ-13/27 i REQ-24).
+
+1. Seria sygnałów w jednym przebiegu: 5 awarii z rzędu tej samej aplikacji i 5 na zmianę, następny sygnał po kRunning poprzedniego wznowienia (REQ-28 p. 3).
+2. Dwa sygnały: oba w jednej operacji oraz drugi po końcu pierwszego procesu i przed kRunning jego następcy (p. 4). Każdy z własnym czasem, pobranym tuż przed kill().
+3. Błędny plik (data/scenarios/invalid/invalid_header.csv) i ścieżka, która nie istnieje dla samego procesu: para nie dochodzi do kRunning i to nie jest błąd przebiegu. Obserwacja ponad 15 s, potem Off ponawiane, jeśli zostało nadpisane, i co najmniej 5 s obserwacji po Off (REQ-13, REQ-27, REQ-28 p. 5).
+4. Żądanie Off, ProviderOnly i ConsumerOnly: ponad 1000 ms po ostatniej awarii (p. 6) oraz w pierwszej sekundzie po niej, z ponowieniem po kRunning (p. 7). Co najmniej 5 s obserwacji po zatrzymaniu, sonda dalej działa.
+5. Sygnały SIGSEGV, SIGABRT i SIGTERM spoza EMD dla obu aplikacji (p. 1) oraz awaria w stanie ProviderOnly i ConsumerOnly (tryb pojedynczy).
+6. Druga sonda uruchamiana w zadanej sekundzie przebiegu, bez sygnału (późny odbiorca, REQ-24).
+Każdy sygnał i każde żądanie, także ponowione, trafia do operator.csv w formacie z README Testera. Czas żądania pobieraj tuż przed jego wysłaniem. Ponowienia żądań robi skrypt, wznowienia po awarii tylko platforma (D-040).
+
+Tester równolegle mierzy przez scripts/fcw_probe_run.sh. Bash czyta skrypt w trakcie działania, więc nie edytuj go w miejscu: zrób nowy skrypt albo podmień plik jednym `mv` pod blokadą build/container.lock. To samo dotyczy scripts/lib/ i fcw_stop.sh. Dotychczasowe opcje mają działać bez zmian. Każde użycie Machine1 i każdy build tylko przez blokadę, krótko. Zostawiaj wdrożoną parę z odbiorcą.
+
+Kryteria akceptacji: po jednym przebiegu na każdy przypadek 1–6, kod 0, gdy przebieg przeszedł zgodnie z planem, także dla błędnego pliku; operator.csv zgadza się z logiem EMD; extract_logs.py czyta wyniki bez błędu. Oceny PASS/FAIL wymagań robi potem Tester, ale jeśli coś wygląda na błąd aplikacji albo FcwSM, zgłoś z dowodem. `ci` → exit 0.
+Dozwolone: scripts/, config/, skill capi-integration. Nie wolno: zmieniać aplikacji, bibliotek, tests/, kontraktu, źródeł CAPI ani FcwSM, odtwarzać kontenera, commitować, pisać do ludzi.
+W odpowiedzi: zmienione pliki, gotowa komenda dla Testera na każdy przypadek, wyniki z katalogami, rzeczy niesprawdzone. Logi: ~/OpenBot/Shared/fcw_logs/f3/f3-07/.
+```
